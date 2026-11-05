@@ -23,17 +23,17 @@ update public.ask_mu_profiles set role = 'student', status = 'approved', departm
   where account_id = tests.get_supabase_uid('stu');
 
 -- ---- Who may add a notice, and what trust it gets ---------------------------
-select makerkit.authenticate_as('stu');
+select tests.authenticate_as('stu');
 select throws_ok(
   $$ select public.ask_mu_add_notice('A student notice', 'general', 'whatsapp', current_date) $$,
   'ask_mu_not_allowed', 'an approved student cannot add a notice');
 
-select makerkit.authenticate_as('pending_rep');
+select tests.authenticate_as('pending_rep');
 select throws_ok(
   $$ select public.ask_mu_add_notice('A pending notice', 'general', 'whatsapp', current_date) $$,
   'ask_mu_not_allowed', 'a Class Rep who is not approved cannot add a notice');
 
-select makerkit.authenticate_as('rep');
+select tests.authenticate_as('rep');
 select lives_ok(
   $$ select public.ask_mu_add_notice('Forwarded from the batch group', 'exam', 'whatsapp', current_date, 'Exam moved.', 'cse', '58') $$,
   'a Class Rep can forward a notice');
@@ -59,7 +59,7 @@ select is(
      and a.actor = tests.get_supabase_uid('rep')), 1::bigint,
   'adding a notice is written to the audit log');
 
-select makerkit.authenticate_as('teacher');
+select tests.authenticate_as('teacher');
 select lives_ok(
   $$ select public.ask_mu_add_notice('CSE class moved', 'class_change', 'manual', current_date, null, 'cse', '58') $$,
   'a teacher can post to their own department');
@@ -70,7 +70,7 @@ select throws_ok(
   $$ select public.ask_mu_add_notice('Whole university', 'general', 'manual', current_date) $$,
   'ask_mu_not_allowed', 'a teacher cannot post university-wide');
 
-select makerkit.authenticate_as('staff');
+select tests.authenticate_as('staff');
 select lives_ok(
   $$ select public.ask_mu_add_notice('Office closed', 'general', 'manual', current_date) $$,
   'office staff can post');
@@ -82,7 +82,7 @@ select is(
   'teacher and staff notices are Official');
 
 -- ---- Validation ------------------------------------------------------------
-select makerkit.authenticate_as('admin');
+select tests.authenticate_as('admin');
 select throws_ok(
   $$ select public.ask_mu_add_notice('ab', 'general', 'manual', current_date) $$,
   'ask_mu_invalid_input', 'a title that is too short is refused');
@@ -112,7 +112,7 @@ select is(
 select is((select body from public.notices where title = 'Plain notice'), null, 'a blank body is stored as empty');
 
 -- ---- Direct writes are closed, even for admin -------------------------------
-select makerkit.authenticate_as('admin');
+select tests.authenticate_as('admin');
 select throws_ok(
   $$ insert into public.notices (title, trust) values ('Direct', 'official') $$,
   '42501', null, 'admin cannot insert a notice directly');
@@ -159,7 +159,7 @@ select is(
   array['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
   'the bucket allows only PDF and images');
 
-select makerkit.authenticate_as('rep');
+select tests.authenticate_as('rep');
 select lives_ok(
   format($$ insert into storage.objects (bucket_id, name) values ('notice_files', %L) $$,
     tests.get_supabase_uid('rep')::text || '/file.pdf'),
@@ -169,7 +169,7 @@ select throws_ok(
     tests.get_supabase_uid('teacher')::text || '/file.pdf'),
   '42501', null, 'nobody can upload to someone else''s folder');
 
-select makerkit.authenticate_as('stu');
+select tests.authenticate_as('stu');
 select throws_ok(
   format($$ insert into storage.objects (bucket_id, name) values ('notice_files', %L) $$,
     tests.get_supabase_uid('stu')::text || '/file.pdf'),

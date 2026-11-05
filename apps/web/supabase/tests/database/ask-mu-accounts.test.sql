@@ -41,7 +41,7 @@ select is(
   'anon can execute only the public source functions');
 
 -- ---- A user cannot change their own role or status -------------------------
-select makerkit.authenticate_as('stu');
+select tests.authenticate_as('stu');
 
 select throws_ok(
   $$ update public.ask_mu_profiles set role = 'admin', status = 'approved' where account_id = auth.uid() $$,
@@ -112,38 +112,38 @@ select throws_ok($$ select public.ask_mu_pending_reviews() $$, '42501', null, 'g
 select throws_ok($$ select * from public.ask_mu_profiles $$, '42501', null, 'guests cannot read profiles');
 
 -- ---- Who may review whom (FR-ACC-04) ---------------------------------------
-select makerkit.authenticate_as('rep59');
+select tests.authenticate_as('rep59');
 select is((select count(*) from public.ask_mu_pending_reviews() where email = 'stu@test.com'), 0::bigint, 'a Class Rep does not see another batch');
 select throws_ok(
   format($$ select public.ask_mu_review_profile(%L, true) $$, tests.get_supabase_uid('stu')),
   'ask_mu_not_allowed', 'a Class Rep cannot approve another batch');
 
-select makerkit.authenticate_as('teacher_eee');
+select tests.authenticate_as('teacher_eee');
 select throws_ok(
   format($$ select public.ask_mu_review_profile(%L, true) $$, tests.get_supabase_uid('stu')),
   'ask_mu_not_allowed', 'a teacher cannot approve another department');
 
-select makerkit.authenticate_as('staff');
+select tests.authenticate_as('staff');
 select throws_ok(
   format($$ select public.ask_mu_review_profile(%L, true) $$, tests.get_supabase_uid('stu')),
   'ask_mu_not_allowed', 'office staff cannot approve students');
 
-select makerkit.authenticate_as('teacher_cse');
+select tests.authenticate_as('teacher_cse');
 select is((select count(*) from public.ask_mu_pending_reviews() where email = 'stu@test.com'), 1::bigint, 'a teacher sees students of their department');
 select is((select count(*) from public.ask_mu_profiles), 1::bigint, 'a teacher reads profiles only through the queue');
 
-select makerkit.authenticate_as('rep58');
+select tests.authenticate_as('rep58');
 select is(
   (select email from public.ask_mu_pending_reviews() where student_id = '222-115-ABC'), 'stu@test.com',
   'a Class Rep sees their own batch, with name and email');
 
 -- ---- One Student ID, one account (FR-ACC-05) -------------------------------
-select makerkit.authenticate_as('squatter');
+select tests.authenticate_as('squatter');
 select lives_ok(
   $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-abc', '58') $$,
   'a pending claim does not lock an ID, so a squatter cannot block the real student');
 
-select makerkit.authenticate_as('rep58');
+select tests.authenticate_as('rep58');
 select is(
   (select count(*) from public.ask_mu_pending_reviews() where duplicate_student_id), 2::bigint,
   'the reviewer is warned about both claims on one ID');
@@ -157,14 +157,14 @@ select lives_ok(
   format($$ select public.ask_mu_review_profile(%L, false) $$, tests.get_supabase_uid('squatter')),
   'a Class Rep can reject');
 
-select makerkit.authenticate_as('stu');
+select tests.authenticate_as('stu');
 select is(public.ask_mu_my_role(), 'student'::public.ask_mu_role, 'an approved student has their role');
 select throws_ok(
   $$ select public.ask_mu_submit_onboarding('teacher', 'cse') $$,
   'ask_mu_already_submitted', 'an approved user cannot re-onboard into another role');
 
 -- ---- A rejected user can try again -----------------------------------------
-select makerkit.authenticate_as('squatter');
+select tests.authenticate_as('squatter');
 select throws_ok(
   $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-ABC', '58') $$,
   'ask_mu_student_id_taken', 'an approved ID cannot be claimed at onboarding');
@@ -176,27 +176,27 @@ select is(
   'resubmitting returns to pending');
 
 -- ---- Non-students are admin only -------------------------------------------
-select makerkit.authenticate_as('joining_teacher');
+select tests.authenticate_as('joining_teacher');
 select lives_ok($$ select public.ask_mu_submit_onboarding('teacher', 'cse') $$, 'a teacher can submit onboarding');
 select is(public.ask_mu_is_staff(), false, 'a claimed teacher role gives no power until approved');
 
-select makerkit.authenticate_as('teacher_cse');
+select tests.authenticate_as('teacher_cse');
 select throws_ok(
   format($$ select public.ask_mu_review_profile(%L, true) $$, tests.get_supabase_uid('joining_teacher')),
   'ask_mu_not_allowed', 'a teacher cannot approve another teacher');
 
-select makerkit.authenticate_as('admin');
+select tests.authenticate_as('admin');
 select lives_ok(
   format($$ select public.ask_mu_review_profile(%L, true) $$, tests.get_supabase_uid('joining_teacher')),
   'admin approves teachers');
 
 -- ---- Admin roles and suspension (FR-ACC-07, FR-ACC-08) ---------------------
-select makerkit.authenticate_as('rep58');
+select tests.authenticate_as('rep58');
 select throws_ok(
   format($$ select public.ask_mu_admin_update_profile(%L, 'admin') $$, tests.get_supabase_uid('rep58')),
   'ask_mu_not_allowed', 'a non-admin cannot assign roles');
 
-select makerkit.authenticate_as('admin');
+select tests.authenticate_as('admin');
 select throws_ok(
   format($$ select public.ask_mu_admin_update_profile(%L, 'student') $$, tests.get_supabase_uid('admin')),
   'ask_mu_not_allowed', 'admin cannot change their own role, so the last admin cannot lock everyone out');
@@ -210,7 +210,7 @@ select lives_ok(
   format($$ select public.ask_mu_admin_update_profile(%L, null, 'suspended') $$, tests.get_supabase_uid('teacher_cse')),
   'admin can suspend');
 
-select makerkit.authenticate_as('teacher_cse');
+select tests.authenticate_as('teacher_cse');
 select is(public.ask_mu_my_role(), null, 'a suspended user loses their role at the next request');
 select is(public.ask_mu_is_staff(), false, 'a suspended teacher is no longer staff');
 select is((select count(*) from public.ask_mu_pending_reviews()), 0::bigint, 'a suspended reviewer loses the queue');
@@ -221,7 +221,7 @@ select throws_ok(
   format($$ select public.ask_mu_admin_update_profile(%L, 'admin', 'approved') $$, tests.get_supabase_uid('stu')),
   'ask_mu_not_allowed', 'a suspended user cannot promote someone else');
 
-select makerkit.authenticate_as('admin');
+select tests.authenticate_as('admin');
 select is(
   (select count(*) from public.audit_log where actor in (tests.get_supabase_uid('rep58'), tests.get_supabase_uid('admin'))), 5::bigint,
   'every review and admin change is in the audit log');

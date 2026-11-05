@@ -11,7 +11,7 @@ with changed as (
   update public.ask_mu_profiles p
   set role = :'role', status = 'approved', onboarded_at = coalesce(p.onboarded_at, now())
   from public.accounts a
-  where a.id = p.account_id and a.is_personal_account and a.email = :'email'
+  where a.id = p.account_id and a.email = :'email'
   returning p.account_id, p.role, p.status
 )
 insert into public.audit_log (action, entity, entity_id, new_value)
