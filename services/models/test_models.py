@@ -356,6 +356,8 @@ class LockTests(unittest.TestCase):
         for patch in (
             mock.patch.object(evaluate, "TEST_SET", self.sheet),
             mock.patch.object(evaluate, "LOCK", self.lock),
+            mock.patch.object(evaluate, "STAND_IN", self.folder / "standin.csv"),
+            mock.patch.object(evaluate, "DATASET", self.folder / "questions.jsonl"),
             mock.patch.object(evaluate, "GENERATED", self.folder),
             mock.patch.object(evaluate, "load", lambda: self.models),
             mock.patch.object(train, "TEST_SET", self.sheet),
@@ -425,7 +427,41 @@ class LockTests(unittest.TestCase):
     def test_a_sheet_saved_by_excel_or_sheets_still_reads(self):
         header = ",".join(evaluate.COLUMNS)
         self.sheet.write_text(f"﻿{header}\nlibrary kothay,library,banglish,A\n", "utf-8")
-        self.assertEqual(evaluate.read_sheet(), [sheet_row()])
+        self.assertEqual(evaluate.read_sheet(self.sheet), [sheet_row()])
+
+    def stand_in(self, questions, trained=()):
+        with evaluate.STAND_IN.open("w", encoding="utf-8", newline="") as out:
+            writer = csv.DictWriter(out, evaluate.COLUMNS)
+            writer.writeheader()
+            writer.writerows(sheet_row(q, writer="S") for q in questions)
+        evaluate.DATASET.write_text(
+            "".join(json.dumps({"text": text}) + "\n" for text in trained), "utf-8"
+        )
+        with mock.patch("sys.argv", ["evaluate.py", "--stand-in"]):
+            with mock.patch("builtins.print") as out:
+                evaluate.main()
+        return " ".join(str(call) for call in out.call_args_list)
+
+    def test_a_stand_in_gives_no_target_verdicts(self):
+        printed = self.stand_in(["library kothay"])
+        self.assertIn("Not the real test set", printed)
+        for word in ("Targets", "pass", "FAIL", "AI-QST"):
+            self.assertNotIn(word, printed)
+
+    def test_a_stand_in_never_touches_the_real_results(self):
+        self.stand_in(["library kothay"])
+        self.assertFalse(self.lock.exists())
+        self.assertFalse((self.folder / "test-report.json").exists())
+        self.assertTrue((self.folder / "standin-report.json").exists())
+
+    def test_a_stand_in_leaves_out_exact_training_matches(self):
+        printed = self.stand_in(["library kothay", "library koi"], ["Library  KOTHAY"])
+        self.assertIn("Left out 1 of 2", printed)
+        report = json.loads((self.folder / "standin-report.json").read_text("utf-8"))
+        self.assertEqual(report["models"]["tfidf_lr"]["overall"]["n"], 1)
+
+    def test_the_real_sheet_refuses_the_stand_in_writer(self):
+        self.assertIn("writer must be", evaluate.problems([sheet_row(writer="S")])[0])
 
 
 class ScoreTests(unittest.TestCase):

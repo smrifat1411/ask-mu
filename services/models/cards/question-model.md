@@ -44,6 +44,21 @@ These come from the model fitted on the train split, on templates it never saw.
 
 A random row split scored 99.5% where the template split scored 78.0%, on the same rows without augmentation. That gap is why this data is split by template.
 
+## Stand-in check (counts toward no target)
+
+`standin_questions.csv` holds 165 questions from the template author, scored with `uv run evaluate.py --stand-in`. Three exact matches with the training data are left out, so 162 are scored. It is not the real test set.
+
+| Measure | Result |
+|---|---|
+| Overall | 93.8% (keywords 57.4%, majority 12.3%) |
+| Banglish | 92.3% |
+| Bangla | 100% |
+| English | 87.8% |
+| Answered | 70.4%, of which 99.1% correct |
+| Out of scope declined | 100% of 20 |
+
+**Do not read this as the model's level.** Bangla scored 100% here and about 69% on held-out templates. One author wrote both sets, so these questions sit close to the templates, and the shipped model trained on every template. Expect real scores to be lower. This check shows only that the whole path works and that the model beats keywords.
+
 ## Known limits
 
 - **Bangla is the weakest style in all 8 splits.** Character features cannot carry what the model learned from Latin text over to Bangla script. Expect AI-QST-01 per style to be the hardest target here.

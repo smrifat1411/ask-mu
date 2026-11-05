@@ -16,6 +16,7 @@
 |---|---|
 | AI-LNG-01 on the real test set, needs 97% | Pending T5.3 |
 | Synthetic validation, Latin text, counts toward no target | 98.1% |
+| Stand-in check, Latin text, counts toward no target | 100% of 106 |
 
 `evaluate.py` reports all rows and Latin text only. Report the Latin score next to the total: Bangla rows pass by rule, so they lift the total without testing the model.
 

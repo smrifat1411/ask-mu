@@ -65,6 +65,8 @@ uv run train.py               # a model must be trained after the lock
 uv run evaluate.py            # scores, baselines and targets
 ```
 
+`uv run evaluate.py --stand-in` scores `standin_questions.csv`, a rough check from the template author. It gives no target verdicts and never replaces the real test set.
+
 Model cards and the dataset sheet are in `services/models/cards`.
 
 ## Tests

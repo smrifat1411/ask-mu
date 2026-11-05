@@ -3,6 +3,7 @@
   uv run evaluate.py --check   check the sheet while it is being written, shows no scores
   uv run evaluate.py --lock    check it strictly and lock it
   uv run evaluate.py           score. Needs a locked sheet and a model trained after the lock
+  uv run evaluate.py --stand-in   rough check on standin_questions.csv. Counts toward nothing
 
 Every look at the scores teaches you something about the test set, so score only to
 judge a finished model. Never change a model because of one question here.
@@ -14,11 +15,14 @@ import math
 import sys
 from collections import Counter, defaultdict
 
+from generate import DATASET
 from predict import GENERATED, load
 from text import MAX_TEXT, OUT_OF_SCOPE, STYLES, TOPICS, is_bangla, normalize
 from train import TEST_SET, keyword_topic, sha256
 
 LOCK = TEST_SET.with_suffix(".sha256")
+STAND_IN = TEST_SET.with_name("standin_questions.csv")
+STAND_IN_WRITER = "S"
 COLUMNS = ["question", "topic", "language_style", "writer"]
 WRITERS = set("ABCD")
 PER_TOPIC = 5
@@ -34,15 +38,15 @@ TARGETS = {
 }
 
 
-def read_sheet():
-    with TEST_SET.open(encoding="utf-8-sig", newline="") as sheet:
+def read_sheet(path):
+    with path.open(encoding="utf-8-sig", newline="") as sheet:
         reader = csv.DictReader(sheet)
         if reader.fieldnames != COLUMNS:
             raise SystemExit(f"Columns must be {COLUMNS}, found {reader.fieldnames}")
         return [{key: (row[key] or "").strip() for key in COLUMNS} for row in reader]
 
 
-def problems(rows):
+def problems(rows, writers=WRITERS):
     """Mistakes in the sheet that would make a score mean the wrong thing."""
     found, seen = [], {}
     for line, row in enumerate(rows, 2):
@@ -58,7 +62,7 @@ def problems(rows):
             )
         elif is_bangla(text) != (row["language_style"] == "bangla"):
             found.append(f"line {line}: language_style does not match the script")
-        if row["writer"] not in WRITERS:
+        if row["writer"] not in writers:
             found.append(f"line {line}: writer must be A, B, C or D")
         if key in seen:
             found.append(f"line {line}: same question as line {seen[key]}")
@@ -178,6 +182,8 @@ def show(report):
     print(line("Language style, Latin text only", report["language_latin_only"]))
     print(line("  always the commonest style", report["language_majority_baseline"]))
 
+
+def show_targets(report):
     model = report["models"]["tfidf_lr"]
     checks = {
         "AI-QST-01 overall": model["overall"],
@@ -201,9 +207,36 @@ def show(report):
     print(f"  {'pass' if beaten else 'FAIL'}  AI-GEN-01 both models beat their baselines")
 
 
+def stand_in():
+    """A rough check that counts toward nothing, so it gives no target verdicts.
+
+    One author wrote these questions and the templates, so expect real scores to be
+    lower. An exact match with the training data would only test memory.
+    """
+    rows = read_sheet(STAND_IN)
+    found = problems(rows, {STAND_IN_WRITER})
+    if found:
+        raise SystemExit("\n".join(found))
+    with DATASET.open(encoding="utf-8") as dataset:
+        trained = {normalize(json.loads(row)["text"]) for row in dataset}
+    fresh = [row for row in rows if normalize(row["question"]) not in trained]
+
+    print("STAND-IN CHECK. Not the real test set. Counts toward no target.")
+    print(f"Left out {len(rows) - len(fresh)} of {len(rows)} that match training data.")
+    report = score(fresh, load())
+    (GENERATED / "standin-report.json").write_text(
+        json.dumps(report, indent=2) + "\n", "utf-8"
+    )
+    show(report)
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else None
-    rows = read_sheet()
+    if mode == "--stand-in":
+        stand_in()
+        return
+
+    rows = read_sheet(TEST_SET)
     found = problems(rows)
     gaps = coverage_gaps(rows)
 
@@ -236,6 +269,7 @@ def main():
         json.dumps(report, indent=2) + "\n", "utf-8"
     )
     show(report)
+    show_targets(report)
 
 
 if __name__ == "__main__":
