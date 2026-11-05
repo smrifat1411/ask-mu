@@ -32,6 +32,7 @@ from notices import (
     content_hash,
     mark_failure,
     mark_success,
+    reclassify,
     save_notice,
     strip_tags,
 )
@@ -199,7 +200,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--every", type=int, help="repeat every this many seconds")
     parser.add_argument("--from-dir", type=Path, help="load saved pages instead")
+    parser.add_argument(
+        "--reclassify", action="store_true", help="read saved notices with the model"
+    )
     args = parser.parse_args()
+
+    if args.reclassify:
+        with connect() as conn:
+            print(dict(reclassify(conn)))
+        return
 
     if args.from_dir:
         with connect() as conn:

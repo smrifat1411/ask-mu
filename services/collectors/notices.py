@@ -6,9 +6,14 @@ content_hash, and a new source needs no change to the others (FR-NTC-04).
 
 import hashlib
 import html
+import http.client
+import json
 import os
 import re
+import sys
 import unicodedata
+import urllib.request
+from collections import Counter
 from datetime import timedelta, timezone
 
 import psycopg
@@ -16,6 +21,8 @@ import psycopg
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 )
+MODEL_URL = os.environ.get("MODEL_URL", "http://127.0.0.1:8100")
+MODEL_TIMEOUT = 5
 DHAKA = timezone(timedelta(hours=6))
 MAX_TITLE = 300
 MAX_BODY = 8000
@@ -25,6 +32,11 @@ MAX_BODY = 8000
 MERGE_WINDOW = timedelta(days=3)
 # A short title such as "Notice" or "Class Routine" says nothing about which notice it is
 MIN_TITLE_KEY = 20
+# Letters a text needs before the model may compare it. "Suspension of Classes" or a
+# caption such as "see the attached file" says nothing about which notice it is.
+MIN_MODEL_TEXT = 40
+MODEL_TEXT_LIMIT = 1500  # the model reads no more than this
+MAX_CANDIDATES = 200
 
 # Title keyword -> our notice category. First match wins; Exam Schedule forces 'exam'.
 # NOTE: English only, so Bangla titles land in general until the notice model exists.
@@ -60,6 +72,48 @@ KEYWORDS = [
         ],
     ),
 ]
+
+
+def ask_model(path: str, payload: dict):
+    """One call to the model service, or None if it cannot answer.
+
+    Collection must never stop because a model is down: a notice saved with a keyword
+    category can be corrected later with website.py --reclassify.
+    """
+    try:
+        request = urllib.request.Request(
+            MODEL_URL + path,
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT) as response:
+            return json.load(response)
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        print(f"model service: {path} failed, {type(error).__name__}", file=sys.stderr)
+        return None
+
+
+def model_reading(n):
+    payload = {"title": n["title"], "body": n["body"]}
+    # The website files routines under Exam Schedule, which beats any guess
+    if "/exam_schedule/" in (n.get("original_url") or ""):
+        payload["category"] = "exam"
+    return ask_model("/notice", payload)
+
+
+def read_notice(n):
+    """Category and audience from the model. The keyword category stays if it is down."""
+    found = model_reading(n) or {
+        "category": n["category"],
+        "department": None,
+        "batch": None,
+    }
+    return {
+        **n,
+        "category": found["category"],
+        "department": found["department"],
+        "batch": found["batch"],
+    }
 
 
 def connect():
@@ -102,16 +156,25 @@ def title_key(title: str) -> str:
     )
 
 
+def comparable(title, body):
+    return len(title_key(f"{title} {body or ''}")) >= MIN_MODEL_TEXT
+
+
 def find_same_notice(cur, source_id, n):
     cur.execute(
-        "select id from public.notices where content_hash = %s", (n["content_hash"],)
+        "select id, trust from public.notices where content_hash = %s",
+        (n["content_hash"],),
     )
     row = cur.fetchone()
     if row:
+        # The very same text and day, so an official source can vouch for all of it
+        if n["trust"] == "official" and row[1] != "official":
+            cur.execute(
+                "update public.notices set trust = 'official' where id = %s", (row[0],)
+            )
         return row[0]
 
-    key = title_key(n["title"])
-    if n["published_at"] is None or len(key) < MIN_TITLE_KEY:
+    if n["published_at"] is None:
         return None
 
     # Only across sources: one source publishing a title twice means two notices.
@@ -119,7 +182,7 @@ def find_same_notice(cur, source_id, n):
     # vouch for text nobody checked, and its readers would see Unverified.
     cur.execute(
         """
-        select n.id, n.title
+        select n.id, n.title, n.body
         from public.notices n
         where n.published_at between %(at)s - %(window)s and %(at)s + %(window)s
           and (n.trust = 'official' or %(trust)s::text = 'unverified')
@@ -128,18 +191,45 @@ def find_same_notice(cur, source_id, n):
             where ns.notice_id = n.id and ns.source_id = %(source)s
           )
         order by abs(extract(epoch from n.published_at - %(at)s))
+        limit %(limit)s
         """,
         {
             "at": n["published_at"],
             "window": MERGE_WINDOW,
             "trust": n["trust"],
             "source": source_id,
+            "limit": MAX_CANDIDATES,
         },
     )
-    for notice_id, title in cur.fetchall():
-        if title_key(title) == key:
-            return notice_id
-    return None
+    candidates = cur.fetchall()
+    key = title_key(n["title"])
+    if len(key) >= MIN_TITLE_KEY:
+        for notice_id, title, _ in candidates:
+            if title_key(title) == key:
+                return notice_id
+
+    # A wrong merge is the worse error, so only texts that say enough are compared
+    others = [row for row in candidates if comparable(row[1], row[2])]
+    if not others or not comparable(n["title"], n["body"]):
+        return None
+    found = ask_model(
+        "/duplicate",
+        {
+            "notice": {
+                "title": n["title"],
+                "body": (n["body"] or "")[:MODEL_TEXT_LIMIT],
+            },
+            "candidates": [
+                {
+                    "id": str(notice_id),
+                    "title": title,
+                    "body": (body or "")[:MODEL_TEXT_LIMIT],
+                }
+                for notice_id, title, body in others
+            ],
+        },
+    )
+    return found["id"] if found else None
 
 
 def save_notice(cur, source_id, n) -> str:
@@ -161,11 +251,12 @@ def save_notice(cur, source_id, n) -> str:
         outcome = "new"
         cur.execute(
             "insert into public.notices "
-            "(title, body, published_at, category, trust, original_url, attachment_url, content_hash) "
-            "values (%(title)s, %(body)s, %(published_at)s, %(category)s, %(trust)s, "
-            "%(original_url)s, %(attachment_url)s, %(content_hash)s) "
+            "(title, body, published_at, category, department, batch, trust, "
+            "original_url, attachment_url, content_hash) "
+            "values (%(title)s, %(body)s, %(published_at)s, %(category)s, %(department)s, "
+            "%(batch)s, %(trust)s, %(original_url)s, %(attachment_url)s, %(content_hash)s) "
             "on conflict (content_hash) do nothing returning id",
-            n,
+            read_notice(n),
         )
         row = cur.fetchone()
         if row:
@@ -188,22 +279,67 @@ def save_notice(cur, source_id, n) -> str:
 
 
 def update_notice(cur, source_id, n) -> bool:
-    """Apply an edit. Only the source that created a notice may change its text."""
+    """Apply an edit. Only the source that created a notice may change its text.
+
+    With the model down the stored reading stays: a typo fix must not lose the audience.
+    A private channel has no URL to prove it created a notice, so it must be the only source.
+    """
+    found = model_reading(n)
     cur.execute(
         """
         update public.notices target
-        set title = %(title)s, body = %(body)s, category = %(category)s,
+        set title = %(title)s, body = %(body)s,
+            category = case when %(read)s then %(category)s::public.ask_mu_notice_category
+                            else target.category end,
+            department = case when %(read)s then %(department)s::public.ask_mu_department
+                              else target.department end,
+            batch = case when %(read)s then %(batch)s else target.batch end,
             content_hash = %(content_hash)s
         from public.notice_sources ns
         where ns.notice_id = target.id
           and ns.source_id = %(source)s and ns.external_id = %(external_id)s
           and target.created_by is null
           and target.original_url is not distinct from ns.url
+          and (ns.url is not null or not exists (
+            select 1 from public.notice_sources other
+            where other.notice_id = target.id and other.source_id <> ns.source_id
+          ))
           and target.content_hash <> %(content_hash)s
         """,
-        {**n, "source": source_id},
+        {
+            **n,
+            "source": source_id,
+            "read": found is not None,
+            "category": (found or n)["category"],
+            "department": (found or {}).get("department"),
+            "batch": (found or {}).get("batch"),
+        },
     )
     return cur.rowcount > 0
+
+
+def reclassify(conn) -> Counter:
+    """Read every collected notice again, after a new model or a run without the service.
+
+    Notices added by people keep what they chose, even after the person deletes their
+    account: created_by empties then, and created_by_role stays.
+    """
+    rows = conn.execute(
+        "select id, title, body, original_url from public.notices "
+        "where created_by is null and created_by_role is null"
+    ).fetchall()
+    counts = Counter()
+    for notice_id, title, body, url in rows:
+        found = model_reading({"title": title, "body": body, "original_url": url})
+        if found is None:
+            raise SystemExit("The model service is not answering, so nothing more changed")
+        conn.execute(
+            "update public.notices set category = %s, department = %s, batch = %s "
+            "where id = %s",
+            (found["category"], found["department"], found["batch"], notice_id),
+        )
+        counts[found["category"]] += 1
+    return counts
 
 
 def mark_success(conn, source_ids) -> None:

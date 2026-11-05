@@ -4,6 +4,8 @@ The database tests use the real schema as the real collector role, and roll back
 """
 
 import hashlib
+import http.client
+import io
 import unicodedata
 import unittest
 import urllib.error
@@ -166,6 +168,10 @@ class TelegramPosts(unittest.TestCase):
 
 class DatabaseTest(unittest.TestCase):
     def setUp(self):
+        # No test may depend on a model service that happens to be running
+        self.ask_model = self.enterContext(
+            mock.patch("notices.ask_model", return_value=None)
+        )
         self.conn = notices.connect()
         self.addCleanup(self.conn.close)
         self.enterContext(self.conn.transaction(force_rollback=True))
@@ -440,6 +446,357 @@ class EditRules(DatabaseTest):
         )
         changed = {**item(), "content_hash": "another"}
         self.assertFalse(update_notice(self.cur, self.a, changed))
+
+
+class ModelCalls(unittest.TestCase):
+    def test_a_service_that_is_down_gives_no_answer(self):
+        with mock.patch(
+            "urllib.request.urlopen", side_effect=urllib.error.URLError("refused")
+        ):
+            self.assertIsNone(notices.ask_model("/notice", {}))
+
+    def test_a_timeout_gives_no_answer(self):
+        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError()):
+            self.assertIsNone(notices.ask_model("/notice", {}))
+
+    def test_a_broken_reply_gives_no_answer(self):
+        reply = mock.MagicMock()
+        reply.__enter__.return_value.read.return_value = b"<html>"
+        with mock.patch("urllib.request.urlopen", return_value=reply):
+            self.assertIsNone(notices.ask_model("/notice", {}))
+
+    def test_the_keyword_category_stays_when_the_model_is_down(self):
+        with mock.patch("notices.ask_model", return_value=None):
+            read = notices.read_notice({**item(), "category": "holiday"})
+        self.assertEqual(
+            (read["category"], read["department"], read["batch"]),
+            ("holiday", None, None),
+        )
+
+    def test_the_model_decides_category_and_audience(self):
+        answer = {"category": "exam", "department": "cse", "batch": "58"}
+        with mock.patch("notices.ask_model", return_value=answer):
+            read = notices.read_notice(item())
+        self.assertEqual(
+            (read["category"], read["department"], read["batch"]),
+            ("exam", "cse", "58"),
+        )
+
+    def test_the_exam_schedule_section_is_passed_on_as_the_category(self):
+        url = f"{SITE}/exam_schedule/1"
+        with mock.patch("notices.ask_model", return_value=None) as ask:
+            notices.read_notice({**item(), "original_url": url})
+        self.assertEqual(ask.call_args.args[1]["category"], "exam")
+
+    def test_other_pages_leave_the_category_to_the_model(self):
+        with mock.patch("notices.ask_model", return_value=None) as ask:
+            notices.read_notice({**item(), "original_url": f"{SITE}/notice_board/1"})
+        self.assertNotIn("category", ask.call_args.args[1])
+
+
+class ModelCallSafety(unittest.TestCase):
+    def test_a_bad_service_address_is_not_a_bad_post(self):
+        with mock.patch("notices.MODEL_URL", "not a url"):
+            self.assertIsNone(notices.ask_model("/notice", {}))
+
+    def test_a_broken_reply_from_the_server_gives_no_answer(self):
+        with mock.patch(
+            "urllib.request.urlopen", side_effect=http.client.RemoteDisconnected("gone")
+        ):
+            self.assertIsNone(notices.ask_model("/notice", {}))
+
+    def test_a_failure_is_logged_without_any_text(self):
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=TimeoutError()),
+            mock.patch("sys.stderr", new_callable=io.StringIO) as log,
+        ):
+            notices.ask_model("/notice", {"title": "Secret title"})
+        self.assertIn("TimeoutError", log.getvalue())
+        self.assertNotIn("Secret", log.getvalue())
+
+
+class FilePosts(unittest.TestCase):
+    SOURCE = {"name": "Channel", "config": {}}
+
+    def post(self, file_id):
+        return {
+            "message_id": 7,
+            "date": 1780000000,
+            "chat": {"id": -1, "username": "c"},
+            "document": {"file_name": "notice.pdf", "file_unique_id": file_id},
+        }
+
+    def test_two_files_on_one_day_are_two_notices(self):
+        first = telegram.parse_post(self.post("A"), self.SOURCE)
+        second = telegram.parse_post(self.post("B"), self.SOURCE)
+        self.assertNotEqual(first["content_hash"], second["content_hash"])
+
+    def test_a_text_post_keeps_its_old_hash(self):
+        post = {"message_id": 7, "date": 1780000000, "chat": {"id": -1}, "text": "Title\nBody"}
+        parsed = telegram.parse_post(post, self.SOURCE)
+        self.assertEqual(
+            parsed["content_hash"],
+            content_hash("Title", parsed["published_at"], "Body"),
+        )
+
+    def test_a_photo_uses_the_largest_size(self):
+        post = {
+            "message_id": 7,
+            "date": 1780000000,
+            "chat": {"id": -1},
+            "photo": [{"file_unique_id": "small"}, {"file_unique_id": "large"}],
+        }
+        self.assertEqual(telegram.file_mark(post), "|large")
+
+
+class ModelDecisions(DatabaseTest):
+    BODY = "All classes are suspended on the fifth of November because of the rain."
+
+    def answer(self, reading=None, same_as=None):
+        """What the service would say: one reply per route."""
+
+        def reply(path, payload):
+            return {"/notice": reading, "/duplicate": same_as}[path]
+
+        self.ask_model.side_effect = reply
+
+    def test_a_new_notice_keeps_what_the_model_read(self):
+        self.answer({"category": "class_change", "department": "cse", "batch": "58"})
+        save_notice(self.cur, self.a, item())
+        row = self.conn.execute(
+            "select category, department, batch from public.notices where title = %s",
+            (TITLE,),
+        ).fetchone()
+        self.assertEqual(row, ("class_change", "cse", "58"))
+
+    def test_the_model_can_merge_posts_with_different_titles(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        first = self.scalar("select id from public.notices where title = %s", TITLE)
+        self.answer(same_as={"id": str(first), "score": 0.99})
+        other = item(title="Rain notice for everyone", external_id="2", body=self.BODY)
+        self.assertEqual(save_notice(self.cur, self.b, other), "merged")
+        self.assertEqual(self.links(), 2)
+
+    def test_without_a_match_the_post_stays_separate(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        self.answer(same_as={"id": None, "score": 0.1})
+        other = item(title="Rain notice for everyone", external_id="2", body=self.BODY)
+        self.assertEqual(save_notice(self.cur, self.b, other), "new")
+
+    def test_a_model_that_is_down_never_merges(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        other = item(title="Rain notice for everyone", external_id="2", body=self.BODY)
+        self.assertEqual(save_notice(self.cur, self.b, other), "new")
+
+    def test_a_bare_stored_notice_is_never_a_candidate(self):
+        save_notice(self.cur, self.a, item(title="Holiday Notice"))
+        self.ask_model.reset_mock()
+        other = item(title="Rain notice for everyone", external_id="2", body=self.BODY)
+        save_notice(self.cur, self.b, other)
+        self.assertNotIn(
+            "/duplicate", [call.args[0] for call in self.ask_model.call_args_list]
+        )
+
+    def test_a_short_title_with_a_short_caption_is_not_compared(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        self.ask_model.reset_mock()
+        caption = item(title="Notice", external_id="2", body="See the attached file.")
+        save_notice(self.cur, self.b, caption)
+        self.assertNotIn(
+            "/duplicate", [call.args[0] for call in self.ask_model.call_args_list]
+        )
+
+    def test_the_request_has_the_shape_the_service_expects(self):
+        long_body = "x" * 9000 + self.BODY
+        save_notice(self.cur, self.a, item(body=long_body))
+        self.ask_model.reset_mock()
+        other = item(title="Rain notice for everyone", external_id="2", body=long_body)
+        save_notice(self.cur, self.b, other)
+        payload = next(
+            call.args[1]
+            for call in self.ask_model.call_args_list
+            if call.args[0] == "/duplicate"
+        )
+        self.assertEqual(set(payload), {"notice", "candidates"})
+        self.assertEqual(set(payload["notice"]), {"title", "body"})
+        self.assertEqual(set(payload["candidates"][0]), {"id", "title", "body"})
+        self.assertEqual(len(payload["notice"]["body"]), notices.MODEL_TEXT_LIMIT)
+        self.assertEqual(len(payload["candidates"][0]["body"]), notices.MODEL_TEXT_LIMIT)
+
+    def test_a_merge_window_of_three_days_in_both_directions(self):
+        # Far from real notices, which would otherwise be candidates too
+        when = T0 + timedelta(days=2000)
+        for days, compared in ((3, True), (-3, True), (4, False), (-4, False)):
+            with self.subTest(days=days):
+                title = f"Window notice {days}"
+                stored = item(title=title, external_id=title, published=when, body=self.BODY)
+                save_notice(self.cur, self.a, stored)
+                self.ask_model.reset_mock()
+                other = item(
+                    title=f"Another wording {days}",
+                    external_id=f"other {days}",
+                    body=self.BODY,
+                    published=when + timedelta(days=days),
+                )
+                save_notice(self.cur, self.b, other)
+                paths = [call.args[0] for call in self.ask_model.call_args_list]
+                self.assertEqual("/duplicate" in paths, compared)
+                when += timedelta(days=100)
+
+    def test_an_official_copy_of_the_same_text_lifts_the_notice_to_official(self):
+        same = item(trust="unverified", body=self.BODY)
+        save_notice(self.cur, self.b, same)
+        official = {**item(external_id="2", body=self.BODY), "content_hash": same["content_hash"]}
+        self.assertEqual(save_notice(self.cur, self.a, official), "merged")
+        self.assertEqual(
+            self.scalar("select trust from public.notices where title = %s", TITLE), "official"
+        )
+
+    def test_an_unverified_copy_never_lowers_an_official_notice(self):
+        same = item(body=self.BODY)
+        save_notice(self.cur, self.a, same)
+        copy = {**item(trust="unverified", external_id="2", body=self.BODY), "content_hash": same["content_hash"]}
+        save_notice(self.cur, self.b, copy)
+        self.assertEqual(
+            self.scalar("select trust from public.notices where title = %s", TITLE), "official"
+        )
+
+    def test_a_bare_short_post_is_never_sent_for_matching(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        self.ask_model.reset_mock()
+        save_notice(self.cur, self.b, item(title="Notice", external_id="2"))
+        self.assertNotIn(
+            "/duplicate", [call.args[0] for call in self.ask_model.call_args_list]
+        )
+
+    def test_an_official_post_is_never_compared_with_an_unverified_notice(self):
+        save_notice(self.cur, self.b, item(trust="unverified", body=self.BODY))
+        self.ask_model.reset_mock()
+        other = item(title="Rain notice for everyone", external_id="2", body=self.BODY)
+        save_notice(self.cur, self.a, other)
+        self.assertNotIn(
+            "/duplicate", [call.args[0] for call in self.ask_model.call_args_list]
+        )
+
+    def test_only_notices_near_in_time_are_compared(self):
+        save_notice(self.cur, self.a, item(body=self.BODY))
+        self.ask_model.reset_mock()
+        far = item(
+            title="Rain notice for everyone",
+            external_id="2",
+            body=self.BODY,
+            published=T0 + timedelta(days=30),
+        )
+        save_notice(self.cur, self.b, far)
+        self.assertNotIn(
+            "/duplicate", [call.args[0] for call in self.ask_model.call_args_list]
+        )
+
+    def test_an_edit_with_the_model_down_keeps_the_stored_reading(self):
+        self.answer({"category": "exam", "department": "eee", "batch": "58"})
+        save_notice(self.cur, self.a, item())
+        self.ask_model.side_effect = None
+        self.ask_model.return_value = None
+        edited = {**item(body="A typo fixed"), "content_hash": "edited"}
+        self.assertTrue(update_notice(self.cur, self.a, edited))
+        row = self.conn.execute(
+            "select category, department, batch, body from public.notices where title = %s",
+            (TITLE,),
+        ).fetchone()
+        self.assertEqual(row, ("exam", "eee", "58", "A typo fixed"))
+
+    def test_a_private_channel_cannot_rewrite_a_notice_another_source_shares(self):
+        private = {**item(body=self.BODY), "original_url": None}
+        save_notice(self.cur, self.a, private)
+        other = {**private, "external_id": "2", "trust": "unverified"}
+        save_notice(self.cur, self.b, other)
+        edited = {**other, "body": "Rewritten", "content_hash": "edited"}
+        self.assertFalse(update_notice(self.cur, self.b, edited))
+
+    def test_an_edit_is_read_again(self):
+        save_notice(self.cur, self.a, item())
+        self.answer({"category": "exam", "department": "eee", "batch": None})
+        edited = {**item(body="Now an exam notice"), "content_hash": "edited"}
+        self.assertTrue(update_notice(self.cur, self.a, edited))
+        row = self.conn.execute(
+            "select category, department from public.notices where title = %s", (TITLE,)
+        ).fetchone()
+        self.assertEqual(row, ("exam", "eee"))
+
+
+class Reclassify(DatabaseTest):
+    def test_collected_notices_are_read_again(self):
+        save_notice(self.cur, self.a, item())
+        self.ask_model.return_value = {
+            "category": "result",
+            "department": "law",
+            "batch": None,
+        }
+        counts = notices.reclassify(self.conn)
+        self.assertGreater(counts["result"], 0)
+        row = self.conn.execute(
+            "select category, department from public.notices where title = %s", (TITLE,)
+        ).fetchone()
+        self.assertEqual(row, ("result", "law"))
+
+    def test_a_notice_added_by_a_person_keeps_their_choice(self):
+        self.conn.execute("reset role")
+        author = self.scalar("select id from auth.users limit 1")
+        self.conn.execute(
+            "insert into public.notices (title, category, created_by, content_hash) "
+            "values ('Chosen by a person', 'event', %s, 'person-hash')",
+            (author,),
+        )
+        self.conn.execute("set local role ask_mu_collector")
+        self.ask_model.return_value = {
+            "category": "result",
+            "department": None,
+            "batch": None,
+        }
+        notices.reclassify(self.conn)
+        self.assertEqual(
+            self.scalar(
+                "select category from public.notices where content_hash = 'person-hash'"
+            ),
+            "event",
+        )
+
+    def test_a_person_keeps_their_choice_after_deleting_their_account(self):
+        self.conn.execute("reset role")
+        self.conn.execute(
+            "insert into public.notices (title, category, created_by_role, content_hash) "
+            "values ('Author has left', 'event', 'teacher', 'left-hash')"
+        )
+        self.conn.execute("set local role ask_mu_collector")
+        self.ask_model.return_value = {
+            "category": "result",
+            "department": None,
+            "batch": None,
+        }
+        notices.reclassify(self.conn)
+        self.assertEqual(
+            self.scalar(
+                "select category from public.notices where content_hash = 'left-hash'"
+            ),
+            "event",
+        )
+
+    def test_the_exam_schedule_section_survives_a_reclassify(self):
+        url = f"{SITE}/exam_schedule/9"
+        save_notice(self.cur, self.a, {**item(), "original_url": url})
+        self.ask_model.return_value = {
+            "category": "exam",
+            "department": None,
+            "batch": None,
+        }
+        notices.reclassify(self.conn)
+        calls = [call.args[1] for call in self.ask_model.call_args_list if call.args[0] == "/notice"]
+        self.assertTrue(any(call.get("category") == "exam" for call in calls))
+
+    def test_it_stops_when_the_service_is_down(self):
+        save_notice(self.cur, self.a, item())
+        with self.assertRaises(SystemExit):
+            notices.reclassify(self.conn)
 
 
 if __name__ == "__main__":

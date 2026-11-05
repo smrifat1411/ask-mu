@@ -54,6 +54,13 @@ def post_text(post) -> str:
     return "\n".join(line.rstrip() for line in text.strip().splitlines())
 
 
+def file_mark(post) -> str:
+    """Two posts with only a file differ in nothing else, so the file joins the hash."""
+    files = post.get("photo") or [post.get("document") or {}]
+    file_id = files[-1].get("file_unique_id")
+    return f"|{file_id}" if file_id else ""
+
+
 def parse_post(post, source):
     # message_id 0 is a post Telegram has not really sent yet
     if not post.get("message_id"):
@@ -93,7 +100,7 @@ def parse_post(post, source):
         "external_id": f"album:{album}" if album else str(post["message_id"]),
         "original_url": url,
         "attachment_url": url if document or post.get("photo") else None,
-        "content_hash": content_hash(title, published, body),
+        "content_hash": content_hash(title, published, f"{body}{file_mark(post)}"),
     }
 
 
