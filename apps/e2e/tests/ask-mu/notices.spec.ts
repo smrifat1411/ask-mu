@@ -86,10 +86,9 @@ test.describe('Notice Hub', () => {
       await page.getByTestId('notice-search').press('Enter');
       await page.waitForURL(/q=routine/);
 
-      const found = await total(page);
-
-      expect(found).toBeGreaterThan(0);
-      expect(found).toBeLessThan(all);
+      // The address changes before the new results arrive, so wait for them
+      await expect.poll(() => total(page)).toBeLessThan(all);
+      expect(await total(page)).toBeGreaterThan(0);
     });
 
     await test.step('a category keeps the search', async () => {
