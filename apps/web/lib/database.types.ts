@@ -138,6 +138,97 @@ export type Database = {
           },
         ]
       }
+      ask_mu_profiles: {
+        Row: {
+          account_id: string
+          approved_by: string | null
+          batch: string | null
+          created_at: string | null
+          department: string | null
+          role: Database["public"]["Enums"]["ask_mu_role"]
+          status: Database["public"]["Enums"]["ask_mu_profile_status"]
+          student_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          account_id: string
+          approved_by?: string | null
+          batch?: string | null
+          created_at?: string | null
+          department?: string | null
+          role?: Database["public"]["Enums"]["ask_mu_role"]
+          status?: Database["public"]["Enums"]["ask_mu_profile_status"]
+          student_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          approved_by?: string | null
+          batch?: string | null
+          created_at?: string | null
+          department?: string | null
+          role?: Database["public"]["Enums"]["ask_mu_role"]
+          status?: Database["public"]["Enums"]["ask_mu_profile_status"]
+          student_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ask_mu_profiles_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ask_mu_profiles_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "user_account_workspace"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ask_mu_profiles_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "user_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor: string | null
+          created_at: string
+          entity: string
+          entity_id: string | null
+          id: number
+          new_value: Json | null
+          old_value: Json | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          created_at?: string
+          entity: string
+          entity_id?: string | null
+          id?: never
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: never
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Relationships: []
+      }
       billing_customers: {
         Row: {
           account_id: string
@@ -202,6 +293,66 @@ export type Database = {
           enable_account_billing?: boolean
           enable_team_account_billing?: boolean
           enable_team_accounts?: boolean
+        }
+        Relationships: []
+      }
+      content: {
+        Row: {
+          body_bn: string | null
+          body_en: string | null
+          contact: string | null
+          created_at: string | null
+          id: string
+          key: string | null
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at: string | null
+          needs_review: boolean
+          office: string | null
+          owner: string | null
+          source_url: string | null
+          tags: string[]
+          title_bn: string | null
+          title_en: string | null
+          trust: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at: string | null
+        }
+        Insert: {
+          body_bn?: string | null
+          body_en?: string | null
+          contact?: string | null
+          created_at?: string | null
+          id?: string
+          key?: string | null
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at?: string | null
+          needs_review?: boolean
+          office?: string | null
+          owner?: string | null
+          source_url?: string | null
+          tags?: string[]
+          title_bn?: string | null
+          title_en?: string | null
+          trust?: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at?: string | null
+        }
+        Update: {
+          body_bn?: string | null
+          body_en?: string | null
+          contact?: string | null
+          created_at?: string | null
+          id?: string
+          key?: string | null
+          kind?: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at?: string | null
+          needs_review?: boolean
+          office?: string | null
+          owner?: string | null
+          source_url?: string | null
+          tags?: string[]
+          title_bn?: string | null
+          title_en?: string | null
+          trust?: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -324,6 +475,99 @@ export type Database = {
           used_at?: string | null
           user_id?: string | null
           verification_attempts?: number
+        }
+        Relationships: []
+      }
+      notice_sources: {
+        Row: {
+          collected_at: string
+          external_id: string | null
+          id: string
+          notice_id: string
+          source_id: string
+          url: string | null
+        }
+        Insert: {
+          collected_at?: string
+          external_id?: string | null
+          id?: string
+          notice_id: string
+          source_id: string
+          url?: string | null
+        }
+        Update: {
+          collected_at?: string
+          external_id?: string | null
+          id?: string
+          notice_id?: string
+          source_id?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notice_sources_notice_id_fkey"
+            columns: ["notice_id"]
+            isOneToOne: false
+            referencedRelation: "notices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notice_sources_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notices: {
+        Row: {
+          attachment_url: string | null
+          batch: string | null
+          body: string | null
+          category: Database["public"]["Enums"]["ask_mu_notice_category"]
+          content_hash: string | null
+          created_at: string | null
+          created_by: string | null
+          department: string | null
+          id: string
+          original_url: string | null
+          published_at: string | null
+          title: string
+          trust: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at: string | null
+        }
+        Insert: {
+          attachment_url?: string | null
+          batch?: string | null
+          body?: string | null
+          category?: Database["public"]["Enums"]["ask_mu_notice_category"]
+          content_hash?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          department?: string | null
+          id?: string
+          original_url?: string | null
+          published_at?: string | null
+          title: string
+          trust?: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at?: string | null
+        }
+        Update: {
+          attachment_url?: string | null
+          batch?: string | null
+          body?: string | null
+          category?: Database["public"]["Enums"]["ask_mu_notice_category"]
+          content_hash?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          department?: string | null
+          id?: string
+          original_url?: string | null
+          published_at?: string | null
+          title?: string
+          trust?: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -532,6 +776,48 @@ export type Database = {
         }
         Relationships: []
       }
+      sources: {
+        Row: {
+          config: Json
+          created_at: string | null
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          last_error: string | null
+          last_failure_at: string | null
+          last_success_at: string | null
+          name: string
+          updated_at: string | null
+          url: string | null
+        }
+        Insert: {
+          config?: Json
+          created_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          last_error?: string | null
+          last_failure_at?: string | null
+          last_success_at?: string | null
+          name: string
+          updated_at?: string | null
+          url?: string | null
+        }
+        Update: {
+          config?: Json
+          created_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: Database["public"]["Enums"]["ask_mu_source_kind"]
+          last_error?: string | null
+          last_failure_at?: string | null
+          last_success_at?: string | null
+          name?: string
+          updated_at?: string | null
+          url?: string | null
+        }
+        Relationships: []
+      }
       subscription_items: {
         Row: {
           created_at: string
@@ -707,6 +993,12 @@ export type Database = {
         }
         Returns: Database["public"]["Tables"]["invitations"]["Row"][]
       }
+      ask_mu_is_admin: { Args: never; Returns: boolean }
+      ask_mu_is_staff: { Args: never; Returns: boolean }
+      ask_mu_my_role: {
+        Args: never
+        Returns: Database["public"]["Enums"]["ask_mu_role"]
+      }
       can_action_account_member: {
         Args: { target_team_account_id: string; target_user_id: string }
         Returns: boolean
@@ -743,7 +1035,7 @@ export type Database = {
         Returns: Json
       }
       create_team_account: {
-        Args: { account_name: string; account_slug?: string }
+        Args: { account_name: string; account_slug?: string; user_id: string }
         Returns: {
           created_at: string | null
           created_by: string | null
@@ -954,6 +1246,32 @@ export type Database = {
         | "settings.manage"
         | "members.manage"
         | "invites.manage"
+      ask_mu_content_kind:
+        | "admission"
+        | "service"
+        | "directory"
+        | "faq"
+        | "general"
+      ask_mu_notice_category:
+        | "class_change"
+        | "exam"
+        | "result"
+        | "holiday"
+        | "admission"
+        | "payment"
+        | "event"
+        | "general"
+      ask_mu_profile_status: "pending" | "approved" | "rejected"
+      ask_mu_role: "student" | "class_rep" | "teacher" | "staff" | "admin"
+      ask_mu_source_kind:
+        | "website"
+        | "telegram"
+        | "whatsapp"
+        | "facebook"
+        | "classroom"
+        | "manual"
+        | "other"
+      ask_mu_trust: "official" | "unverified"
       billing_provider: "stripe" | "lemon-squeezy" | "paddle"
       notification_channel: "in_app" | "email"
       notification_type: "info" | "warning" | "error"
@@ -1193,7 +1511,6 @@ export type Database = {
           created_at: string | null
           id: string
           last_accessed_at: string | null
-          level: number | null
           metadata: Json | null
           name: string | null
           owner: string | null
@@ -1208,7 +1525,6 @@ export type Database = {
           created_at?: string | null
           id?: string
           last_accessed_at?: string | null
-          level?: number | null
           metadata?: Json | null
           name?: string | null
           owner?: string | null
@@ -1223,7 +1539,6 @@ export type Database = {
           created_at?: string | null
           id?: string
           last_accessed_at?: string | null
-          level?: number | null
           metadata?: Json | null
           name?: string | null
           owner?: string | null
@@ -1243,38 +1558,6 @@ export type Database = {
           },
         ]
       }
-      prefixes: {
-        Row: {
-          bucket_id: string
-          created_at: string | null
-          level: number
-          name: string
-          updated_at: string | null
-        }
-        Insert: {
-          bucket_id: string
-          created_at?: string | null
-          level?: number
-          name: string
-          updated_at?: string | null
-        }
-        Update: {
-          bucket_id?: string
-          created_at?: string | null
-          level?: number
-          name?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "prefixes_bucketId_fkey"
-            columns: ["bucket_id"]
-            isOneToOne: false
-            referencedRelation: "buckets"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       s3_multipart_uploads: {
         Row: {
           bucket_id: string
@@ -1282,6 +1565,7 @@ export type Database = {
           id: string
           in_progress_size: number
           key: string
+          metadata: Json | null
           owner_id: string | null
           upload_signature: string
           user_metadata: Json | null
@@ -1293,6 +1577,7 @@ export type Database = {
           id: string
           in_progress_size?: number
           key: string
+          metadata?: Json | null
           owner_id?: string | null
           upload_signature: string
           user_metadata?: Json | null
@@ -1304,6 +1589,7 @@ export type Database = {
           id?: string
           in_progress_size?: number
           key?: string
+          metadata?: Json | null
           owner_id?: string | null
           upload_signature?: string
           user_metadata?: Json | null
@@ -1422,28 +1708,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      add_prefixes: {
-        Args: { _bucket_id: string; _name: string }
-        Returns: undefined
+      allow_any_operation: {
+        Args: { expected_operations: string[] }
+        Returns: boolean
+      }
+      allow_only_operation: {
+        Args: { expected_operation: string }
+        Returns: boolean
       }
       can_insert_object: {
         Args: { bucketid: string; metadata: Json; name: string; owner: string }
         Returns: undefined
       }
-      delete_leaf_prefixes: {
-        Args: { bucket_ids: string[]; names: string[] }
-        Returns: undefined
-      }
-      delete_prefix: {
-        Args: { _bucket_id: string; _name: string }
-        Returns: boolean
-      }
       extension: { Args: { name: string }; Returns: string }
       filename: { Args: { name: string }; Returns: string }
       foldername: { Args: { name: string }; Returns: string[] }
-      get_level: { Args: { name: string }; Returns: number }
-      get_prefix: { Args: { name: string }; Returns: string }
-      get_prefixes: { Args: { name: string }; Returns: string[] }
+      get_common_prefix: {
+        Args: { p_delimiter: string; p_key: string; p_prefix: string }
+        Returns: string
+      }
       get_size_by_bucket: {
         Args: never
         Returns: {
@@ -1468,64 +1751,25 @@ export type Database = {
       }
       list_objects_with_delimiter: {
         Args: {
-          bucket_id: string
+          _bucket_id: string
           delimiter_param: string
           max_keys?: number
           next_token?: string
           prefix_param: string
+          sort_order?: string
           start_after?: string
         }
         Returns: {
+          created_at: string
           id: string
+          last_accessed_at: string
           metadata: Json
           name: string
           updated_at: string
         }[]
-      }
-      lock_top_prefixes: {
-        Args: { bucket_ids: string[]; names: string[] }
-        Returns: undefined
       }
       operation: { Args: never; Returns: string }
-      search:
-        | {
-            Args: {
-              bucketname: string
-              levels?: number
-              limits?: number
-              offsets?: number
-              prefix: string
-            }
-            Returns: {
-              created_at: string
-              id: string
-              last_accessed_at: string
-              metadata: Json
-              name: string
-              updated_at: string
-            }[]
-          }
-        | {
-            Args: {
-              bucketname: string
-              levels?: number
-              limits?: number
-              offsets?: number
-              prefix: string
-              search?: string
-              sortcolumn?: string
-              sortorder?: string
-            }
-            Returns: {
-              created_at: string
-              id: string
-              last_accessed_at: string
-              metadata: Json
-              name: string
-              updated_at: string
-            }[]
-          }
-      search_legacy_v1: {
+      search: {
         Args: {
           bucketname: string
           levels?: number
@@ -1545,65 +1789,48 @@ export type Database = {
           updated_at: string
         }[]
       }
-      search_v1_optimised: {
+      search_by_timestamp: {
         Args: {
-          bucketname: string
-          levels?: number
-          limits?: number
-          offsets?: number
-          prefix: string
-          search?: string
-          sortcolumn?: string
-          sortorder?: string
+          p_bucket_id: string
+          p_level: number
+          p_limit: number
+          p_prefix: string
+          p_sort_column: string
+          p_sort_column_after: string
+          p_sort_order: string
+          p_start_after: string
         }
         Returns: {
           created_at: string
           id: string
+          key: string
           last_accessed_at: string
           metadata: Json
           name: string
           updated_at: string
         }[]
       }
-      search_v2:
-        | {
-            Args: {
-              bucket_name: string
-              levels?: number
-              limits?: number
-              prefix: string
-              start_after?: string
-            }
-            Returns: {
-              created_at: string
-              id: string
-              key: string
-              metadata: Json
-              name: string
-              updated_at: string
-            }[]
-          }
-        | {
-            Args: {
-              bucket_name: string
-              levels?: number
-              limits?: number
-              prefix: string
-              sort_column?: string
-              sort_column_after?: string
-              sort_order?: string
-              start_after?: string
-            }
-            Returns: {
-              created_at: string
-              id: string
-              key: string
-              last_accessed_at: string
-              metadata: Json
-              name: string
-              updated_at: string
-            }[]
-          }
+      search_v2: {
+        Args: {
+          bucket_name: string
+          levels?: number
+          limits?: number
+          prefix: string
+          sort_column?: string
+          sort_column_after?: string
+          sort_order?: string
+          start_after?: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          key: string
+          last_accessed_at: string
+          metadata: Json
+          name: string
+          updated_at: string
+        }[]
+      }
     }
     Enums: {
       buckettype: "STANDARD" | "ANALYTICS" | "VECTOR"
@@ -1744,6 +1971,35 @@ export const Constants = {
         "members.manage",
         "invites.manage",
       ],
+      ask_mu_content_kind: [
+        "admission",
+        "service",
+        "directory",
+        "faq",
+        "general",
+      ],
+      ask_mu_notice_category: [
+        "class_change",
+        "exam",
+        "result",
+        "holiday",
+        "admission",
+        "payment",
+        "event",
+        "general",
+      ],
+      ask_mu_profile_status: ["pending", "approved", "rejected"],
+      ask_mu_role: ["student", "class_rep", "teacher", "staff", "admin"],
+      ask_mu_source_kind: [
+        "website",
+        "telegram",
+        "whatsapp",
+        "facebook",
+        "classroom",
+        "manual",
+        "other",
+      ],
+      ask_mu_trust: ["official", "unverified"],
       billing_provider: ["stripe", "lemon-squeezy", "paddle"],
       notification_channel: ["in_app", "email"],
       notification_type: ["info", "warning", "error"],
