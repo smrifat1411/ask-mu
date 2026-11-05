@@ -35,7 +35,9 @@ export function OauthProviders(props: {
             key={provider}
             providerId={provider}
             onClick={() => {
-              const next = new URLSearchParams({ next: props.paths.returnPath });
+              const next = new URLSearchParams({
+                next: props.paths.returnPath,
+              });
               const redirectTo = `${window.location.origin}${props.paths.callback}?${next}`;
 
               signIn.mutate({ provider, options: { redirectTo } });

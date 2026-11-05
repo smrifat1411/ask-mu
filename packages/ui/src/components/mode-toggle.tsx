@@ -8,13 +8,6 @@ import { useTheme } from 'next-themes';
 import { cn } from '../lib/utils';
 import { Button } from '../shadcn/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '../shadcn/card';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -142,54 +135,4 @@ function Icon({ theme }: { theme: string | undefined }) {
     case 'system':
       return <Computer className="h-4" />;
   }
-}
-
-export function ThemePreferenceCard({
-  currentTheme,
-}: {
-  currentTheme: string;
-}) {
-  const { setTheme, theme = currentTheme } = useTheme();
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans i18nKey="common.theme" />
-        </CardTitle>
-
-        <CardDescription>
-          <Trans i18nKey="common.themeDescription" />
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <div className="grid grid-cols-3 gap-3">
-          {MODES.map((mode) => {
-            const isSelected = theme === mode;
-
-            return (
-              <Button
-                key={mode}
-                variant={isSelected ? 'default' : 'outline'}
-                className={'flex items-center justify-center gap-2'}
-                onClick={() => {
-                  setTheme(mode);
-                  setCookeTheme(mode);
-                }}
-              >
-                {mode === 'light' && <Sun className="size-4" />}
-                {mode === 'dark' && <Moon className="size-4" />}
-                {mode === 'system' && <Computer className="size-4" />}
-
-                <span className="text-sm">
-                  <Trans i18nKey={`common.${mode}Theme`} />
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
-  );
 }

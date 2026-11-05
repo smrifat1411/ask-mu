@@ -11,9 +11,6 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     env:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      SUPABASE_DB_WEBHOOK_SECRET: ${{ secrets.SUPABASE_DB_WEBHOOK_SECRET }}
-      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
       DO_NOT_TRACK: 1
       TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
@@ -52,10 +49,6 @@ jobs:
     if: ${{ vars.ENABLE_E2E_JOB == 'true' }}
     env:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      SUPABASE_DB_WEBHOOK_SECRET: ${{ secrets.SUPABASE_DB_WEBHOOK_SECRET }}
-      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
-      ENABLE_BILLING_TESTS: ${{ vars.ENABLE_BILLING_TESTS }}
       DO_NOT_TRACK: 1
       TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
@@ -105,7 +98,7 @@ jobs:
 
       - name: Run Playwright tests
         run: |
-          echo "Running Playwright tests. Billing tests enabled: $ENABLE_BILLING_TESTS"
+          echo "Running Playwright tests"
           pnpm run test
 
       - name: Run Supabase tests

@@ -22,13 +22,11 @@
     "@kit/tsconfig": "workspace:*",
     "@kit/ui": "workspace:*",
     "@supabase/supabase-js": "catalog:",
-    "@tanstack/react-query": "catalog:",
     "@types/react": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",
     "next-intl": "catalog:",
     "react-hook-form": "catalog:",
-    "sonner": "catalog:",
     "zod": "catalog:"
   }
 }

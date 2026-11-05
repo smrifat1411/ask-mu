@@ -82,7 +82,11 @@ function DeleteAccountForm() {
       }}
       className={'flex flex-col space-y-4'}
     >
-      <p className={'border-destructive text-destructive rounded-md border p-4 text-sm'}>
+      <p
+        className={
+          'border-destructive text-destructive rounded-md border p-4 text-sm'
+        }
+      >
         <Trans i18nKey={'account.deleteAccountDescription'} />
       </p>
 

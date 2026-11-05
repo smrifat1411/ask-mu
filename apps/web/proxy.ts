@@ -100,7 +100,9 @@ async function getPatterns() {
           pathsConfig.app.home,
         );
 
-        return NextResponse.redirect(new URL(nextPath, req.nextUrl.origin).href);
+        return NextResponse.redirect(
+          new URL(nextPath, req.nextUrl.origin).href,
+        );
       },
     },
     {

@@ -24,9 +24,7 @@
     "next-intl": "catalog:"
   },
   "devDependencies": {
-    "@kit/shared": "workspace:*",
     "@kit/tsconfig": "workspace:*",
-    "@tanstack/react-query": "catalog:",
     "@types/react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",

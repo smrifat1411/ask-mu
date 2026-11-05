@@ -5,7 +5,6 @@ packages:
 
 allowBuilds:
   '@parcel/watcher': true
-  '@sentry/cli': true
   '@swc/core': true
   esbuild: true
   msw: true
@@ -29,12 +28,10 @@ catalog:
   babel-plugin-react-compiler: 1.0.0
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  cmdk: ^1.1.1
   cross-env: ^10.1.0
   cssnano: ^8.0.2
   date-fns: ^4.4.0
   dotenv: 17.4.2
-  input-otp: ^1.4.2
   lucide-react: 1.21.0
   next: 16.2.9
   next-intl: ^4.13.0
@@ -67,7 +64,6 @@ minimumReleaseAgeIgnoreMissingTime: false
 
 onlyBuiltDependencies:
   - '@tailwindcss/oxide'
-  - '@sentry/cli'
   - supabase
 
 minimumReleaseAgeExclude:

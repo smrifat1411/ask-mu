@@ -48,7 +48,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
-    "tailwind-merge": "catalog:",
     "tw-animate-css": "catalog:",
     "urlpattern-polyfill": "catalog:",
     "zod": "catalog:"

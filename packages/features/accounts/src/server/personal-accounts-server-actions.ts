@@ -12,9 +12,8 @@ import { DeletePersonalAccountSchema } from '../schema/delete-personal-account.s
 export const deletePersonalAccountAction = authActionClient
   .inputSchema(DeletePersonalAccountSchema)
   .action(async ({ ctx: { user } }) => {
-    const { error } = await getSupabaseServerAdminClient().auth.admin.deleteUser(
-      user.id,
-    );
+    const { error } =
+      await getSupabaseServerAdminClient().auth.admin.deleteUser(user.id);
 
     if (error) {
       console.error({ name: 'account.delete', userId: user.id, error });
