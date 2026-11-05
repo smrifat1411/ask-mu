@@ -50,8 +50,9 @@ test.describe('Notice Hub', () => {
     try {
       await page.goto('/notices');
 
-      await expect(page.getByTestId('source-behind').filter({ hasText: name }))
-        .toContainText('Last updated');
+      await expect(
+        page.getByTestId('source-behind').filter({ hasText: name }),
+      ).toContainText('Last updated');
       await expect(page.getByTestId('notice-row')).toHaveCount(20);
 
       await admin

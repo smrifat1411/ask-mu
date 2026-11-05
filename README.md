@@ -10,7 +10,13 @@ pnpm run supabase:web:start        # local database, needs Docker
 PORT=3100 pnpm --filter web dev    # http://localhost:3100
 ```
 
-Local email links go to port 3100, so keep that port. Read test emails at http://localhost:54324.
+This starts 5 containers: database, auth, API gateway, REST API and file storage. Keep port 3100, because local sign-in redirects there. Stop them when you finish, or they keep using memory and Docker starts them again after a restart:
+
+```bash
+pnpm run supabase:web:stop
+```
+
+Training and the model service need no containers.
 
 ## Project layout
 
@@ -18,7 +24,7 @@ Local email links go to port 3100, so keep that port. Read test emails at http:/
 |---|---|
 | `apps/web` | The Next.js app, and the database in `apps/web/supabase` |
 | `apps/e2e` | Browser tests |
-| `packages` | Shared code: UI, auth, accounts, Supabase clients, email |
+| `packages` | Shared code: UI, auth, accounts, Supabase clients |
 | `services/collectors` | Python jobs that bring notices in: the website and Telegram |
 | `services/models` | The trained models and the local service that serves them |
 

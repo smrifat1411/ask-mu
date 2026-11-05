@@ -18,7 +18,10 @@ test.describe('Auth flow', () => {
     const auth = new AuthPageObject(page);
 
     await auth.goToSignIn();
-    await auth.signIn({ email: 'test@makerkit.dev', password: 'wrongpassword' });
+    await auth.signIn({
+      email: 'test@makerkit.dev',
+      password: 'wrongpassword',
+    });
 
     await expect(page.getByTestId('auth-error-message')).toBeVisible();
   });
