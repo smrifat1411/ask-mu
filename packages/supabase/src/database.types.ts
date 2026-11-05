@@ -1064,6 +1064,13 @@ export type Database = {
         Args: { p_account_id: string; p_approve: boolean }
         Returns: undefined
       }
+      ask_mu_sources_behind: {
+        Args: never
+        Returns: {
+          last_success_at: string
+          name: string
+        }[]
+      }
       ask_mu_submit_onboarding: {
         Args: {
           p_batch?: string

@@ -35,10 +35,10 @@ select is(
   'anon can reach only the public tables');
 
 select is(
-  (select array_agg(p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')),
-  array['ask_mu_notice_sources'],
-  'anon can execute only the public source names function');
+  array['ask_mu_notice_sources', 'ask_mu_sources_behind'],
+  'anon can execute only the public source functions');
 
 -- ---- A user cannot change their own role or status -------------------------
 select makerkit.authenticate_as('stu');

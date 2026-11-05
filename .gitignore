@@ -52,3 +52,7 @@ node-compile-cache/
 # prds
 .prds/
 .bug-hunt/
+
+# python
+.venv/
+__pycache__/
