@@ -7,7 +7,7 @@ test.describe('Auth flow', () => {
 
   let email: string;
 
-  test('will sign-up and redirect to the home page', async ({ page }) => {
+  test('will sign-up and go to onboarding', async ({ page }) => {
     const auth = new AuthPageObject(page);
     await auth.goToSignUp();
 
@@ -29,7 +29,7 @@ test.describe('Auth flow', () => {
 
     await auth.visitConfirmEmailLink(email);
 
-    await page.waitForURL('**/home', {
+    await page.waitForURL('**/home/onboarding', {
       timeout: 5_000,
     });
   });
@@ -64,7 +64,7 @@ test.describe('Auth flow', () => {
 
     await auth.signOut();
 
-    await page.waitForURL('/');
+    await page.waitForURL('**/notices');
   });
 });
 

@@ -4,13 +4,7 @@ import { useMemo } from 'react';
 
 import Link from 'next/link';
 
-import {
-  ChevronsUpDown,
-  Home,
-  LogOut,
-  MessageCircleQuestion,
-  Shield,
-} from 'lucide-react';
+import { ChevronsUpDown, Home, LogOut } from 'lucide-react';
 
 import { JWTUserData } from '@kit/supabase/types';
 import {
@@ -73,13 +67,6 @@ export function PersonalAccountDropdown({
 
   const displayName =
     personalAccountData?.name ?? account?.name ?? user?.email ?? '';
-
-  const isSuperAdmin = useMemo(() => {
-    const hasAdminRole = user?.is_superadmin;
-    const isAal2 = user?.aal === 'aal2';
-
-    return hasAdminRole && isAal2;
-  }, [user]);
 
   return (
     <DropdownMenu>
@@ -167,39 +154,6 @@ export function PersonalAccountDropdown({
             <Trans i18nKey={'common.routes.home'} />
           </span>
         </DropdownMenuItem>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem
-          render={
-            <Link className={'flex items-center gap-x-2'} href={'/docs'} />
-          }
-        >
-          <MessageCircleQuestion className={'h-4 w-4'} />
-
-          <span>
-            <Trans i18nKey={'common.documentation'} />
-          </span>
-        </DropdownMenuItem>
-
-        <If condition={isSuperAdmin}>
-          <DropdownMenuSeparator />
-
-          <DropdownMenuItem
-            render={
-              <Link
-                className={
-                  'flex items-center gap-x-2 text-yellow-700 dark:text-yellow-500'
-                }
-                href={'/admin'}
-              />
-            }
-          >
-            <Shield className={'h-4 w-4'} />
-
-            <span>Super Admin</span>
-          </DropdownMenuItem>
-        </If>
 
         <DropdownMenuSeparator />
 

@@ -111,5 +111,7 @@
     "dragAndDrop": "Drag and drop or",
     "select": "select files",
     "toUpload": "to upload"
-  }
+  },
+  "error": "Something went wrong",
+  "themeDescription": "Choose how Ask MU looks on this device."
 }

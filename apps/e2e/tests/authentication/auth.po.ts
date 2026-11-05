@@ -31,9 +31,7 @@ export class AuthPageObject {
   }
 
   async signOut() {
-    const trigger = this.page.locator(
-      '[data-test="workspace-dropdown-trigger"], [data-test="account-dropdown-trigger"]',
-    );
+    const trigger = this.page.locator('[data-test="account-dropdown-trigger"]');
 
     await trigger.click();
 
@@ -127,17 +125,6 @@ export class AuthPageObject {
     await this.page.fill('[name="password"]', password);
     await this.page.fill('[name="repeatPassword"]', password);
     await this.page.click('[type="submit"]');
-  }
-
-  async loginAsSuperAdmin(params: { next?: string }) {
-    await this.loginAsUser({
-      email: 'super-admin@makerkit.dev',
-      next: '/auth/verify',
-    });
-
-    // Complete MFA verification
-    await this.submitMFAVerification(MFA_KEY);
-    await this.page.waitForURL(params.next ?? '/home');
   }
 
   async bootstrapUser({

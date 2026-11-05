@@ -72,6 +72,6 @@ export class AccountPageObject {
   }
 
   getProfileName() {
-    return this.page.locator('[data-test="account-dropdown-display-name"]');
+    return this.page.locator('[data-test="account-display-name"]');
   }
 }

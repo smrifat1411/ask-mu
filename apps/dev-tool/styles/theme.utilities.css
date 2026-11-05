@@ -1,5 +1,0 @@
-@utility container {
-  margin-inline: auto;
-
-  @apply px-8 xl:max-w-[80rem];
-}

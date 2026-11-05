@@ -12,15 +12,7 @@ import { getRequestConfig } from 'next-intl/server';
 import { routing } from '@kit/i18n/routing';
 
 // Define the namespaces to load
-const namespaces = [
-  'common',
-  'auth',
-  'account',
-  'teams',
-  'billing',
-  'marketing',
-  'askMu',
-] as const;
+const namespaces = ['common', 'auth', 'account', 'askMu'] as const;
 
 const isDevelopment = process.env.NODE_ENV === 'development';
 
@@ -39,7 +31,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   return {
     locale,
     messages,
-    timeZone: 'UTC',
+    timeZone: 'Asia/Dhaka',
     onError(error) {
       if (isDevelopment) {
         // Missing translations are expected and should only log an error

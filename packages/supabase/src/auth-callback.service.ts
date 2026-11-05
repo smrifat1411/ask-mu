@@ -33,7 +33,6 @@ class AuthCallbackService {
   async verifyTokenHash(
     request: Request,
     params: {
-      joinTeamPath: string;
       redirectPath: string;
       errorPath?: string;
     },
@@ -120,7 +119,6 @@ class AuthCallbackService {
   async exchangeCodeForSession(
     request: Request,
     params: {
-      joinTeamPath: string;
       redirectPath: string;
       errorPath?: string;
     },

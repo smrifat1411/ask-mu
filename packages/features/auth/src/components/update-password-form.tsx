@@ -94,7 +94,7 @@ export function UpdatePasswordForm(params: {
                   </FormControl>
 
                   <FormDescription>
-                    <Trans i18nKey={'common.repeatPassword'} />
+                    <Trans i18nKey={'auth.repeatPassword'} />
                   </FormDescription>
 
                   <FormMessage />
@@ -125,7 +125,7 @@ function ErrorState(props: {
   const t = useTranslations('auth');
 
   const errorMessage = t(`errors.${props.error.code}`, {
-    defaultValue: t('errors.resetPasswordError'),
+    defaultValue: t('resetPasswordError'),
   });
 
   return (

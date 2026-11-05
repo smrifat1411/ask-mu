@@ -25,7 +25,7 @@ test.describe('Middleware URL pattern routing', () => {
       intervals: [500, 2_500, 5_000, 10_000, 20_000, 30_000],
     });
 
-    await page.waitForURL('**/home', { timeout: 10_000 });
+    await page.waitForURL('**/home/onboarding', { timeout: 10_000 });
   });
 
   test.describe('already-authenticated user visiting /auth/sign-in', () => {
@@ -37,14 +37,5 @@ test.describe('Middleware URL pattern routing', () => {
       await page.waitForURL('**/home', { timeout: 10_000 });
       expect(page.url()).toContain('/home');
     });
-  });
-
-  test('anonymous user visiting /admin is redirected to /auth/sign-in by /admin middleware', async ({
-    page,
-  }) => {
-    await page.goto('/admin');
-
-    await page.waitForURL('**/auth/sign-in**', { timeout: 10_000 });
-    expect(page.url()).toContain('/auth/sign-in');
   });
 });

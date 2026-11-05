@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 
+import { requireUser } from '@kit/supabase/require-user';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
 import { requireUserInServerComponent } from '~/lib/server/require-user-in-server-component';
@@ -17,6 +18,26 @@ export const loadAskMuProfile = cache(async () => {
   if (error) {
     throw error;
   }
+
+  return data;
+});
+
+/**
+ * For pages guests can open: null instead of a redirect to sign in.
+ */
+export const loadOptionalProfile = cache(async () => {
+  const client = getSupabaseServerClient();
+  const user = await requireUser(client, { verifyMfa: false });
+
+  if (!user.data) {
+    return null;
+  }
+
+  const { data } = await client
+    .from('ask_mu_profiles')
+    .select('*')
+    .eq('account_id', user.data.id)
+    .maybeSingle();
 
   return data;
 });
@@ -43,6 +64,18 @@ export function canReview(
   return (
     profile.status === 'approved' &&
     ['class_rep', 'teacher', 'admin'].includes(profile.role)
+  );
+}
+
+/**
+ * Decides what to show only. ask_mu_add_notice enforces the real rule.
+ */
+export function canPostNotice(
+  profile: Awaited<ReturnType<typeof loadAskMuProfile>>,
+) {
+  return (
+    profile.status === 'approved' &&
+    ['class_rep', 'teacher', 'staff', 'admin'].includes(profile.role)
   );
 }
 

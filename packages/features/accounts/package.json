@@ -11,11 +11,8 @@
   },
   "exports": {
     "./personal-account-dropdown": "./src/components/personal-account-dropdown.tsx",
-    "./account-selector": "./src/components/account-selector.tsx",
     "./personal-account-settings": "./src/components/personal-account-settings/index.ts",
-    "./components": "./src/components/index.ts",
     "./hooks/*": "./src/hooks/*.ts",
-    "./api": "./src/server/api.ts",
     "./services/delete-personal-account.service": "./src/server/services/delete-personal-account.service.ts",
     "./shared": "./src/shared/index.ts"
   },
@@ -28,7 +25,6 @@
   },
   "devDependencies": {
     "@hookform/resolvers": "catalog:",
-    "@kit/billing-gateway": "workspace:*",
     "@kit/email-templates": "workspace:*",
     "@kit/i18n": "workspace:*",
     "@kit/mailers": "workspace:*",

@@ -1,49 +1,24 @@
-import { Inter as SansFont } from 'next/font/google';
+import { Anek_Bangla } from 'next/font/google';
 
 import { cn } from '@kit/ui/utils';
 
 /**
- * @sans
- * @description Define here the sans font.
- * By default, it uses the Inter font from Google Fonts.
+ * Anek Bangla draws Bangla and Latin as one design, which matters because
+ * notices mix both scripts. The width axis gives the large date numerals
+ * their condensed shape.
  */
-const sans = SansFont({
-  subsets: ['latin'],
+const sans = Anek_Bangla({
+  subsets: ['latin', 'bengali'],
   variable: '--font-sans-fallback',
-  fallback: ['system-ui', 'Helvetica Neue', 'Helvetica', 'Arial'],
+  axes: ['wdth'],
+  fallback: ['system-ui', 'Noto Sans Bengali', 'sans-serif'],
   preload: true,
-  weight: ['300', '400', '500', '600', '700'],
 });
 
-/**
- * @heading
- * @description Define here the heading font.
- */
-const heading = sans;
+export { sans };
 
-// we export these fonts into the root layout
-export { sans, heading };
-
-/**
- * @name getFontsClassName
- * @description Get the class name for the root layout.
- * @param theme
- */
 export function getFontsClassName(theme?: string) {
   const dark = theme === 'dark';
-  const light = !dark;
 
-  const font = [sans.variable, heading.variable].reduce<string[]>(
-    (acc, curr) => {
-      if (acc.includes(curr)) return acc;
-
-      return [...acc, curr];
-    },
-    [],
-  );
-
-  return cn(...font, {
-    dark,
-    light,
-  });
+  return cn(sans.variable, { dark, light: !dark });
 }

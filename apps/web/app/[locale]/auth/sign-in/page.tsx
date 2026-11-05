@@ -31,7 +31,6 @@ async function SignInPage({ searchParams }: SignInPageProps) {
   const paths = {
     callback: pathsConfig.auth.callback,
     returnPath: getSafeRedirectPath(next, pathsConfig.app.home),
-    joinTeam: pathsConfig.app.joinTeam,
   };
 
   return (

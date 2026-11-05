@@ -21,7 +21,6 @@ import { PasswordSignInContainer } from './password-sign-in-container';
 export function SignInMethodsContainer(props: {
   paths: {
     callback: string;
-    joinTeam: string;
     returnPath: string;
   };
 
@@ -90,8 +89,8 @@ export function SignInMethodsContainer(props: {
               <Separator />
             </div>
 
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background text-muted-foreground px-2">
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-card text-muted-foreground px-2">
                 <Trans i18nKey="auth.orContinueWith" />
               </span>
             </div>

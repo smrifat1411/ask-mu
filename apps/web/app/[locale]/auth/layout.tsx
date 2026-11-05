@@ -1,9 +1,7 @@
-import { AuthLayoutShell } from '@kit/auth/auth-layout';
-
-import { AppLogo } from '~/components/app-logo';
+import { AuthFrame } from '~/components/auth-frame';
 
 function AuthLayout({ children }: React.PropsWithChildren) {
-  return <AuthLayoutShell Logo={AppLogo}>{children}</AuthLayoutShell>;
+  return <AuthFrame>{children}</AuthFrame>;
 }
 
 export default AuthLayout;

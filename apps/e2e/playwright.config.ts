@@ -9,33 +9,6 @@ dotenvConfig({ path: '.env.local' });
  */
 const CI_WORKERS = 1;
 
-const enableBillingTests = process.env.ENABLE_BILLING_TESTS === 'true';
-
-const enableTeamAccountTests =
-  (process.env.ENABLE_TEAM_ACCOUNT_TESTS ?? 'true') === 'true';
-
-const testIgnore: string[] = [];
-
-if (!enableBillingTests) {
-  console.log(
-    `Billing tests are disabled. To enable them, set the environment variable ENABLE_BILLING_TESTS=true.`,
-    `Current value: "${process.env.ENABLE_BILLING_TESTS}"`,
-  );
-
-  testIgnore.push('*-billing.spec.ts');
-}
-
-if (!enableTeamAccountTests) {
-  console.log(
-    `Team account tests are disabled. To enable them, set the environment variable ENABLE_TEAM_ACCOUNT_TESTS=true.`,
-    `Current value: "${process.env.ENABLE_TEAM_ACCOUNT_TESTS}"`,
-  );
-
-  testIgnore.push('*team-accounts.spec.ts');
-  testIgnore.push('*invitations.spec.ts');
-  testIgnore.push('*team-billing.spec.ts');
-}
-
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
@@ -57,7 +30,6 @@ export default defineConfig({
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Ignore billing tests if the environment variable is not set. */
-  testIgnore,
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import { ArrowLeft, MessageCircleQuestion } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@kit/ui/button';
 import { Trans } from '@kit/ui/trans';
@@ -14,7 +14,6 @@ export function ErrorPageContent({
   reset,
   backLink = '/',
   backLabel = 'common.backToHomePage',
-  contactLabel = 'common.contactUs',
 }: {
   statusCode: string;
   heading: string;
@@ -22,7 +21,6 @@ export function ErrorPageContent({
   reset?: () => void;
   backLink?: string;
   backLabel?: string;
-  contactLabel?: string;
 }) {
   return (
     <div
@@ -77,17 +75,6 @@ export function ErrorPageContent({
               }
             />
           )}
-
-          <Button
-            nativeButton={false}
-            render={
-              <Link href={'/contact'}>
-                <MessageCircleQuestion className={'mr-1 h-4 w-4'} />
-                <Trans i18nKey={contactLabel} />
-              </Link>
-            }
-            variant={'ghost'}
-          />
         </div>
       </div>
     </div>

@@ -12,19 +12,13 @@ const INTERNAL_PACKAGES = [
   '@kit/ui',
   '@kit/auth',
   '@kit/accounts',
-  '@kit/admin',
-  '@kit/team-accounts',
   '@kit/shared',
   '@kit/supabase',
   '@kit/i18n',
   '@kit/mailers',
-  '@kit/billing-gateway',
   '@kit/email-templates',
-  '@kit/database-webhooks',
-  '@kit/cms',
   '@kit/monitoring',
   '@kit/next',
-  '@kit/notifications',
 ];
 
 /** @type {import('next').NextConfig} */
@@ -39,10 +33,6 @@ const config = {
     },
   },
   serverExternalPackages: [],
-  // needed for supporting dynamic imports for local content
-  outputFileTracingIncludes: {
-    '/*': ['./content/**/*'],
-  },
   redirects: getRedirects,
   turbopack: {
     resolveExtensions: ['.ts', '.tsx', '.js', '.jsx'],
@@ -56,19 +46,8 @@ const config = {
         },
   reactCompiler: ENABLE_REACT_COMPILER,
   experimental: {
-    mdxRs: true,
     turbopackFileSystemCacheForDev: true,
-    optimizePackageImports: [
-      'recharts',
-      'lucide-react',
-      'date-fns',
-      ...INTERNAL_PACKAGES,
-    ],
-  },
-  modularizeImports: {
-    lodash: {
-      transform: 'lodash/{{member}}',
-    },
+    optimizePackageImports: ['lucide-react', 'date-fns', ...INTERNAL_PACKAGES],
   },
   /** We already do linting and typechecking as separate tasks in CI */
   typescript: { ignoreBuildErrors: true },
@@ -136,13 +115,11 @@ function getModulesAliases() {
   }
 
   const monitoringProvider = process.env.NEXT_PUBLIC_MONITORING_PROVIDER;
-  const billingProvider = process.env.NEXT_PUBLIC_BILLING_PROVIDER;
   const mailerProvider = process.env.MAILER_PROVIDER;
   const captchaProvider = process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY;
 
   // exclude the modules that are not needed
   const excludeSentry = monitoringProvider !== 'sentry';
-  const excludeStripe = billingProvider !== 'stripe';
   const excludeNodemailer = mailerProvider !== 'nodemailer';
   const excludeTurnstile = !captchaProvider;
 
@@ -154,11 +131,6 @@ function getModulesAliases() {
 
   if (excludeSentry) {
     aliases['@sentry/nextjs'] = noopPath;
-  }
-
-  if (excludeStripe) {
-    aliases['stripe'] = noopPath;
-    aliases['@stripe/stripe-js'] = noopPath;
   }
 
   if (excludeNodemailer) {

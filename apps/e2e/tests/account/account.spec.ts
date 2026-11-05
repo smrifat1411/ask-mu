@@ -38,9 +38,9 @@ test.describe('Account Settings', () => {
 
     await Promise.all([request, response]);
 
-    await page.locator('[data-test="workspace-dropdown-trigger"]').click();
+    await page.reload();
 
-    await expect(account.getProfileName()).toHaveText(name);
+    await expect(account.getProfileName()).toHaveValue(name);
   });
 
   test('user can update their email', async () => {

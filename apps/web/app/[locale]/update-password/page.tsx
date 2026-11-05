@@ -2,13 +2,12 @@ import { redirect } from 'next/navigation';
 
 import { getTranslations } from 'next-intl/server';
 
-import { AuthLayoutShell } from '@kit/auth/auth-layout';
 import { UpdatePasswordForm } from '@kit/auth/password-reset';
 import { getSafeRedirectPath } from '@kit/shared/utils';
 import { requireUser } from '@kit/supabase/require-user';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
-import { AppLogo } from '~/components/app-logo';
+import { AuthFrame } from '~/components/auth-frame';
 import pathsConfig from '~/config/paths.config';
 
 export const generateMetadata = async () => {
@@ -18,8 +17,6 @@ export const generateMetadata = async () => {
     title: t('updatePassword'),
   };
 };
-
-const Logo = () => <AppLogo href={''} />;
 
 interface UpdatePasswordPageProps {
   searchParams: Promise<{
@@ -42,9 +39,9 @@ async function UpdatePasswordPage(props: UpdatePasswordPageProps) {
   const redirectTo = getSafeRedirectPath(callback, pathsConfig.app.home);
 
   return (
-    <AuthLayoutShell Logo={Logo}>
+    <AuthFrame>
       <UpdatePasswordForm redirectTo={redirectTo} />
-    </AuthLayoutShell>
+    </AuthFrame>
   );
 }
 

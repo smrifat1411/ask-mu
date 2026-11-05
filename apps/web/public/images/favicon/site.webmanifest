@@ -1,23 +1,13 @@
 {
-  "name": "Makerkit",
-  "short_name": "makerkit",
-  "theme_color": "#fff",
-  "background_color": "#fff",
-  "display": "fullscreen",
-  "orientation": "portrait",
+  "name": "Ask MU",
+  "short_name": "Ask MU",
+  "description": "Metropolitan University assistant",
+  "theme_color": "#14194b",
+  "background_color": "#14194b",
+  "display": "standalone",
   "scope": "/",
-  "start_url": "/",
+  "start_url": "/notices",
   "icons": [
-    {
-      "src": "/images/favicon/favicon-16x16.png",
-      "sizes": "16x16",
-      "type": "image/png"
-    },
-    {
-      "src": "/images/favicon/favicon-32x32.png",
-      "sizes": "32x32",
-      "type": "image/png"
-    },
     {
       "src": "/images/favicon/android-chrome-192x192.png",
       "sizes": "192x192",
@@ -28,6 +18,5 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ],
-  "display": "standalone"
+  ]
 }

@@ -30,6 +30,7 @@ export const generateRootMetadata = async (): Promise<Metadata> => {
       title: appConfig.title,
       description: appConfig.description,
     },
+    manifest: '/images/favicon/site.webmanifest',
     icons: {
       icon: '/images/favicon/favicon.ico',
       apple: '/images/favicon/apple-touch-icon.png',
