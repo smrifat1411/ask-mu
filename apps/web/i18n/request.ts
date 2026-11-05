@@ -19,6 +19,7 @@ const namespaces = [
   'teams',
   'billing',
   'marketing',
+  'askMu',
 ] as const;
 
 const isDevelopment = process.env.NODE_ENV === 'development';

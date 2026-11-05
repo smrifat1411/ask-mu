@@ -1,0 +1,79 @@
+{
+  "onboarding": {
+    "title": "Tell us who you are",
+    "description": "Someone who knows you will check these details before your account is approved. Until then you can use everything a guest can.",
+    "role": "I am a",
+    "department": "Department",
+    "studentId": "Student ID",
+    "batch": "Batch",
+    "batchHint": "Number only, for example 58",
+    "selectDepartment": "Select your department",
+    "submit": "Submit for approval"
+  },
+  "roles": {
+    "student": "Student",
+    "class_rep": "Class Rep",
+    "teacher": "Teacher",
+    "staff": "Office staff",
+    "driver": "Driver or helper",
+    "admin": "Admin"
+  },
+  "departments": {
+    "cse": "Computer Science & Engineering",
+    "eee": "Electrical & Electronic Engineering",
+    "swe": "Software Engineering",
+    "ds": "Data Science",
+    "bba": "Business Administration",
+    "eco": "Economics",
+    "eng": "English",
+    "law": "Law & Justice"
+  },
+  "status": {
+    "pending": {
+      "title": "Waiting for approval",
+      "student": "Your Class Rep or a teacher of your department will review your details. Until then you have guest access.",
+      "other": "The admin will review your details. Until then you have guest access.",
+      "wrongDetails": "Wrong details? Ask your reviewer to reject this request, then you can submit again."
+    },
+    "approved": {
+      "title": "Your account is approved",
+      "description": "You have full access for your role."
+    },
+    "rejected": {
+      "title": "Your request was rejected",
+      "description": "Check your details and submit again, or talk to your Class Rep.",
+      "resubmit": "Fix and resubmit"
+    },
+    "suspended": {
+      "title": "Your account is suspended",
+      "description": "You have guest access only. Contact the admin if you think this is a mistake."
+    }
+  },
+  "profile": {
+    "role": "Role",
+    "department": "Department",
+    "batch": "Batch",
+    "studentId": "Student ID"
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Check that each person is who they say they are before approving.",
+    "empty": "Nobody is waiting for approval.",
+    "waiting": "{count, plural, one {# person is} other {# people are}} waiting for approval",
+    "review": "Review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "batch": "Batch {batch}",
+    "duplicate": "Same Student ID as another request"
+  },
+  "errors": {
+    "invalidStudentId": "Enter a valid Student ID",
+    "invalidBatch": "Enter the batch as a number, for example 58",
+    "departmentRequired": "Select your department",
+    "ask_mu_invalid_input": "Some details are not valid. Check them and try again.",
+    "ask_mu_student_id_taken": "This Student ID is already linked to an approved account. If it is yours, contact your Class Rep.",
+    "ask_mu_already_submitted": "Your details are already submitted.",
+    "ask_mu_not_allowed": "You are not allowed to do this.",
+    "ask_mu_unknown": "Something went wrong. Please try again."
+  }
+}

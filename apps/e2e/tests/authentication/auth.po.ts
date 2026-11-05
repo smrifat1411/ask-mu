@@ -182,6 +182,6 @@ export class AuthPageObject {
       password: params.password || 'testingpassword',
     });
 
-    await this.page.waitForURL(params.next ?? '**/home');
+    await this.page.waitForURL(params.next ?? /\/home/);
   }
 }
