@@ -56,3 +56,6 @@ node-compile-cache/
 # python
 .venv/
 __pycache__/
+
+# model service output, rebuilt by generate.py and train.py
+services/models/generated/

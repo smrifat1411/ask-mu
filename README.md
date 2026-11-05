@@ -20,6 +20,7 @@ Local email links go to port 3100, so keep that port. Read test emails at http:/
 | `apps/e2e` | Browser tests |
 | `packages` | Shared code: UI, auth, accounts, Supabase clients, email |
 | `services/collectors` | Python jobs that bring notices in: the website and Telegram |
+| `services/models` | The trained models and the local service that serves them |
 
 Public and signed-in screens share one layout at `apps/web/app/[locale]/(app)`. The colours are tokens in `apps/web/styles/theme.css`.
 
@@ -38,11 +39,40 @@ To connect a Telegram channel, make the bot an admin of it, then run `apps/web/s
 
 Locally the collectors use the `postgres` login. In production, give `ask_mu_collector` a login and point `DATABASE_URL` at it. That role can reach notices and nothing else.
 
+## Train and serve the models
+
+Needs [uv](https://docs.astral.sh/uv/). Run from `services/models`. The trained files are not in Git, so run the first two commands once.
+
+```bash
+uv run generate.py     # templates to the synthetic dataset
+uv run train.py        # trains both models and the baselines, writes generated/run.json
+uv run serve.py        # http://127.0.0.1:8100, localhost only
+```
+
+```bash
+curl -X POST http://127.0.0.1:8100/understand \
+  -H 'content-type: application/json' -d '{"text": "your message"}'
+```
+
+The answer holds `language`, `topic`, `confidence` and `confident`. `GET /health` shows which model is running. The service stores nothing and logs no message text. It has no login, so never expose it beyond localhost.
+
+Only scores on the real test set count. `test_questions.csv` is that set, and people writing it must not read `templates.txt` first.
+
+```bash
+uv run evaluate.py --check    # checks the sheet, shows no scores
+uv run evaluate.py --lock     # locks it once finished
+uv run train.py               # a model must be trained after the lock
+uv run evaluate.py            # scores, baselines and targets
+```
+
+Model cards and the dataset sheet are in `services/models/cards`.
+
 ## Tests
 
 ```bash
 pnpm run supabase:web:test         # database tests
 (cd services/collectors && uv run python -m unittest)
+(cd services/models && uv run python -m unittest)
 pnpm typecheck
 cd apps/e2e && PLAYWRIGHT_BASE_URL=http://localhost:3100 \
   pnpm exec playwright test --workers=1 --project=chromium

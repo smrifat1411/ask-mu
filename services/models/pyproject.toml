@@ -1,0 +1,12 @@
+[project]
+name = "ask-mu-models"
+version = "0.1.0"
+description = "The models behind Ask MU, and the local service that serves them"
+requires-python = ">=3.12,<3.15"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "scikit-learn>=1.8"]
+
+[dependency-groups]
+dev = ["httpx2"]
+
+[tool.uv]
+package = false

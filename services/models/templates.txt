@@ -1,0 +1,870 @@
+# Synthetic question templates for the Question model (AI spec, section 9).
+#
+# One line is one template, and the whole line stays on one side of the train and
+# validation split. [a|b|] picks one choice, and an empty choice drops the word.
+# {slot} is filled from SLOTS in generate.py.
+#
+# People writing the real test set must not read this file first.
+
+== routine_today
+banglish: [aj|ajke|aaj] [amar|amader|] [ki ki|kon kon] class [ache|ase|achhe]
+banglish: [ajker|aajker|ajkar] [class|] routine [ta|] [dao|den|dekhao|bolo]
+banglish: {dept} {batch} er [ajker|aajker] routine [ki|koi|ta dao]
+banglish: [aj|ajke] ki class hobe [naki|]
+banglish: [aj|ajke] {day} [amar|] [routine|class schedule] ta [dekhte chai|dekhabe|janao]
+banglish: [aj|ajke] koyta theke koyta porjonto class
+banglish: [amar|amader] [aj|ajke] [sokal|dupur|bikal] e class ache [ki|naki|]
+banglish: [ajke|aj] university te amar kon [subject|course] er class
+banglish: [aj|ajke] kuno class ache [re|bhai|]
+bangla: [আজ|আজকে] [আমার|আমাদের|] [কী কী|কোন কোন] ক্লাস আছে
+bangla: [আজকের|আজকে] [রুটিন|ক্লাস রুটিন] [দাও|দেখাও|বলো]
+bangla: {dept} {batch} এর আজকের রুটিন [কী|দাও|]
+bangla: আজ কি ক্লাস হবে
+bangla: আজকে কয়টা থেকে কয়টা পর্যন্ত ক্লাস
+bangla: আজ [সকালে|দুপুরে|বিকালে] আমার ক্লাস আছে [নাকি|কি|]
+bangla: আজকের ক্লাসের সময়সূচি [জানতে চাই|দেখতে চাই]
+bangla: আজ {day} আমার রুটিন দেখাও
+english: what [classes|class] do I have today
+english: [show|give|send] me [today's|my] [routine|class routine|schedule] [for today|]
+english: today's [class|] routine for {dept} {batch}
+english: do I have [any|] [class|classes] today
+english: [what's|what is] my schedule [for|] today
+english: how many classes [do i have|are there] today
+english: is there [a|any] class [this morning|this afternoon|today]
+english: my routine for today [please|]
+
+== next_class
+banglish: [amar|] [porer|next|er porer] class [kokhon|koytay|koyta y]
+banglish: next class [kon ta|kon subject er|ki]
+banglish: [ei|] class er pore [ar|] class ache [ki|naki|]
+banglish: [ar|] koto khon por class shuru
+banglish: [er|ekhon] pore [amar|] ki class
+banglish: [pore|next] {course} er class [kokhon|kobe]
+banglish: [ajke|aj] ar kono class baki ache [ki|naki|]
+banglish: porer class ta kokhon shuru hobe [bolo|]
+bangla: [আমার|] [পরের|পরবর্তী] ক্লাস [কখন|কয়টায়]
+bangla: পরের ক্লাস কোনটা
+bangla: এই ক্লাসের পর আর ক্লাস আছে [কি|নাকি|]
+bangla: আর কতক্ষণ পর ক্লাস শুরু
+bangla: {course} এর পরের ক্লাস [কবে|কখন]
+bangla: আজকে আর কোনো ক্লাস বাকি আছে
+bangla: এরপর আমার কী ক্লাস
+english: when is my next class
+english: what is my next class
+english: [next class|upcoming class] time [please|]
+english: do I have another class after this
+english: how long until my next class
+english: when is the next {course} class
+english: any classes left today
+english: what class do i have after this one
+
+== class_room
+banglish: {course} class [kon|koto number] room e
+banglish: [ajker|] {course} er class room [koto|kon ta|kothay]
+banglish: amar class [kon|koto number] room e [hobe|]
+banglish: {teacher} er class kon room e [hobe|]
+banglish: [class|lecture] ta kon [room|floor|building] e
+banglish: [next|porer] class er room number [koto|ki]
+banglish: {dept} {batch} er class kothay hoy
+banglish: lab class kon room e [hobe|hoy]
+banglish: class kothay [hobe|hocche]
+bangla: {course} ক্লাস কোন রুমে
+bangla: {course} এর ক্লাস রুম [কত|কোনটা|কোথায়]
+bangla: আমার ক্লাস কোন রুমে [হবে|]
+bangla: {teacher} এর ক্লাস কোন রুমে
+bangla: ক্লাসটা কোন [ফ্লোরে|তলায়|বিল্ডিংয়ে] হবে
+bangla: পরের ক্লাসের রুম [নাম্বার|নম্বর] কত
+bangla: {dept} {batch} এর ক্লাস কোথায় হয়
+bangla: ল্যাব ক্লাস কোন রুমে
+english: which room is [the|my] {course} class [in|]
+english: where is my [next|] class
+english: what's the room number for {course}
+english: which room is {teacher}'s class in
+english: what floor is my class on
+english: where does {dept} {batch} have class
+english: lab class room number
+english: where is the {course} lecture held
+
+== teacher_schedule
+banglish: {teacher} er class [kokhon|kobe|koyta y]
+banglish: {teacher} [aj|ajke] class niben [ki|naki|]
+banglish: {teacher} [ki|] [aj|ajke] campus e [asben|ashbe|ashben]
+banglish: {teacher} er [routine|schedule] [ta|] [dao|dekhao|ki]
+banglish: {teacher} [kon|ki] [din|bar] class nen
+banglish: {teacher} er counseling hour kokhon
+banglish: {teacher} er sathe kokhon dekha kora jabe
+banglish: {teacher} er free time kokhon
+bangla: {teacher} এর ক্লাস [কখন|কবে|কয়টায়]
+bangla: {teacher} আজ ক্লাস নেবেন [কি|নাকি|]
+bangla: {teacher} কি আজ ক্যাম্পাসে আসবেন
+bangla: {teacher} এর [রুটিন|সময়সূচি] [দাও|দেখাও]
+bangla: {teacher} কোন কোন দিন ক্লাস নেন
+bangla: {teacher} এর কাউন্সেলিং আওয়ার কখন
+bangla: {teacher} এর সাথে কখন দেখা করা যাবে
+english: when does {teacher} [teach|take class]
+english: does {teacher} have class today
+english: is {teacher} coming to campus today
+english: [show me|give me] {teacher}'s [schedule|routine]
+english: which days does {teacher} teach
+english: what are {teacher}'s counseling hours
+english: when can I meet {teacher}
+english: when is {teacher} free
+
+== free_room
+banglish: [ekhon|ei mohurte|] kon room [khali|faka|free] [ache|]
+banglish: khali room [ache|ase] [ki|naki|]
+banglish: [ekhon|] [koto|kon] number room [khali|faka]
+banglish: [pore|dupur e] kon room free thakbe
+banglish: {room} [ki|] [ekhon|] [khali|free|faka]
+banglish: [group study|presentation|study] korar jonno khali room [lagbe|dorkar|ache]
+banglish: free class room [ache|koi|khuje dao]
+banglish: [ajke|aj] [bikal|dupur] e [kon|] room [khali|faka] paowa jabe
+bangla: [এখন|] কোন রুম [খালি|ফাঁকা] [আছে|]
+bangla: খালি রুম আছে [কি|নাকি|]
+bangla: [এখন|] কত নম্বর রুম [খালি|ফাঁকা]
+bangla: [পরে|দুপুরে] কোন রুম ফ্রি থাকবে
+bangla: {room} কি এখন [খালি|ফাঁকা]
+bangla: [গ্রুপ স্টাডি|প্রেজেন্টেশন] করার জন্য খালি রুম [লাগবে|দরকার]
+bangla: আজ [বিকালে|দুপুরে] কোন রুম খালি পাওয়া যাবে
+english: which rooms are [free|empty|available] [now|right now|]
+english: is there [a|an|any] [free|empty] room
+english: is {room} [free|empty|available] [now|]
+english: find me [a free|an empty] classroom
+english: [any|] empty room for [group study|a presentation|studying]
+english: which room will be free [this afternoon|later|after lunch]
+english: I need an empty room [right now|today|]
+english: free room list
+
+== exam_date
+banglish: {exam} [exam|porikkha|pariksha|] [kobe|koto tarikh|kokhon]
+banglish: {course} er {exam} kobe [hobe|]
+banglish: {exam} [shuru|start] hobe kobe
+banglish: exam [routine|schedule|date] [ta|] [dao|dekhao|ki ber hoise|ber hoyeche]
+banglish: [amar|] porikkha kobe theke
+banglish: {dept} er {exam} er tarikh [koto|ki]
+banglish: {exam} [kobe shesh|shesh hobe kobe]
+banglish: [ar|] koto din por [exam|porikkha]
+bangla: {exam} [পরীক্ষা|] [কবে|কত তারিখ|কখন]
+bangla: {course} এর {exam} কবে [হবে|]
+bangla: {exam} শুরু হবে কবে
+bangla: পরীক্ষার [রুটিন|তারিখ|সময়সূচি] [দাও|দেখাও|কী]
+bangla: [আমার|] পরীক্ষা কবে থেকে
+bangla: {dept} এর {exam} এর তারিখ কত
+bangla: {exam} শেষ হবে কবে
+bangla: আর কত দিন পর পরীক্ষা
+english: when is the {exam} [exam|]
+english: when is {course} {exam}
+english: when do {exam} exams [start|begin|end]
+english: [show me|give me] the exam [routine|schedule|dates]
+english: what date is the {dept} {exam}
+english: how many days until the {exam}
+english: has the exam [schedule|routine] been published
+english: {exam} exam date [please|]
+
+== exam_seat
+banglish: {exam} er [seat plan|sit plan|seat] [ber hoise|dao|koi]
+banglish: [amar|] [exam|porikkha] er [room|hall|seat] [kon ta|koto|kothay]
+banglish: [amar|] [roll|id] {id} er [seat|room] [kothay|kon room e]
+banglish: exam hall [kon|koto] number room
+banglish: [seat plan|seating arrangement] [dekhbo|pabo] [kothay|kibhabe]
+banglish: {course} exam [kon|koto] room e hobe
+banglish: {exam} e amar [sit|seat] kothay pore[che|se]
+banglish: {dept} {batch} er exam room [kothay|koto]
+bangla: {exam} এর [সিট প্ল্যান|সিট] [দাও|কোথায়|বের হয়েছে]
+bangla: [আমার|] পরীক্ষার [রুম|হল|সিট] [কোনটা|কত|কোথায়]
+bangla: আইডি {id} এর সিট কোথায়
+bangla: পরীক্ষার হল কত নম্বর রুম
+bangla: সিট প্ল্যান [কোথায়|কীভাবে] [দেখব|পাব]
+bangla: {course} পরীক্ষা কোন রুমে হবে
+bangla: {exam} এ আমার সিট কোথায় পড়েছে
+bangla: {dept} {batch} এর পরীক্ষার রুম কোথায়
+english: [where is|show me] the seat plan for {exam}
+english: which [room|hall] is my exam in
+english: where is my seat for {exam}
+english: seat plan for id {id}
+english: where can I [see|find] the seating arrangement
+english: which room is the {course} exam in
+english: exam hall number [please|]
+english: what is the exam room for {dept} {batch}
+
+== academic_calendar
+banglish: [academic calendar|akademik calendar] [ta|] [dao|dekhao|koi]
+banglish: [ei|] semester [kobe|koto tarikh] [shesh|shuru|sesh] [hobe|]
+banglish: [next|porer] semester [kobe|kokhon] [shuru|start]
+banglish: [eid|puja|ramadan|winter|summer] er chuti [kobe|koto din|kobe theke]
+banglish: shamne [chuti|bondho|holiday] [ache|ase|kobe]
+banglish: [university|varsity|campus] [kobe|koto din] bondho [thakbe|]
+banglish: semester break [kobe|kokhon|koto din]
+banglish: {month} mashe chuti ache [naki|ki]
+banglish: [course registration|registration] er shomoy [kobe|kokhon]
+bangla: একাডেমিক ক্যালেন্ডার [দাও|দেখাও|কোথায়]
+bangla: [এই|] সেমিস্টার [কবে|কত তারিখ] [শেষ|শুরু] হবে
+bangla: [পরের|পরবর্তী] সেমিস্টার কবে শুরু
+bangla: [ঈদের|পূজার|শীতের|গ্রীষ্মের] ছুটি [কবে|কত দিন|কবে থেকে]
+bangla: সামনে [ছুটি|বন্ধ] আছে [কি|নাকি|কবে]
+bangla: [ভার্সিটি|ইউনিভার্সিটি|ক্যাম্পাস] [কবে|কত দিন] বন্ধ থাকবে
+bangla: সেমিস্টার ব্রেক কবে
+bangla: {month} মাসে ছুটি আছে নাকি
+english: [show me|give me|where is] the academic calendar
+english: when does [this|the] semester [end|start|finish]
+english: when does [next|the next] semester [begin|start]
+english: when is the [eid|puja|winter|summer] [holiday|vacation|break]
+english: [is there|are there] [a|any] [holiday|holidays] [coming up|soon|this month]
+english: how long is the semester break
+english: is the university closed [next week|tomorrow|in {month}]
+english: when is course registration
+
+== next_bus
+banglish: [porer|next|er porer] bus [kokhon|koytay|koyta y]
+banglish: {place} [theke|jabar] [porer|next|] bus [kokhon|koytay]
+banglish: [campus|varsity|university] theke [bus|gari] [kokhon|koytay] [chare|charbe|jabe]
+banglish: [bikal|sokal|dupur] er bus [kokhon|koytay]
+banglish: [sesh|last] bus [kokhon|koytay]
+banglish: [first|prothom|1st] bus koytay [chare|]
+banglish: [ajke|aj] bus [koytay|kokhon] [asbe|ashbe|chharbe]
+banglish: bus er [time|somoy|shomoy|schedule] [ta|] [dao|ki]
+banglish: {place} e bus koytay ashe
+bangla: [পরের|পরবর্তী] বাস [কখন|কয়টায়]
+bangla: {place} [থেকে|যাওয়ার] [পরের|] বাস [কখন|কয়টায়]
+bangla: [ক্যাম্পাস|ভার্সিটি] থেকে [বাস|গাড়ি] [কখন|কয়টায়] [ছাড়ে|ছাড়বে]
+bangla: [বিকালের|সকালের|দুপুরের] বাস [কখন|কয়টায়]
+bangla: [শেষ|লাস্ট] বাস [কখন|কয়টায়]
+bangla: প্রথম বাস কয়টায় ছাড়ে
+bangla: বাসের [সময়|সময়সূচি] [দাও|কী]
+bangla: {place} এ বাস কয়টায় আসে
+english: when is the next bus
+english: [what time|when] does the next bus [leave|come] [from {place}|]
+english: when does the [campus|university] bus leave
+english: [last|final] bus [time|from campus]
+english: [first|morning] bus time
+english: [show me|give me] the bus [schedule|timetable|times]
+english: what time is the [afternoon|evening|morning] bus
+english: what time does the bus reach {place}
+
+== live_bus
+banglish: bus [ekhon|akhon] [kothay|koi|kon jaygay]
+banglish: [amader|varsity r|university r|campus er] bus [ki|] [ekhon|] [koi|kothay]
+banglish: bus [ki|] [chole geche|ber hoise|chere dise]
+banglish: bus ashte ar koto khon [lagbe|]
+banglish: bus {place} [pass|cross] korse [naki|ki|]
+banglish: bus er live location [dao|dekhao]
+banglish: {place} er bus [ta|] ekhon kon porjonto [ashse|aise]
+banglish: bus kothay [ache|ase] track [koro|kore dao]
+banglish: bus late [naki|keno|ki]
+bangla: বাস [এখন|] [কোথায়|কোন জায়গায়]
+bangla: [আমাদের|ভার্সিটির|ক্যাম্পাসের] বাস এখন কোথায়
+bangla: বাস কি [চলে গেছে|বের হয়েছে|ছেড়ে দিয়েছে]
+bangla: বাস আসতে আর কতক্ষণ [লাগবে|]
+bangla: বাস {place} পার হয়েছে [কি|নাকি]
+bangla: বাসের লাইভ লোকেশন [দাও|দেখাও]
+bangla: {place} এর বাস এখন কত দূর
+bangla: বাস দেরি করছে [কেন|নাকি]
+english: where is the bus [now|right now|]
+english: where is [our|the university|the campus] bus [now|]
+english: has the bus [left|already left|departed]
+english: how far is the bus [from {place}|from campus|]
+english: [track|show] the bus [live|location|on the map]
+english: is the bus late [today|]
+english: has the bus passed {place}
+english: how long until the bus [gets here|arrives]
+
+== bus_route
+banglish: bus kon [route|rasta] [e|diye] [jay|chole]
+banglish: {place} [diye|hoye] bus jay [ki|naki|]
+banglish: bus [stop|stoppage] gula [ki ki|koi|kothay]
+banglish: {place} e [bus stop|stoppage] ache [ki|naki]
+banglish: bus er route [ta|] [dao|dekhao|bolo]
+banglish: [amar|] basha {place} e kon bus e [jabo|uthbo]
+banglish: {place} theke campus jawar bus ache [ki|naki]
+banglish: kon bus {place} jay
+banglish: koyta bus route ache
+bangla: বাস কোন [রুট|রাস্তা] [দিয়ে|হয়ে] যায়
+bangla: {place} [দিয়ে|হয়ে] বাস যায় [কি|নাকি|]
+bangla: বাসের [স্টপ|স্টপেজ|স্টপেজগুলো] [কোথায়|কী কী]
+bangla: {place} এ বাস স্টপ আছে [কি|নাকি]
+bangla: বাসের রুট [দাও|দেখাও|বলো]
+bangla: আমার বাসা {place} এ, কোন বাসে যাব
+bangla: {place} থেকে ক্যাম্পাসে যাওয়ার বাস আছে [কি|নাকি]
+bangla: কয়টা বাস রুট আছে
+english: what route does the bus [take|follow]
+english: does the bus go through {place}
+english: [show me|give me|what are] the bus [stops|routes]
+english: is there a bus stop [at|in|near] {place}
+english: which bus goes to {place}
+english: I live in {place}, which bus should I take
+english: is there a bus from {place} to campus
+english: how many bus routes are there
+
+== latest_notice
+banglish: [latest|notun|shesh|recent|ajker] notice [ki|koi|dao|dekhao]
+banglish: [notun|new] kono notice [ase|ache|aise|dise] [ki|naki]
+banglish: [aj|ajke] ki [kono|] notice [dise|aise|ache]
+banglish: [last|sorboshesh] notice [ta|] [dekhao|ki]
+banglish: [ei soptaher|ei week er|ei masher] notice gula [dao|dekhao]
+banglish: university r [new|notun] [update|khobor] [ki|koi]
+banglish: varsity theke [notun|kono] [notice|ghoshona] [dise|aise] [naki|ki]
+banglish: [shob|recent] notice [dekhao|dao]
+bangla: [সর্বশেষ|নতুন|আজকের|লেটেস্ট] [নোটিশ|নোটিস] [কী|কোথায়|দাও|দেখাও]
+bangla: [নতুন|] কোনো [নোটিশ|নোটিস] [এসেছে|দিয়েছে|আছে] [কি|নাকি]
+bangla: আজ কি কোনো [নোটিশ|নোটিস] দিয়েছে
+bangla: শেষ [নোটিশটা|নোটিসটা] দেখাও
+bangla: [এই সপ্তাহের|এই মাসের] [নোটিশগুলো|নোটিসগুলো] [দাও|দেখাও]
+bangla: ভার্সিটির নতুন [খবর|আপডেট] কী
+bangla: ভার্সিটি থেকে কোনো ঘোষণা এসেছে [কি|নাকি]
+english: [what's|what is] the latest notice
+english: [any|are there any] new notices [today|this week|]
+english: show me [the|] recent notices
+english: did the university [post|publish] [any|a new] notice [today|]
+english: [give me|show me] this week's notices
+english: last notice [please|]
+english: latest university [news|updates|announcements]
+english: what notices came out [today|this week|recently]
+
+== notice_search
+banglish: {exam} er notice [ta|] [khuje dao|koi|dao]
+banglish: [holiday|chuti|eid er chuti] er notice [ta|] [khujchi|khuje dao|koi]
+banglish: {dept} er [notice|ghoshona] [dekhao|ber koro]
+banglish: [class bondho|class cancel] er notice ta [koi|ache naki]
+banglish: [fee|tuition] [notice|jomar notice] ta [pacchi na|khuje dao]
+banglish: [scholarship|waiver] er notice [dao|koi|khuje dao]
+banglish: {month} mashe je notice dise sheta [dao|khuje dao]
+banglish: [result|admit card|form fill up] er notice [koi|ber hoise ki]
+banglish: [ager|puran] ekta notice khujchi {exam} niye
+bangla: {exam} এর [নোটিশ|নোটিস] [খুঁজে দাও|কোথায়|দাও]
+bangla: [ছুটির|ঈদের ছুটির] [নোটিশ|নোটিস] খুঁজছি
+bangla: {dept} এর [নোটিশ|ঘোষণা] [দেখাও|বের করো]
+bangla: ক্লাস বন্ধের [নোটিশটা|নোটিসটা] কোথায়
+bangla: [ফি|টিউশন] জমার [নোটিশটা|নোটিসটা] পাচ্ছি না
+bangla: [স্কলারশিপের|ওয়েভারের] [নোটিশ|নোটিস] [দাও|খুঁজে দাও]
+bangla: {month} মাসে যে [নোটিশ|নোটিস] দিয়েছিল সেটা দাও
+bangla: [রেজাল্টের|এডমিট কার্ডের|ফর্ম ফিলাপের] [নোটিশ|নোটিস] কোথায়
+english: find the notice about [the|] {exam}
+english: I'm looking for the [holiday|eid holiday|vacation] notice
+english: show [me|] {dept} notices
+english: where is the class [cancellation|suspension] notice
+english: search notices about [fees|tuition|payment]
+english: notice about [scholarship|waiver]
+english: find the notice from {month}
+english: is there a notice about [results|admit cards|form fill up]
+
+== programmes
+banglish: [kon kon|ki ki] [subject|department|program] [ache|ase|pora jay]
+banglish: [bsc|bba|undergraduate|masters|mba|llb] [ache|ase] [ki|naki]
+banglish: [MU|metropolitan|varsity] te [ki ki|kon] [subject|department] [pora|porano] [hoy|jay]
+banglish: {dept} [program|department|subject] ache [ki|naki]
+banglish: [engineering|business|law] e kon subject ache
+banglish: koyta department ache [ekhane|university te|]
+banglish: {dept} er [course|degree] koto bochor er
+banglish: {dept} e ki ki pora hoy
+banglish: program list [dao|dekhao]
+bangla: [কোন কোন|কী কী] [সাবজেক্ট|বিভাগ|ডিপার্টমেন্ট|প্রোগ্রাম] আছে
+bangla: [বিএসসি|বিবিএ|মাস্টার্স|এমবিএ|এলএলবি] আছে [কি|নাকি]
+bangla: এই ভার্সিটিতে কী কী [সাবজেক্ট|বিষয়] পড়ানো হয়
+bangla: {dept} [ডিপার্টমেন্ট|বিভাগ|সাবজেক্ট] আছে [কি|নাকি]
+bangla: কয়টা [বিভাগ|ডিপার্টমেন্ট] আছে
+bangla: {dept} এর কোর্স কত বছরের
+bangla: {dept} এ কী কী পড়ানো হয়
+bangla: প্রোগ্রামের তালিকা [দাও|দেখাও]
+english: what [programs|programmes|subjects|departments] do you [offer|have]
+english: [does|do] [MU|you|the university] [offer|have] {dept}
+english: list of [programs|departments|degrees]
+english: how many departments are there
+english: how long is the {dept} [program|degree|course]
+english: which undergraduate [programs|subjects] are available
+english: is there a [masters|mba|llb] program
+english: what do you study in {dept}
+
+== eligibility
+banglish: admission [er|] [jonno|] [koto|ki] [gpa|result|point] [lagbe|dorkar]
+banglish: {dept} e porte [koto|ki] [gpa|result] lagbe
+banglish: [hsc|ssc|alim|diploma] [gpa|result|point] {gpa} [diye|hole] {dept} e [vorti|admission] hote parbo [ki|naki|]
+banglish: [admission|vorti] er [joggota|eligibility|requirement] [ki|koto]
+banglish: [science|commerce|arts|humanities] [theke|er student] {dept} [pora|porte] [jabe|parbo]
+banglish: [diploma|open university] [theke|kore] admission [neya|hoya] jabe [ki|naki]
+banglish: [gap|study gap|gap year] thakle admission neya jabe [ki|naki|]
+banglish: math chara {dept} pora jabe [ki|naki|]
+banglish: minimum requirement [koto|ki]
+bangla: ভর্তির জন্য [কত|কী] [জিপিএ|রেজাল্ট|পয়েন্ট] [লাগবে|দরকার]
+bangla: {dept} এ পড়তে [কত|কী] [জিপিএ|রেজাল্ট] লাগে
+bangla: [এইচএসসি|এসএসসি|আলিম|ডিপ্লোমা] জিপিএ {gpa} দিয়ে {dept} এ ভর্তি হতে পারব [কি|নাকি|]
+bangla: ভর্তির [যোগ্যতা|শর্ত] [কী|কত]
+bangla: [সায়েন্স|কমার্স|আর্টস|মানবিক] থেকে {dept} পড়া যাবে [কি|নাকি|]
+bangla: ডিপ্লোমা করে ভর্তি হওয়া যাবে [কি|নাকি]
+bangla: গ্যাপ থাকলে ভর্তি নেওয়া যাবে [কি|নাকি|]
+bangla: ম্যাথ ছাড়া {dept} পড়া যাবে [কি|নাকি|]
+english: what [GPA|result] do I need [for admission|to get in]
+english: minimum [GPA|requirement] for {dept}
+english: can I [get admission|apply] in {dept} with [a|] GPA [of|] {gpa}
+english: what are the [admission|entry] requirements
+english: can a [science|commerce|arts] student study {dept}
+english: am I eligible for {dept} with a diploma
+english: can I get admitted with a study gap
+english: is math required for {dept}
+
+== fees
+banglish: {dept} [porte|er] [koto|kmn] [taka|khoroch|cost|tuition fee] [lage|lagbe|pore]
+banglish: [tuition|semester|admission|credit] fee koto
+banglish: [per|proti] [credit|semester] [koto taka|fee koto]
+banglish: [total|mot|sob miliye] khoroch koto
+banglish: {dept} er [total|] [fee|cost|khoroch] [structure|details|koto]
+banglish: [admission er somoy|vortir somoy] koto taka lagbe
+banglish: [kistite|installment e] [taka|fee] deya jay [ki|naki]
+banglish: [semester fee|fee] [kibhabe|kothay] [dibo|jama dibo]
+banglish: [lab fee|exam fee|library fee] koto
+bangla: {dept} পড়তে কত [টাকা|খরচ] [লাগে|লাগবে|পড়ে]
+bangla: [টিউশন|সেমিস্টার|ভর্তি|ক্রেডিট] ফি কত
+bangla: [প্রতি|পার] [ক্রেডিট|সেমিস্টার] [কত টাকা|ফি কত]
+bangla: [মোট|সব মিলিয়ে] খরচ কত
+bangla: {dept} এর [মোট|] [ফি|খরচ] কত
+bangla: ভর্তির সময় কত টাকা লাগবে
+bangla: কিস্তিতে [টাকা|ফি] দেওয়া যায় [কি|নাকি]
+bangla: সেমিস্টার ফি [কীভাবে|কোথায়] [দেব|জমা দেব]
+english: how much [does it cost|is the tuition|is the fee] [for|to study] {dept}
+english: [what is|what's] the [tuition|semester|admission] fee
+english: cost per [credit|semester]
+english: what is the total cost [of the degree|for {dept}|]
+english: {dept} fee structure
+english: how much do I pay at admission
+english: can I pay [fees|tuition] in installments
+english: where do I pay the semester fee
+
+== scholarship
+banglish: [scholarship|britti|waiver|waver] [ache|ase|paowa jay] [ki|naki|]
+banglish: {gpa} [gpa|result] [e|hole|te] [koto|ki] [waiver|scholarship] [pabo|paowa jay]
+banglish: [scholarship|waiver] er [jonno|] [kibhabe|kivabe|kemne] [apply|abedon] [korbo|korte hoy]
+banglish: [freedom fighter|mukti joddha|sibling|bhai bon|female] [quota|waiver|scholarship] [ache|ase] [ki|naki]
+banglish: result valo hole tuition fee te [chhar|discount|maaf] [ache|pabo]
+banglish: {dept} e [waiver|scholarship] koto percent
+banglish: [merit|need based] scholarship [ache|ki]
+banglish: [waiver|scholarship] er [niyom|condition|shorto] [ki|ki ki]
+bangla: [স্কলারশিপ|বৃত্তি|ওয়েভার] [আছে|পাওয়া যায়] [কি|নাকি|]
+bangla: জিপিএ {gpa} [হলে|তে] [কত|কী] [ওয়েভার|স্কলারশিপ] [পাব|পাওয়া যায়]
+bangla: [স্কলারশিপের|ওয়েভারের] জন্য [কীভাবে|কিভাবে] আবেদন করব
+bangla: [মুক্তিযোদ্ধা|ভাইবোন|ছাত্রী] [কোটা|ওয়েভার] আছে [কি|নাকি]
+bangla: রেজাল্ট ভালো হলে টিউশন ফিতে [ছাড়|ডিসকাউন্ট] [আছে|পাব]
+bangla: {dept} এ [ওয়েভার|স্কলারশিপ] কত শতাংশ
+bangla: মেধা [বৃত্তি|স্কলারশিপ] আছে [কি|নাকি]
+bangla: [ওয়েভারের|স্কলারশিপের] [নিয়ম|শর্ত] কী
+english: [are there|do you have] any [scholarships|waivers]
+english: how much waiver [will I get|can I get] with GPA {gpa}
+english: how do I apply for [a scholarship|a waiver|financial aid]
+english: is there a [freedom fighter|sibling|female] [quota|waiver]
+english: do good results get a tuition [discount|waiver]
+english: [scholarship|waiver] percentage for {dept}
+english: is there a [merit|need based] scholarship
+english: what are the scholarship [rules|conditions|requirements]
+
+== admission_steps
+banglish: [admission|vorti] [kibhabe|kivabe|kemne|kibabe] [hobo|hoy|nibo|korbo]
+banglish: [admission|vorti] er [niyom|process|procedure|step] [ki|ta bolo|koi]
+banglish: [online|offline] e [apply|admission] kora jay [ki|naki]
+banglish: [admission|vorti] form [kothay|kibhabe] [pabo|fill korbo|tulbo]
+banglish: [vorti|admission] hote ki ki [kagoj|documents|papers] lagbe
+banglish: admission test [ache|dite hoy|hoy] [ki|naki]
+banglish: apply korte [chai|kibhabe korbo] {dept} e
+banglish: {dept} e [vorti|admission] [hote chai|nite chai|korte chai] ki korbo
+banglish: [viva|interview] dite hoy [ki|naki]
+bangla: ভর্তি [কীভাবে|কিভাবে] [হব|হয়|করব]
+bangla: ভর্তির [নিয়ম|প্রক্রিয়া|ধাপ] [কী|বলো]
+bangla: [অনলাইনে|অফলাইনে] [আবেদন|ভর্তি] করা যায় [কি|নাকি]
+bangla: ভর্তি ফর্ম [কোথায়|কীভাবে] [পাব|পূরণ করব|তুলব]
+bangla: ভর্তি হতে কী কী [কাগজ|ডকুমেন্ট|কাগজপত্র] লাগবে
+bangla: ভর্তি পরীক্ষা [আছে|দিতে হয়] [কি|নাকি]
+bangla: {dept} এ ভর্তি হতে চাই, কী করব
+bangla: ভাইভা দিতে হয় [কি|নাকি]
+english: how do I [apply|get admitted|get admission]
+english: [what is|explain] the admission [process|procedure]
+english: can I apply [online|offline]
+english: where do I get the admission form
+english: what documents do I need for admission
+english: is there an admission test
+english: I want to [join|apply to] {dept}, what should I do
+english: do I have to [sit for|give] a viva
+
+== admission_deadline
+banglish: [admission|vorti] [er|] [last|shesh|sesh] [date|tarikh] [kobe|koto]
+banglish: [apply|application] [koto tarikh|kobe] porjonto [kora jabe|]
+banglish: [vorti|admission] [kobe|kokhon] [shuru|shesh|start]
+banglish: [spring|summer|fall] semester [e|er] admission [kobe|koto tarikh] porjonto
+banglish: admission [ki|] [ekhono|akhono] [cholche|khola ache|open]
+banglish: [ar|] koto din [admission|vorti] [neya|kora] jabe
+banglish: admission test er [date|tarikh] [kobe|ki]
+banglish: [form|application form] joma dewar [shesh|last] [tarikh|date]
+bangla: ভর্তির [শেষ|লাস্ট] তারিখ [কবে|কত]
+bangla: আবেদন [কত তারিখ|কবে] পর্যন্ত [করা যাবে|]
+bangla: ভর্তি [কবে|কখন] [শুরু|শেষ]
+bangla: [স্প্রিং|সামার|ফল] সেমিস্টারে ভর্তি কবে পর্যন্ত
+bangla: ভর্তি কি [এখনও|এখনো] [চলছে|খোলা আছে]
+bangla: আর কত দিন ভর্তি নেওয়া হবে
+bangla: ভর্তি পরীক্ষার তারিখ [কবে|কী]
+bangla: ফর্ম জমা দেওয়ার শেষ তারিখ
+english: [what is|when is] the [admission|application] deadline
+english: last date to apply [for admission|for {dept}|]
+english: when does admission [start|open|close|end]
+english: until when is [spring|summer|fall] admission open
+english: is admission still [open|going on]
+english: how many days are left to apply
+english: when is the admission test
+english: last date to submit the application form
+
+== certificate
+banglish: [certificate|provisional certificate|main certificate|original certificate|sonod] [kibhabe|kothay|kemne] [tulbo|pabo|nibo]
+banglish: [certificate|sonod] tulte ki ki lage
+banglish: [certificate|sonod] [pete|tulte] koto din [lage|lagbe]
+banglish: [certificate|sonod] er [fee koto|jonno koto taka lage]
+banglish: [graduation|convocation] er pore [certificate|sonod] kothay pabo
+banglish: [testimonial|character certificate|studentship certificate] [lagbe|dorkar|kibhabe pabo]
+banglish: [certificate|sonod] er jonno [apply|abedon] [korbo kibhabe|kothay korbo]
+banglish: [certificate|sonod] [hariye gese|harai gese] ki korbo
+bangla: [সার্টিফিকেট|প্রভিশনাল সার্টিফিকেট|মূল সনদ|সনদ] [কীভাবে|কোথায়] [তুলব|পাব]
+bangla: [সার্টিফিকেট|সনদ] তুলতে কী কী লাগে
+bangla: [সার্টিফিকেট|সনদ] পেতে কত দিন লাগে
+bangla: [সার্টিফিকেটের|সনদের] ফি কত
+bangla: [গ্র্যাজুয়েশন|কনভোকেশন] এর পরে সার্টিফিকেট কোথায় পাব
+bangla: [টেস্টিমোনিয়াল|চারিত্রিক সনদ|স্টুডেন্টশিপ সার্টিফিকেট] [লাগবে|দরকার]
+bangla: [সার্টিফিকেটের|সনদের] জন্য আবেদন কোথায় করব
+bangla: [সার্টিফিকেট|সনদ] হারিয়ে গেছে, কী করব
+english: how do I [get|collect] my [certificate|provisional certificate|original certificate]
+english: what do I need to [collect|get] my certificate
+english: how long does [a|the] certificate take
+english: how much is the certificate fee
+english: where do I get my certificate after [graduation|convocation]
+english: I need a [testimonial|character certificate|studentship certificate]
+english: how to apply for a certificate
+english: I lost my certificate, what should I do
+
+== transcript
+banglish: [transcript|mark sheet|marksheet|grade sheet] [kibhabe|kothay|kemne] [tulbo|pabo|nibo]
+banglish: [transcript|mark sheet] tulte [koto|ki] [taka|fee] lage
+banglish: [transcript|mark sheet] er jonno [apply|abedon] [kibhabe|kothay] [korbo|kori]
+banglish: [official|sealed|english] transcript [lagbe|dorkar]
+banglish: [transcript|mark sheet] [pete|ready hote] koto din lage
+banglish: [semester|last semester] er [grade sheet|marksheet|result sheet] [dao|kothay pabo]
+banglish: [abroad|bidesh|higher study] er jonno transcript [kothay|kibhabe] [pabo|tulbo]
+banglish: [transcript|mark sheet] [online|mail] e pawa jay [ki|naki]
+bangla: [ট্রান্সক্রিপ্ট|মার্কশিট|গ্রেড শিট] [কীভাবে|কোথায়] [তুলব|পাব]
+bangla: [ট্রান্সক্রিপ্ট|মার্কশিট] তুলতে কত [টাকা|ফি] লাগে
+bangla: [ট্রান্সক্রিপ্টের|মার্কশিটের] জন্য আবেদন [কীভাবে|কোথায়] করব
+bangla: অফিসিয়াল ট্রান্সক্রিপ্ট [লাগবে|দরকার]
+bangla: [ট্রান্সক্রিপ্ট|মার্কশিট] পেতে কত দিন লাগে
+bangla: [গত|] সেমিস্টারের [গ্রেড শিট|মার্কশিট] কোথায় পাব
+bangla: [বিদেশে|উচ্চশিক্ষার] জন্য ট্রান্সক্রিপ্ট [কোথায়|কীভাবে] পাব
+bangla: [ট্রান্সক্রিপ্ট|মার্কশিট] [অনলাইনে|মেইলে] পাওয়া যায় [কি|নাকি]
+english: how do I get my [transcript|mark sheet|grade sheet]
+english: how much does a transcript cost
+english: where do I apply for a [transcript|mark sheet]
+english: I need an [official|sealed|english] transcript
+english: how long does a transcript take
+english: where can I get my [semester|last semester] grade sheet
+english: transcript for [higher study|studying abroad]
+english: can I get my transcript [online|by email]
+
+== one_stop
+banglish: one stop [service|office|center] [kothay|ki|kokhon khola|koi]
+banglish: [one stop|onestop] e ki ki kaj [hoy|kora jay]
+banglish: [id card|student id] [hariye gese|harai gese] ki korbo
+banglish: [id card|student id card] [kothay|kibhabe] [pabo|tulbo]
+banglish: [form fill up|course add drop] kothay [korbo|kori]
+banglish: [application|abedon] [joma|submit] dibo kothay
+banglish: [clearance|no due] [form|paper] [kothay|kibhabe] [pabo|nibo]
+banglish: [admit card|exam permit] [kothay|kibhabe] [tulbo|pabo]
+banglish: student service [kothay|kokhon] [pabo|khola thake]
+bangla: ওয়ান স্টপ [সার্ভিস|অফিস|সেন্টার] [কোথায়|কী|কখন খোলা]
+bangla: ওয়ান স্টপে কী কী কাজ [হয়|করা যায়]
+bangla: [আইডি কার্ড|স্টুডেন্ট আইডি] হারিয়ে গেছে, কী করব
+bangla: [আইডি কার্ড|স্টুডেন্ট আইডি কার্ড] [কোথায়|কীভাবে] [পাব|তুলব]
+bangla: [ফর্ম ফিলাপ|কোর্স অ্যাড ড্রপ] কোথায় করব
+bangla: আবেদন জমা দেব কোথায়
+bangla: [ক্লিয়ারেন্স|নো ডিউ] [ফর্ম|কাগজ] [কোথায়|কীভাবে] পাব
+bangla: [এডমিট কার্ড|পরীক্ষার অনুমতিপত্র] [কোথায়|কীভাবে] [তুলব|পাব]
+english: where is the one stop [service|office|center]
+english: what can I do at one stop service
+english: I lost my [id card|student id], what do I do
+english: where do I get my [id card|student id card]
+english: where do I do [form fill up|course add drop]
+english: where do I submit my application
+english: how do I get a [clearance|no due] form
+english: where do I collect my [admit card|exam permit]
+
+== library
+banglish: library [koytay|kokhon] [khole|bondho hoy|khola thake]
+banglish: library [ki|] [aj|ajke|shukrobar] [khola|open] [ache|thake]
+banglish: library theke [boi|book] [kibhabe|koyta|koto din er jonno] [nibo|neya jay]
+banglish: library card [kibhabe|kothay] [pabo|banabo|korbo]
+banglish: [boi|book] [late|deri kore] [ferot|return] dile [fine|jorimana] koto
+banglish: library te {course} er boi [ache|pabo] [ki|naki]
+banglish: library [kothay|kon tolay|kon floor e]
+banglish: [e-library|online library|journal] access [kibhabe|ache]
+banglish: library er [niyom|rules] [ki|koi]
+bangla: লাইব্রেরি [কয়টায়|কখন] [খোলে|বন্ধ হয়|খোলা থাকে]
+bangla: লাইব্রেরি কি [আজ|শুক্রবার] খোলা [আছে|থাকে]
+bangla: লাইব্রেরি থেকে বই [কীভাবে|কয়টা|কত দিনের জন্য] নেওয়া যায়
+bangla: লাইব্রেরি কার্ড [কীভাবে|কোথায়] [পাব|বানাব]
+bangla: বই [দেরিতে|দেরি করে] ফেরত দিলে [জরিমানা|ফাইন] কত
+bangla: লাইব্রেরিতে {course} এর বই [আছে|পাব] [কি|নাকি]
+bangla: লাইব্রেরি [কোথায়|কোন তলায়]
+bangla: লাইব্রেরির [নিয়ম|নিয়মকানুন] কী
+english: what time does the library [open|close]
+english: is the library open [today|on friday|now]
+english: how many books can I [borrow|take] from the library
+english: how do I get a library card
+english: what is the fine for [late|overdue] books
+english: does the library have {course} books
+english: where is the library
+english: [library rules|rules of the library] [please|]
+
+== career
+banglish: [career centre|career center|career office|cdc] [kothay|ki kore|kokhon khola]
+banglish: internship [kibhabe|kothay|kemne] [pabo|korbo|kori|khujbo]
+banglish: [job|chakri|part time job] er [jonno|] [help|sahajjo|suggestion] pabo [kothay|ki]
+banglish: [cv|resume] [review|banate] [help|sahajjo] [pabo|kore dey ki]
+banglish: [job fair|career fair|campus recruitment] [kobe|hobe naki]
+banglish: [internship|job] circular [ache|dise] [naki|ki]
+banglish: {dept} er [student|] der [internship|job placement] [kemon|ki ache]
+banglish: [mock interview|career counseling] hoy [ki|naki]
+bangla: [ক্যারিয়ার সেন্টার|ক্যারিয়ার অফিস] [কোথায়|কী করে|কখন খোলা]
+bangla: ইন্টার্নশিপ [কীভাবে|কোথায়] [পাব|করব|খুঁজব]
+bangla: [চাকরির|পার্ট টাইম চাকরির] জন্য [সাহায্য|পরামর্শ] কোথায় পাব
+bangla: [সিভি|রেজ্যুমে] বানাতে সাহায্য পাব [কি|নাকি]
+bangla: [জব ফেয়ার|ক্যারিয়ার ফেয়ার] [কবে|হবে নাকি]
+bangla: [ইন্টার্নশিপের|চাকরির] সার্কুলার আছে [কি|নাকি]
+bangla: {dept} এর [ইন্টার্নশিপ|জব প্লেসমেন্ট] কেমন
+bangla: [মক ইন্টারভিউ|ক্যারিয়ার কাউন্সেলিং] হয় [কি|নাকি]
+english: where is the career [centre|center|office]
+english: how do I find an internship
+english: can I get help finding a [job|part time job]
+english: does anyone review [cvs|resumes] [here|at the university|]
+english: when is the [job fair|career fair]
+english: are there any [internship|job] openings
+english: how is the job placement for {dept}
+english: do you have [mock interviews|career counseling]
+
+== find_teacher
+banglish: {teacher} er [number|phone number|email|mail|contact] [ta|] [dao|koto|ki]
+banglish: {teacher} [kothay|kon room e] [boshen|bosen|thaken]
+banglish: {teacher} er [room|office|cabin] [kothay|kon ta]
+banglish: {dept} er [head|department head|chairman|hod] [ke|kon jon]
+banglish: {dept} er teacher [der|] [list|name] [dao|dekhao]
+banglish: {course} [ke|kon teacher] [poran|nen]
+banglish: {dept} er {teacher} ke [kothay|kibhabe] [pabo|contact korbo]
+banglish: [amar|] [advisor|course advisor|supervisor] [ke|kothay boshen]
+banglish: {teacher} ke [khujchi|khujtesi|dorkar]
+bangla: {teacher} এর [নাম্বার|ফোন নাম্বার|ইমেইল] [দাও|কত|কী]
+bangla: {teacher} [কোথায়|কোন রুমে] বসেন
+bangla: {teacher} এর [রুম|অফিস|কেবিন] [কোথায়|কোনটা]
+bangla: {dept} এর [হেড|বিভাগীয় প্রধান|চেয়ারম্যান] কে
+bangla: {dept} এর [শিক্ষকদের|টিচারদের] তালিকা [দাও|দেখাও]
+bangla: {course} কে পড়ান
+bangla: {teacher} কে [কোথায়|কীভাবে] পাব
+bangla: [আমার|] [এডভাইজার|সুপারভাইজার] কে
+english: what is {teacher}'s [number|phone number|email]
+english: where does {teacher} sit
+english: where is {teacher}'s [room|office]
+english: who is the head of {dept}
+english: list of {dept} [teachers|faculty]
+english: who teaches {course}
+english: how do I contact {teacher}
+english: who is my [advisor|course advisor|supervisor]
+
+== find_office
+banglish: {office} [kothay|kon tolay|kon floor e|koi]
+banglish: {office} er [number|phone|contact|email] [dao|ki|koto]
+banglish: {office} [koytay|kokhon] [khole|khola thake|bondho hoy]
+banglish: [university|varsity|campus] er [address|thikana|location] [ki|koi|dao]
+banglish: {office} e [kibhabe|kon dike] [jabo|jete hobe]
+banglish: [helpline|hotline|university number] [koto|ki|dao]
+banglish: {office} er [head|officer] [ke|kar sathe kotha bolbo]
+banglish: {office} ki [aj|ajke|shonibar] khola
+bangla: {office} [কোথায়|কোন তলায়]
+bangla: {office} এর [নাম্বার|ফোন নাম্বার|ইমেইল] [দাও|কী|কত]
+bangla: {office} [কয়টায়|কখন] [খোলে|খোলা থাকে|বন্ধ হয়]
+bangla: [ভার্সিটির|ইউনিভার্সিটির|ক্যাম্পাসের] [ঠিকানা|লোকেশন] [কী|কোথায়|দাও]
+bangla: {office} এ [কীভাবে|কোন দিকে] যাব
+bangla: [হেল্পলাইন|ভার্সিটির] নাম্বার [কত|দাও]
+bangla: {office} এর [প্রধান|কর্মকর্তা] কে
+bangla: {office} কি [আজ|শনিবার] খোলা
+english: where is the {office}
+english: [phone number|email|contact] of the {office}
+english: what time does the {office} [open|close]
+english: what is the [university|campus] [address|location]
+english: how do I get to the {office}
+english: university [helpline|hotline|phone number]
+english: who is in charge of the {office}
+english: is the {office} open [today|on saturday]
+
+== greeting
+banglish: [salam|assalamualaikum|assalamu alaikum|slm|aslm]
+banglish: [kemon achen|kemon acho|ki khobor|kmn aso|kmon acho|ki obostha]
+banglish: [hi|hello|salam|hey] [bhai|vai|apu]
+banglish: [shuvo sokal|shuvo raat|shuvo dupur|shuvo bikal]
+banglish: [ki obostha|kire|ki korcho] [bhai|vai|]
+banglish: [hi|hello] [kemon acho|kemon achen]
+banglish: [salam|assalamualaikum] [kemon achen|ki khobor]
+banglish: [ei|oi] [je|shono|] [ache keu|keu acho]
+bangla: [আসসালামু আলাইকুম|সালাম|আস্সালামু আলাইকুম]
+bangla: [কেমন আছেন|কেমন আছো|কী খবর|কী অবস্থা]
+bangla: [হাই|হ্যালো|হেলো] [ভাই|আপু|]
+bangla: [শুভ সকাল|শুভ রাত্রি|শুভ দুপুর|শুভ বিকাল]
+bangla: [নমস্কার|আদাব]
+bangla: [হাই|হ্যালো|সালাম] [কেমন আছেন|কেমন আছো]
+bangla: কী অবস্থা [ভাই|বন্ধু]
+english: [hi|hello|hey|hlw|hlo|helo|hii|hiii]
+english: [hi|hello|hey] there
+english: [good morning|good evening|good afternoon|good night]
+english: how are you [doing|today|]
+english: [hi|hello|hey] [ask mu|bot]
+english: [hi|hello], how are you
+english: what's up
+english: [greetings|howdy|yo]
+
+== thanks
+banglish: [dhonnobad|dhonnobaad|donnobad|dhonyobad]
+banglish: [onek|oneek|anek] [dhonnobad|dhonnobaad|donnobad]
+banglish: [thik ache|accha|achha|acha] [dhonnobad|bhai|vai]
+banglish: [jazakallah|jazak allah|jajakallah] [khair|]
+banglish: [valo|bhalo|darun|oshadharon|shundor] [laglo|kaj korlo|hoise] [dhonnobad|thanks|]
+banglish: [bujhte parsi|bujhchi|bujhlam] [thanks|dhonnobad]
+banglish: [help|sahajjo] er jonno [dhonnobad|thanks]
+banglish: [apnake|tomake|tmk] [onek|] dhonnobad
+bangla: [ধন্যবাদ|অনেক ধন্যবাদ]
+bangla: [ঠিক আছে|আচ্ছা] [ধন্যবাদ|ভাই]
+bangla: [জাযাকাল্লাহ|জাজাকাল্লাহ] [খাইর|খায়ের|]
+bangla: [ভালো|দারুণ|অসাধারণ] [লাগলো|হয়েছে] [ধন্যবাদ|]
+bangla: বুঝতে পেরেছি [ধন্যবাদ|থ্যাংকস]
+bangla: সাহায্যের জন্য ধন্যবাদ
+bangla: [আপনাকে|তোমাকে] [অনেক|] ধন্যবাদ
+bangla: [থ্যাংকস|থ্যাঙ্কস|থ্যাংক ইউ] [ভাই|]
+english: [thanks|thank you|tnx|thx|thnx|ty|tnks]
+english: [thanks|thank you] [a lot|so much|very much]
+english: [ok|okay|great|nice|cool] [thanks|thank you]
+english: [thanks|thank you] for [the help|helping|your help]
+english: [that helped|that was helpful|very helpful] [thanks|]
+english: [much appreciated|appreciate it|cheers]
+english: got it [thanks|thank you]
+english: [perfect|awesome|good job] [thanks|]
+
+== bot_identity
+banglish: tumi ke
+banglish: [tomar|apnar] nam ki
+banglish: [tumi|apni] ki korte [paro|paren]
+banglish: [tumi|apni] [ki|] [manush|robot|bot|ai|chatbot]
+banglish: tomake ke [banaise|banaiche|toiri korse]
+banglish: [ask mu|eta] ki [jinish|app|kore]
+banglish: ki ki [jiggesh|prosno|question] korte pari [tomake|ekhane|]
+banglish: [ki ki|kon kon] bishoye [help|sahajjo] korte paro
+banglish: [eta|ei app|ask mu] kibhabe use korbo
+bangla: তুমি কে
+bangla: [তোমার|আপনার] নাম কী
+bangla: [তুমি|আপনি] কী করতে [পারো|পারেন]
+bangla: [তুমি|আপনি] কি [মানুষ|রোবট|বট|এআই]
+bangla: তোমাকে কে [বানিয়েছে|তৈরি করেছে]
+bangla: [Ask MU|এটা] কী [জিনিস|অ্যাপ|করে]
+bangla: কী কী [প্রশ্ন|জিজ্ঞেস] করতে পারি
+bangla: কোন কোন বিষয়ে সাহায্য করতে পারো
+bangla: [এটা|এই অ্যাপ] কীভাবে ব্যবহার করব
+english: who are you
+english: what is your name
+english: what can you do
+english: are you a [human|robot|bot|real person]
+english: who [made|built|created] you
+english: what is [ask mu|this app|this]
+english: what can I ask [you|here]
+english: how do I use [this|this app|ask mu]
+
+== out_of_scope
+banglish: [ajker|ajke] [abohawa|weather|brishti] [kemon|hobe ki]
+banglish: [bangladesh|india|pakistan] er [match|khela] [kobe|koytay|ke jitbe]
+banglish: [biriyani|khichuri|cha|polao] [ranna|banano] [kibhabe|kemne] [korbo|kore]
+banglish: {num} [plus|gun|jog] {num} koto
+banglish: [python|java|c] e [loop|function|array] [kibhabe|kemne] likhbo
+banglish: [bangladesher|bd er] [prime minister|president|rajdhani] [ke|ki|kothay]
+banglish: [bitcoin|dollar|sonar dam] er dam koto [ajke|ekhon|]
+banglish: [valo|bhalo] [movie|natok|gaan|series] er nam bolo
+banglish: [ekta|] [joke|kobita|golpo] [bolo|sunao|lekho]
+banglish: [jor|matha byatha|pet byatha] hole ki [khabo|korbo]
+banglish: [gf|bf|crush] ke kibhabe [manabo|impress korbo]
+banglish: [sust|du|nsu|bracu|sylhet agri] te [admission|vorti] kobe
+banglish: [facebook|instagram] [password|account] [hack|bhule gesi] ki korbo
+banglish: [sylhet|dhaka] e [valo|bhalo] [restaurant|hotel] kothay
+banglish: [dhaka|coxs bazar|chittagong] jawar [bus|train|flight] [ticket|koytay]
+banglish: [mobile|laptop] kon ta [kinbo|valo]
+banglish: amar [essay|assignment|homework] likhe dao
+banglish: [life er|jiboner] [mane|lokkho] ki
+banglish: amar [bored lagche|mon kharap|ghum ashche] ki korbo
+banglish: ei line ta [english e|banglay] [translate|onubad] kore dao
+banglish: [newton er sutro|einstein er theory|photosynthesis] bujhao
+banglish: [surjo|chand|prithibi] [koto dure|koto boro]
+banglish: [bkash|nagad|rocket] e taka [pathabo|cash in korbo] kibhabe
+banglish: [gp|robi|banglalink] er [recharge|internet pack] offer koto
+banglish: [free fire|pubg|fifa] khelar [tips|trick] dao
+banglish: [canada|uk|australia] er [visa|student visa] kibhabe pabo
+banglish: [ojon komano|gym|diet] er tips dao
+banglish: [namaz|iftar|sehri] er time koto
+banglish: [election|rajniti] niye tomar mot ki
+banglish: [world cup|bpl|ipl] ke jitbe
+banglish: [sust|du|nsu] er [fee|library|bus] kemon
+banglish: bangladesh e [software engineer|cse graduate] er [salary|beton] koto
+bangla: [আজকের|আজকে] [আবহাওয়া|বৃষ্টি] [কেমন|হবে কি]
+bangla: [বাংলাদেশের|ভারতের] [ম্যাচ|খেলা] [কবে|কয়টায়]
+bangla: [বিরিয়ানি|খিচুড়ি|চা|পোলাও] [রান্না|বানানো] কীভাবে করে
+bangla: {num} [যোগ|গুণ] {num} কত
+bangla: [পাইথনে|জাভাতে] [লুপ|ফাংশন] কীভাবে লিখব
+bangla: বাংলাদেশের [প্রধানমন্ত্রী|রাষ্ট্রপতি|রাজধানী] [কে|কী]
+bangla: [ডলারের|সোনার|বিটকয়েনের] দাম কত
+bangla: [ভালো|সুন্দর] [মুভি|নাটক|গান] এর নাম বলো
+bangla: একটা [জোকস|কবিতা|গল্প] [বলো|শোনাও|লেখো]
+bangla: [জ্বর|মাথা ব্যথা|পেট ব্যথা] হলে কী [খাব|করব]
+bangla: [সাস্ট|ঢাবি|নর্থ সাউথ|ব্র্যাক] এ ভর্তি কবে
+bangla: [ফেসবুক|ইনস্টাগ্রাম] [পাসওয়ার্ড|অ্যাকাউন্ট] ভুলে গেছি
+bangla: [সিলেটে|ঢাকায়] [ভালো|সুন্দর] [রেস্টুরেন্ট|হোটেল] কোথায়
+bangla: [ঢাকা|কক্সবাজার|চট্টগ্রাম] যাওয়ার [বাসের|ট্রেনের] টিকিট
+bangla: কোন [মোবাইল|ল্যাপটপ] কিনব
+bangla: আমার [অ্যাসাইনমেন্ট|রচনা] লিখে দাও
+bangla: জীবনের [মানে|লক্ষ্য] কী
+bangla: [মন খারাপ|ঘুম আসছে|বিরক্ত লাগছে], কী করব
+bangla: এই লাইনটা [ইংরেজিতে|বাংলায়] [অনুবাদ করে দাও|ট্রান্সলেট করো]
+bangla: [নিউটনের সূত্র|আইনস্টাইনের তত্ত্ব|সালোকসংশ্লেষণ] বুঝিয়ে দাও
+bangla: [সূর্য|চাঁদ|পৃথিবী] [কত দূরে|কত বড়]
+bangla: [বিকাশে|নগদে|রকেটে] টাকা [পাঠাব|ক্যাশ ইন করব] কীভাবে
+bangla: [জিপি|রবি|বাংলালিংক] [রিচার্জ|ইন্টারনেট প্যাক] অফার কত
+bangla: [ফ্রি ফায়ার|পাবজি] খেলার [টিপস|ট্রিকস] দাও
+bangla: [কানাডার|ইউকের|অস্ট্রেলিয়ার] [ভিসা|স্টুডেন্ট ভিসা] কীভাবে পাব
+bangla: [ওজন কমানোর|জিমের] টিপস দাও
+bangla: [নামাজের|ইফতারের|সেহরির] সময় কত
+bangla: [নির্বাচন|রাজনীতি] নিয়ে তোমার মত কী
+bangla: [বিশ্বকাপ|বিপিএল|আইপিএল] কে জিতবে
+bangla: [সাস্ট|ঢাবি|নর্থ সাউথ] এর [ফি|লাইব্রেরি|বাস] কেমন
+bangla: বাংলাদেশে [সফটওয়্যার ইঞ্জিনিয়ারের|সিএসই গ্র্যাজুয়েটের] [বেতন|স্যালারি] কত
+english: [what's|how is] the weather [today|like|in sylhet]
+english: when is the [bangladesh|india|cricket|football] match
+english: how do I [cook|make] [biryani|tea|rice]
+english: what is {num} [plus|times] {num}
+english: how do I write a [loop|function|class] in [python|java|c]
+english: who is the [prime minister|president] of [bangladesh|india]
+english: what is the capital of [france|japan|bangladesh]
+english: [what is the|] [bitcoin|dollar|gold] price [today|]
+english: recommend [a|some] [movie|movies|songs|series]
+english: tell me a [joke|story|poem]
+english: what should I take for [fever|a headache]
+english: how do I impress my [girlfriend|boyfriend|crush]
+english: when is admission at [sust|dhaka university|nsu|brac university]
+english: I forgot my [facebook|instagram] password
+english: best [restaurant|hotel] in [sylhet|dhaka]
+english: [train|bus|flight] tickets to [dhaka|chittagong|coxs bazar]
+english: which [phone|laptop] should I buy
+english: write my [essay|assignment|homework]
+english: what is the meaning of life
+english: I'm [bored|sad|sleepy], what should I do
+english: translate this [to english|to bangla|sentence]
+english: explain [newton's law|relativity|photosynthesis]
+english: how far is the [sun|moon]
+english: how do I send money with [bkash|nagad|rocket]
+english: [gp|robi|banglalink] [recharge|internet pack] offers
+english: tips for [free fire|pubg|fifa]
+english: how do I get a [canada|uk|australia] [visa|student visa]
+english: [weight loss|gym|diet] tips
+english: what time is [namaz|iftar|sehri]
+english: what do you think about [politics|the election]
+english: who will win the [world cup|bpl|ipl]
+english: how much is the fee at [sust|nsu|dhaka university]
+english: average [software engineer|cse graduate] salary in bangladesh
