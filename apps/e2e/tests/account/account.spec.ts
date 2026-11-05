@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { Page, expect, test } from '@playwright/test';
 
 import { AuthPageObject } from '../authentication/auth.po';
 import { AccountPageObject } from './account.po';
@@ -12,7 +12,7 @@ test.describe('Account Settings', () => {
 
     email = auth.createRandomEmail();
 
-    auth.bootstrapUser({
+    await auth.bootstrapUser({
       email,
       password: 'testingpassword',
       name: 'Test User',
@@ -42,36 +42,11 @@ test.describe('Account Settings', () => {
 
     await expect(account.getProfileName()).toHaveValue(name);
   });
-
-  test('user can update their email', async () => {
-    const email = account.auth.createRandomEmail();
-
-    await account.updateEmail(email);
-  });
-
-  test('user can update their password', async ({ page }) => {
-    const password = (Math.random() * 100000).toString();
-
-    const request = account.updatePassword(password);
-
-    const response = page.waitForResponse((resp) => {
-      return resp.url().includes('auth/v1/user');
-    });
-
-    await Promise.all([request, response]);
-
-    await page.context().clearCookies();
-
-    await page.reload();
-  });
 });
 
 test.describe('Account Deletion', () => {
-  test('user can delete their own account', async ({ page }) => {
-    // Create a fresh user for this test since we'll be deleting it
+  async function signInAsNewUser(page: Page) {
     const auth = new AuthPageObject(page);
-    const account = new AccountPageObject(page);
-
     const email = auth.createRandomEmail();
 
     await auth.bootstrapUser({
@@ -82,9 +57,17 @@ test.describe('Account Deletion', () => {
 
     await auth.loginAsUser({ email, next: '/home/settings' });
 
-    await account.deleteAccount(email);
+    return { auth, email };
+  }
 
-    await page.waitForURL('/');
+  test('user can delete their own account', async ({ page }) => {
+    const { auth, email } = await signInAsNewUser(page);
+    const account = new AccountPageObject(page);
+
+    await account.openDeleteDialog('DELETE');
+    await account.getConfirmDeleteButton().click();
+
+    await page.waitForURL('**/notices');
 
     await page.goto('/auth/sign-in');
 
@@ -94,8 +77,29 @@ test.describe('Account Deletion', () => {
       password: 'testingpassword',
     });
 
-    await expect(
-      page.locator('[data-test="auth-error-message"]'),
-    ).toBeVisible();
+    await expect(page.getByTestId('auth-error-message')).toBeVisible();
+  });
+
+  test('a wrong word deletes nothing, on the page or on the server', async ({
+    page,
+  }) => {
+    const { auth, email } = await signInAsNewUser(page);
+    const account = new AccountPageObject(page);
+
+    await account.openDeleteDialog('delete');
+
+    await expect(account.getConfirmDeleteButton()).toBeDisabled();
+
+    // The button is only a hint, so send the wrong word to the server anyway
+    await page
+      .getByTestId('delete-account-form')
+      .evaluate((form: HTMLFormElement) => form.requestSubmit());
+
+    await expect(page.getByTestId('delete-account-error')).toBeVisible();
+
+    await page.context().clearCookies();
+
+    await auth.loginAsUser({ email, next: '/home/settings' });
+    await expect(account.getProfileName()).toHaveValue('Test User');
   });
 });

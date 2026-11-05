@@ -3,49 +3,32 @@ import { expect, test } from '@playwright/test';
 import { AuthPageObject } from './auth.po';
 
 test.describe('Auth flow', () => {
-  test.describe.configure({ mode: 'serial' });
-
-  let email: string;
-
-  test('will sign-up and go to onboarding', async ({ page }) => {
+  test('a new user goes to onboarding after signing in', async ({ page }) => {
     const auth = new AuthPageObject(page);
-    await auth.goToSignUp();
+    const email = auth.createRandomEmail();
 
-    email = auth.createRandomEmail();
+    await auth.bootstrapUser({ email, name: 'New User' });
+    await auth.goToSignIn();
+    await auth.signIn({ email, password: 'testingpassword' });
 
-    console.log(`Signing up with email ${email} ...`);
-
-    const signUp = auth.signUp({
-      email,
-      password: 'password',
-      repeatPassword: 'password',
-    });
-
-    const response = page.waitForResponse((resp) => {
-      return resp.url().includes('auth');
-    });
-
-    await Promise.all([signUp, response]);
-
-    await auth.visitConfirmEmailLink(email);
-
-    await page.waitForURL('**/home/onboarding', {
-      timeout: 5_000,
-    });
+    await page.waitForURL('**/home/onboarding');
   });
 
-  test('will sign-in with the correct credentials', async ({ page }) => {
+  test('a wrong password shows an error', async ({ page }) => {
     const auth = new AuthPageObject(page);
+
     await auth.goToSignIn();
+    await auth.signIn({ email: 'test@makerkit.dev', password: 'wrongpassword' });
 
-    console.log(`Signing in with email ${email} ...`);
+    await expect(page.getByTestId('auth-error-message')).toBeVisible();
+  });
 
-    await auth.signIn({
-      email,
-      password: 'password',
-    });
+  test('there is no sign-up or password reset page', async ({ page }) => {
+    for (const path of ['/auth/sign-up', '/auth/password-reset']) {
+      const response = await page.goto(path);
 
-    await page.waitForURL('**/home');
+      expect(response?.status()).toBe(404);
+    }
   });
 
   test('will sign out using the dropdown', async ({ page }) => {
