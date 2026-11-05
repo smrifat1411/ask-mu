@@ -19,7 +19,6 @@ export const requireUserInServerComponent = cache(async () => {
 
   const result = await requireUser(client, {
     signInPath: pathsConfig.auth.signIn,
-    mfaVerifyPath: pathsConfig.auth.verifyMfa,
   });
 
   if (result.error) {

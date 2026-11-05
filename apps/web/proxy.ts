@@ -5,7 +5,6 @@ import createNextIntlMiddleware from 'next-intl/middleware';
 
 import { routing } from '@kit/i18n/routing';
 import { getSafeRedirectPath } from '@kit/shared/utils';
-import { checkRequiresMultiFactorAuthentication } from '@kit/supabase/check-requires-mfa';
 import { createMiddlewareClient } from '@kit/supabase/middleware-client';
 
 import pathsConfig from '~/config/paths.config';
@@ -90,28 +89,18 @@ async function getPatterns() {
       pattern: new URLPattern({ pathname: '/auth/*?' }),
       handler: async (req: NextRequest, res: NextResponse) => {
         const { data } = await getUser(req, res);
-        const normalizedPathname = getNormalizedPathname(req.nextUrl.pathname);
 
         // the user is logged out, so we don't need to do anything
         if (!data?.claims) {
           return;
         }
 
-        // check if we need to verify MFA (user is authenticated but needs to verify MFA)
-        const isVerifyMfa = normalizedPathname === pathsConfig.auth.verifyMfa;
+        const nextPath = getSafeRedirectPath(
+          req.nextUrl.searchParams.get('next'),
+          pathsConfig.app.home,
+        );
 
-        // If user is logged in and does not need to verify MFA,
-        // redirect to home page.
-        if (!isVerifyMfa) {
-          const nextPath = getSafeRedirectPath(
-            req.nextUrl.searchParams.get('next'),
-            pathsConfig.app.home,
-          );
-
-          return NextResponse.redirect(
-            new URL(nextPath, req.nextUrl.origin).href,
-          );
-        }
+        return NextResponse.redirect(new URL(nextPath, req.nextUrl.origin).href);
       },
     },
     {
@@ -126,18 +115,6 @@ async function getPatterns() {
           const redirectPath = `${signIn}?next=${next}`;
 
           return NextResponse.redirect(new URL(redirectPath, origin).href);
-        }
-
-        const supabase = createMiddlewareClient(req, res);
-
-        const requiresMultiFactorAuthentication =
-          await checkRequiresMultiFactorAuthentication(supabase);
-
-        // If user requires multi-factor authentication, redirect to MFA page.
-        if (requiresMultiFactorAuthentication) {
-          return NextResponse.redirect(
-            new URL(pathsConfig.auth.verifyMfa, origin).href,
-          );
         }
       },
     },

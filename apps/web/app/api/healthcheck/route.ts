@@ -19,19 +19,19 @@ export async function GET() {
 }
 
 /**
- * Quick check to see if the database is healthy by querying the config table
+ * Quick check to see if the database is healthy by reading the notices table
  * @returns true if the database is healthy, false otherwise
  */
 async function getSupabaseHealthCheck() {
   try {
     const client = getSupabaseServerAdminClient();
 
-    const { data, error } = await client
-      .from('config')
-      .select('billing_provider')
-      .single();
+    const { error } = await client
+      .from('notices')
+      .select('id', { head: true })
+      .limit(1);
 
-    return !error && Boolean(data?.billing_provider);
+    return !error;
   } catch {
     return false;
   }

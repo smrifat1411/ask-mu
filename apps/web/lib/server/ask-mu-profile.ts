@@ -27,7 +27,7 @@ export const loadAskMuProfile = cache(async () => {
  */
 export const loadOptionalProfile = cache(async () => {
   const client = getSupabaseServerClient();
-  const user = await requireUser(client, { verifyMfa: false });
+  const user = await requireUser(client);
 
   if (!user.data) {
     return null;

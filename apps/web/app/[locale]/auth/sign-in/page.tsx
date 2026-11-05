@@ -1,10 +1,7 @@
-import Link from 'next/link';
-
 import { getTranslations } from 'next-intl/server';
 
 import { SignInMethodsContainer } from '@kit/auth/sign-in';
 import { getSafeRedirectPath } from '@kit/shared/utils';
-import { Button } from '@kit/ui/button';
 import { Heading } from '@kit/ui/heading';
 import { Trans } from '@kit/ui/trans';
 
@@ -45,24 +42,7 @@ async function SignInPage({ searchParams }: SignInPageProps) {
         </p>
       </div>
 
-      <SignInMethodsContainer
-        paths={paths}
-        providers={authConfig.providers}
-        captchaSiteKey={authConfig.captchaTokenSiteKey}
-      />
-
-      <div className={'flex justify-center'}>
-        <Button
-          nativeButton={false}
-          variant={'link'}
-          size={'sm'}
-          render={
-            <Link href={pathsConfig.auth.signUp} prefetch={true}>
-              <Trans i18nKey={'auth.doNotHaveAccountYet'} />
-            </Link>
-          }
-        />
-      </div>
+      <SignInMethodsContainer paths={paths} providers={authConfig.providers} />
     </>
   );
 }

@@ -1,8 +1,5 @@
 import Link from 'next/link';
 
-import type { AuthError } from '@supabase/supabase-js';
-
-import { ResendAuthLinkForm } from '@kit/auth/resend-email-link';
 import { Alert, AlertDescription, AlertTitle } from '@kit/ui/alert';
 import { alertExtras } from '@kit/ui/alert-extras';
 import { Button } from '@kit/ui/button';
@@ -13,16 +10,11 @@ import pathsConfig from '~/config/paths.config';
 interface AuthCallbackErrorPageProps {
   searchParams: Promise<{
     error: string;
-    callback?: string;
-    email?: string;
-    code?: AuthError['code'];
   }>;
 }
 
 async function AuthCallbackErrorPage(props: AuthCallbackErrorPageProps) {
-  const { error, callback, code } = await props.searchParams;
-  const signInPath = pathsConfig.auth.signIn;
-  const redirectPath = callback ?? pathsConfig.auth.callback;
+  const { error } = await props.searchParams;
 
   return (
     <div className={'flex flex-col space-y-4 py-4'}>
@@ -36,39 +28,15 @@ async function AuthCallbackErrorPage(props: AuthCallbackErrorPageProps) {
         </AlertDescription>
       </Alert>
 
-      <AuthCallbackForm
-        code={code}
-        signInPath={signInPath}
-        redirectPath={redirectPath}
+      <Button
+        className={'w-full'}
+        render={
+          <Link href={pathsConfig.auth.signIn}>
+            <Trans i18nKey={'auth.signIn'} />
+          </Link>
+        }
       />
     </div>
-  );
-}
-
-function AuthCallbackForm(props: {
-  signInPath: string;
-  redirectPath?: string;
-  code?: AuthError['code'];
-}) {
-  switch (props.code) {
-    case 'otp_expired':
-      return <ResendAuthLinkForm redirectPath={props.redirectPath} />;
-
-    default:
-      return <SignInButton signInPath={props.signInPath} />;
-  }
-}
-
-function SignInButton(props: { signInPath: string }) {
-  return (
-    <Button
-      className={'w-full'}
-      render={
-        <Link href={props.signInPath}>
-          <Trans i18nKey={'auth.signIn'} />
-        </Link>
-      }
-    />
   );
 }
 

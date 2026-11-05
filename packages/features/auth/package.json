@@ -10,14 +10,7 @@
     }
   },
   "exports": {
-    "./sign-in": "./src/sign-in.ts",
-    "./sign-up": "./src/sign-up.ts",
-    "./password-reset": "./src/password-reset.ts",
-    "./shared": "./src/shared.ts",
-    "./mfa": "./src/mfa.ts",
-    "./captcha/client": "./src/captcha/client/index.ts",
-    "./captcha/server": "./src/captcha/server/index.ts",
-    "./resend-email-link": "./src/components/resend-auth-link-form.tsx"
+    "./sign-in": "./src/sign-in.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .turbo node_modules",
@@ -25,11 +18,9 @@
   },
   "devDependencies": {
     "@hookform/resolvers": "catalog:",
-    "@kit/shared": "workspace:*",
     "@kit/supabase": "workspace:*",
     "@kit/tsconfig": "workspace:*",
     "@kit/ui": "workspace:*",
-    "@marsidev/react-turnstile": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@types/react": "catalog:",

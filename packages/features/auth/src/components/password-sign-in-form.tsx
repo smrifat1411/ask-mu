@@ -1,9 +1,5 @@
 'use client';
 
-import type React from 'react';
-
-import Link from 'next/link';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Mail } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -31,16 +27,12 @@ import { PasswordInput } from './password-input';
 
 export function PasswordSignInForm({
   onSubmit,
-  captchaLoading = false,
   loading = false,
   redirecting = false,
-  captchaField,
 }: {
   onSubmit: (params: z.output<typeof PasswordSignInSchema>) => unknown;
-  captchaLoading: boolean;
   loading: boolean;
   redirecting: boolean;
-  captchaField?: React.ReactNode;
 }) {
   const t = useTranslations('auth');
 
@@ -92,34 +84,19 @@ export function PasswordSignInForm({
               <FormItem>
                 <FormControl>
                   <PasswordInput {...field} />
-
-                  <Button
-                    nativeButton={false}
-                    render={<Link href={'/auth/password-reset'} />}
-                    type={'button'}
-                    size={'sm'}
-                    variant={'link'}
-                    className={'p-0 text-xs'}
-                  >
-                    <Trans i18nKey={'auth.passwordForgottenQuestion'} />
-                  </Button>
                 </FormControl>
 
                 <FormMessage />
-
-                <div></div>
               </FormItem>
             )}
           />
         </div>
 
-        {captchaField}
-
         <Button
           data-test="auth-submit-button"
           className={'group w-full'}
           type="submit"
-          disabled={loading || redirecting || captchaLoading}
+          disabled={loading || redirecting}
         >
           <If condition={redirecting}>
             <span className={'animate-in fade-in slide-in-from-bottom-24'}>
@@ -133,13 +110,7 @@ export function PasswordSignInForm({
             </span>
           </If>
 
-          <If condition={captchaLoading && !redirecting}>
-            <span className={'animate-in fade-in slide-in-from-bottom-24'}>
-              <Trans i18nKey={'auth.verifyingCaptcha'} />
-            </span>
-          </If>
-
-          <If condition={!redirecting && !loading && !captchaLoading}>
+          <If condition={!redirecting && !loading}>
             <span
               className={
                 'animate-in fade-in slide-in-from-bottom-24 flex items-center gap-1'

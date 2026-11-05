@@ -10,26 +10,18 @@
     }
   },
   "exports": {
-    "./actions": "./src/actions/index.ts",
-    "./safe-action": "./src/actions/safe-action-client.ts",
-    "./routes": "./src/routes/index.ts"
+    "./safe-action": "./src/actions/safe-action-client.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .turbo node_modules",
-    "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "next-safe-action": "catalog:"
   },
   "devDependencies": {
-    "@kit/auth": "workspace:*",
-    "@kit/monitoring": "workspace:*",
     "@kit/supabase": "workspace:*",
     "@kit/tsconfig": "workspace:*",
-    "@supabase/supabase-js": "catalog:",
-    "next": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "next": "catalog:"
   }
 }

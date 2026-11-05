@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 async function AppLayout({ children }: React.PropsWithChildren) {
   const client = getSupabaseServerClient();
-  const user = await requireUser(client, { verifyMfa: false });
+  const user = await requireUser(client);
 
   return (
     <div className={'flex min-h-dvh flex-col'}>
