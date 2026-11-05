@@ -1,0 +1,280 @@
+import { createClient } from '@supabase/supabase-js';
+
+import { Page, expect, test } from '@playwright/test';
+
+import { AccountsPageObject } from './accounts.po';
+
+// Local Supabase only: the well-known development secret key
+const admin = createClient(
+  'http://127.0.0.1:54321',
+  'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
+);
+
+const TAG = `E2E${Date.now()}`;
+
+const total = async (page: Page) => {
+  const text = await page.getByTestId('notice-count').innerText();
+
+  return Number(text.match(/\d+/)?.[0]);
+};
+
+async function signInAs(
+  page: Page,
+  values: Parameters<typeof AccountsPageObject.setProfile>[1],
+) {
+  const account = new AccountsPageObject(page);
+  const email = account.auth.createRandomEmail();
+  const { user } = await account.auth.bootstrapUser({ email, name: 'Tester' });
+
+  await AccountsPageObject.setProfile(user.id, values);
+  await account.auth.loginAsUser({ email });
+}
+
+test.describe('Notice Hub', () => {
+  test.afterAll(async () => {
+    await admin.from('notices').delete().like('title', `${TAG}%`);
+  });
+
+  test('a guest browses, searches and filters without signing in', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForURL('**/notices');
+
+    const all = await total(page);
+
+    expect(all).toBeGreaterThan(100);
+    await expect(page.getByTestId('notice-row')).toHaveCount(20);
+
+    await test.step('words match in any order', async () => {
+      await page.getByTestId('notice-search').fill('routine exam');
+      await page.getByTestId('notice-search').press('Enter');
+      await page.waitForURL(/q=routine/);
+
+      const found = await total(page);
+
+      expect(found).toBeGreaterThan(0);
+      expect(found).toBeLessThan(all);
+    });
+
+    await test.step('a category keeps the search', async () => {
+      await page.getByTestId('notice-category-exam').click();
+      await page.waitForURL(/category=exam/);
+      await expect(page).toHaveURL(/q=routine/);
+    });
+
+    await test.step('a search with no match says so', async () => {
+      await page.goto('/notices?q=zzzznothing');
+      await expect(page.getByTestId('notice-empty')).toBeVisible();
+    });
+
+    await test.step('pages move through the feed', async () => {
+      await page.goto('/notices');
+
+      const first = await page.getByTestId('notice-row').first().innerText();
+
+      await page.getByTestId('notice-page-older').click();
+      await page.waitForURL(/page=2/);
+      await expect(page.getByTestId('notice-row').first()).not.toHaveText(
+        first,
+      );
+    });
+
+    await test.step('dates filter on the university clock', async () => {
+      await page.goto('/notices?from=2026-10-01&to=2026-10-31');
+
+      expect(await total(page)).toBeGreaterThan(0);
+      await expect(page.locator('main h2')).toHaveText(['October 2026']);
+    });
+  });
+
+  test('both Bangla encodings of a word find the same notices', async ({
+    page,
+  }) => {
+    const search = async (word: string) => {
+      await page.goto(`/notices?q=${encodeURIComponent(word)}`);
+
+      return total(page);
+    };
+
+    const singleLetter = await search('বিশ্ববিদ্যালয়');
+    const twoParts = await search('বিশ্ববিদ্যালয়');
+
+    expect(singleLetter).toBeGreaterThan(0);
+    expect(twoParts).toBe(singleLetter);
+  });
+
+  test('a broken link never breaks the page', async ({ page }) => {
+    await page.goto('/notices');
+
+    const all = await total(page);
+
+    await page.goto(
+      '/notices?category=nope&department=x&batch=abc&from=bad&to=bad&page=abc',
+    );
+    expect(await total(page)).toBe(all);
+
+    await page.goto('/notices?q=*');
+    expect(await total(page)).toBe(all);
+
+    await page.goto(`/notices?q=${encodeURIComponent('100% _ \\')}`);
+    await expect(page.getByTestId('notice-empty')).toBeVisible();
+
+    await page.goto('/notices?page=9999');
+    await expect(page.getByTestId('notice-empty')).toBeVisible();
+
+    await page.goto('/notices/not-a-real-id');
+    await expect(page.getByText('Page not found')).toBeVisible();
+
+    await page.goto('/notices/7d1c4f4e-9d0e-4b27-8a55-000000000000');
+    await expect(page.getByText('Page not found')).toBeVisible();
+  });
+
+  test('a notice shows its label, source and original', async ({ page }) => {
+    await page.goto('/notices');
+    await page.getByTestId('notice-row').first().click();
+    await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
+
+    await expect(page.getByTestId('notice-title')).toBeVisible();
+    await expect(page.getByTestId('notice-trust-official')).toBeVisible();
+    await expect(page.getByTestId('notice-sources')).toContainText(
+      'MU Website Notices',
+    );
+    await expect(page.getByTestId('notice-original')).toHaveAttribute(
+      'href',
+      /^https:\/\/metrouni\.edu\.bd/,
+    );
+    await expect(page.locator('body')).not.toContainText('&nbsp;');
+  });
+
+  test('a Class Rep forwards a notice with its file', async ({
+    browser,
+    page,
+    request,
+  }) => {
+    const title = `${TAG} forwarded exam change`;
+
+    await signInAs(page, {
+      role: 'class_rep',
+      status: 'approved',
+      department: 'cse',
+      batch: '58',
+    });
+
+    await page.goto('/notices');
+    await page.getByTestId('notice-add').click();
+    await page.waitForURL('**/home/notices/new');
+
+    await test.step('a Class Rep cannot post as official', async () => {
+      await expect(
+        page.getByTestId('notice-form-channel').locator('option'),
+      ).not.toContainText(['Posted here directly']);
+    });
+
+    await test.step('the wrong file type is refused', async () => {
+      await page.getByTestId('notice-form-file').setInputFiles({
+        name: 'page.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from('<script>alert(1)</script>'),
+      });
+
+      await expect(page.getByTestId('notice-form-file-error')).toContainText(
+        'Choose a PDF',
+      );
+    });
+
+    await test.step('a bad link is refused on the form', async () => {
+      await page.getByTestId('notice-form-title').fill(title);
+      await page.getByTestId('notice-form-link').fill('javascript:alert(1)');
+      await page.getByTestId('notice-form-submit').click();
+
+      await expect(page.getByText('Enter a full link')).toBeVisible();
+      await page.getByTestId('notice-form-link').fill('');
+    });
+
+    await page
+      .getByTestId('notice-form-body')
+      .fill('The exam moved to Sunday.');
+    await page.getByTestId('notice-form-category').selectOption('exam');
+    await page.getByTestId('notice-form-department').selectOption('cse');
+    await page.getByTestId('notice-form-batch').fill('58');
+    await page.getByTestId('notice-form-file').setInputFiles({
+      name: 'notice.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 test'),
+    });
+    await page.getByTestId('notice-form-submit').click();
+    await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
+
+    await test.step('it is labelled and warned as Unverified', async () => {
+      await expect(page.getByTestId('notice-trust-unverified')).toBeVisible();
+      await expect(page.getByTestId('notice-unverified-warning')).toBeVisible();
+      await expect(page.getByTestId('notice-sources')).toContainText(
+        'WhatsApp',
+      );
+      await expect(page.getByTestId('notice-added-by')).toContainText(
+        'Class Rep',
+      );
+    });
+
+    await test.step('the original file really opens', async () => {
+      const href = await page.getByTestId('notice-file').getAttribute('href');
+      const file = await request.get(href!);
+
+      expect(file.status()).toBe(200);
+      expect(await file.text()).toContain('%PDF');
+    });
+
+    await test.step('guests see it, for its audience', async () => {
+      const guest = await (await browser.newContext()).newPage();
+
+      await guest.goto(`/notices?q=${TAG}&department=cse&batch=58`);
+      await expect(guest.getByTestId('notice-row')).toHaveCount(1);
+
+      await guest.goto(`/notices?q=${TAG}&department=eee`);
+      await expect(guest.getByTestId('notice-empty')).toBeVisible();
+    });
+  });
+
+  test('a teacher posts Official, to their own department only', async ({
+    page,
+  }) => {
+    await signInAs(page, {
+      role: 'teacher',
+      status: 'approved',
+      department: 'cse',
+    });
+
+    await page.goto('/home/notices/new');
+    await expect(page.getByTestId('notice-form-department')).toBeDisabled();
+    await expect(page.getByTestId('notice-form-department')).toHaveValue('cse');
+
+    await page.getByTestId('notice-form-title').fill(`${TAG} class moved`);
+    await page.getByTestId('notice-form-submit').click();
+    await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
+
+    await expect(page.getByTestId('notice-trust-official')).toBeVisible();
+    await expect(page.getByTestId('notice-unverified-warning')).toBeHidden();
+    await expect(page.getByTestId('notice-audience')).toContainText(
+      'Computer Science',
+    );
+  });
+
+  test('a student cannot add a notice', async ({ page }) => {
+    await signInAs(page, { status: 'approved' });
+
+    await page.goto('/notices');
+    await expect(page.getByTestId('notice-row').first()).toBeVisible();
+    await expect(page.getByTestId('notice-add')).toBeHidden();
+
+    await page.goto('/home/notices/new');
+    await expect(page.getByText('Page not found')).toBeVisible();
+  });
+
+  test('a guest is sent to sign in before adding a notice', async ({
+    page,
+  }) => {
+    await page.goto('/home/notices/new');
+    await page.waitForURL(/\/auth\/sign-in/);
+  });
+});

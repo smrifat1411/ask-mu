@@ -46,7 +46,7 @@ export class AccountsPageObject {
   static async setProfile(
     id: string,
     values: {
-      role?: 'class_rep';
+      role?: 'class_rep' | 'teacher';
       status: 'approved' | 'suspended';
       department?: 'cse';
       batch?: string;

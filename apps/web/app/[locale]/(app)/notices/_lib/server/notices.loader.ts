@@ -1,0 +1,99 @@
+import 'server-only';
+import { cache } from 'react';
+
+import * as z from 'zod';
+
+import { getSupabaseServerClient } from '@kit/supabase/server-client';
+
+import { NoticeFilters, PAGE_SIZE, searchPatterns } from '../notice-filters';
+
+const LIST_COLUMNS =
+  'id, title, body, published_at, category, department, batch, trust, attachment_url';
+
+const OUT_OF_RANGE = 'PGRST103';
+
+export async function loadNotices(filters: NoticeFilters) {
+  const offset = (filters.page - 1) * PAGE_SIZE;
+
+  let query = getSupabaseServerClient()
+    .from('notices')
+    .select(LIST_COLUMNS, { count: 'exact' })
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('id')
+    .range(offset, offset + PAGE_SIZE - 1);
+
+  for (const pattern of searchPatterns(filters.q)) {
+    query = query.ilike('search_text', pattern);
+  }
+
+  if (filters.category) {
+    query = query.eq('category', filters.category);
+  }
+
+  // A notice with no department or batch is for everyone, so it stays in every view.
+  // Both values passed validation, so they are safe inside the filter string.
+  if (filters.department) {
+    query = query.or(`department.eq.${filters.department},department.is.null`);
+  }
+
+  if (filters.batch) {
+    query = query.or(`batch.eq.${filters.batch},batch.is.null`);
+  }
+
+  // Days start and end on the university's clock
+  if (filters.from) {
+    query = query.gte('published_at', `${filters.from}T00:00:00+06:00`);
+  }
+
+  if (filters.to) {
+    query = query.lte('published_at', `${filters.to}T23:59:59.999+06:00`);
+  }
+
+  const { data, count, error } = await query;
+
+  // A hand-edited page number past the end is an empty page, not a crash
+  if (error?.code === OUT_OF_RANGE) {
+    return { notices: [], total: 0 };
+  }
+
+  if (error) {
+    throw error;
+  }
+
+  return { notices: data, total: count ?? 0 };
+}
+
+export type NoticeListItem = Awaited<
+  ReturnType<typeof loadNotices>
+>['notices'][number];
+
+export const loadNotice = cache(async (id: string) => {
+  if (!z.uuid().safeParse(id).success) {
+    return null;
+  }
+
+  const { data, error } = await getSupabaseServerClient()
+    .from('notices')
+    .select(`${LIST_COLUMNS}, original_url, created_by_role, created_at`)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+});
+
+export async function loadNoticeSources(id: string) {
+  const { data, error } = await getSupabaseServerClient().rpc(
+    'ask_mu_notice_sources',
+    { p_notice_id: id },
+  );
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
