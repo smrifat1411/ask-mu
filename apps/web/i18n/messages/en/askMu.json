@@ -124,6 +124,8 @@
     "addedBy": "Added by: {role}",
     "forEveryone": "For everyone",
     "forBatch": "batch {batch}",
+    "sourceBehind": "{source} may be late. Last updated {date}.",
+    "sourceNeverUpdated": "{source} may be late. No update yet.",
     "categories": {
       "class_change": "Class change",
       "exam": "Exam",

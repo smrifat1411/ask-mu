@@ -16,6 +16,7 @@ import {
 
 import { NoticeFeed, NoticeFeedSkeleton } from './_components/notice-feed';
 import { NoticeFilters } from './_components/notice-filters';
+import { SourcesBehind } from './_components/sources-behind';
 import { parseNoticeFilters } from './_lib/notice-filters';
 
 export const generateMetadata = async () => {
@@ -71,6 +72,10 @@ async function NoticesPage({
       </section>
 
       <div className={'mx-auto w-full max-w-3xl px-4 py-6'}>
+        <Suspense fallback={null}>
+          <SourcesBehind />
+        </Suspense>
+
         <Suspense
           fallback={<NoticeFeedSkeleton />}
           key={JSON.stringify(filters)}

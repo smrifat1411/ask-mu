@@ -85,6 +85,21 @@ export const loadNotice = cache(async (id: string) => {
   return data;
 });
 
+// A note about the feed must never be the thing that breaks the feed (FR-NTC-12)
+export async function loadSourcesBehind() {
+  const { data, error } = await getSupabaseServerClient().rpc(
+    'ask_mu_sources_behind',
+  );
+
+  if (error) {
+    console.error('Could not load source status', error.message);
+
+    return [];
+  }
+
+  return data;
+}
+
 export async function loadNoticeSources(id: string) {
   const { data, error } = await getSupabaseServerClient().rpc(
     'ask_mu_notice_sources',

@@ -35,6 +35,40 @@ test.describe('Notice Hub', () => {
     await admin.from('notices').delete().like('title', `${TAG}%`);
   });
 
+  test('a source that falls behind is shown, and the feed keeps working', async ({
+    page,
+  }) => {
+    const name = `${TAG} Source`;
+    const threeHoursAgo = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+
+    const { data: source } = await admin
+      .from('sources')
+      .insert({ kind: 'other', name, last_success_at: threeHoursAgo })
+      .select('id')
+      .single();
+
+    try {
+      await page.goto('/notices');
+
+      await expect(page.getByTestId('source-behind').filter({ hasText: name }))
+        .toContainText('Last updated');
+      await expect(page.getByTestId('notice-row')).toHaveCount(20);
+
+      await admin
+        .from('sources')
+        .update({ last_success_at: new Date().toISOString() })
+        .eq('id', source!.id);
+
+      await page.reload();
+
+      await expect(
+        page.getByTestId('source-behind').filter({ hasText: name }),
+      ).toHaveCount(0);
+    } finally {
+      await admin.from('sources').delete().eq('id', source!.id);
+    }
+  });
+
   test('a guest browses, searches and filters without signing in', async ({
     page,
   }) => {
