@@ -92,7 +92,7 @@ def health(request: Request):
     run = models.topics.meta if models.topics else models.run
     return {
         "status": "ok",
-        "question_model": "transformer" if models.topics else "tfidf",
+        "question_model": "transformer + tfidf" if models.topics else "tfidf",
         "code_version": run["code_version"],
         "dataset_sha256": run["dataset_sha256"],
         "created": run["created"],

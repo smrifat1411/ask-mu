@@ -33,6 +33,7 @@ LANGUAGE_NGRAMS = (1, 4)
 C_VALUES = (1, 10, 100)
 LANGUAGE_C = 10
 ANSWER_PRECISION = 0.95  # AI-QST-02
+MAX_STYLE_LOSS = 0.02  # how much rounding to int8 may cost one language style
 
 # Baseline: the first topic with a matching word wins, and each keyword matches the
 # start of a word, so a Bangla ending such as the one in "রুমে" still counts.
@@ -161,6 +162,14 @@ def report(rows, scores, labels):
         "validation_coverage": coverage,
         "validation_out_of_scope_declined": float(declined[out_of_scope].mean()),
     }
+
+
+def check_small_file(full, small):
+    """Rounding costs a little. A style losing much more means the file is broken."""
+    lost = {style: full[style] - small[style] for style in STYLES}
+    worst = max(lost, key=lost.get)
+    if lost[worst] > MAX_STYLE_LOSS:
+        raise SystemExit(f"The small file lost {lost[worst]:.1%} on {worst}. Not shipping.")
 
 
 def latency_ms(model, texts):

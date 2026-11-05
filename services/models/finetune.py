@@ -7,8 +7,8 @@ The loop below is written out by hand so every step of training can be read.
 Scores here are synthetic and count toward no target (AI spec, section 9).
 Usage: uv run --group train finetune.py --base xlm-roberta-base --seed 13
        uv run --group train finetune.py --base xlm-roberta-base --ship
-A run with --ship makes the network the served model, so run it only for a model that
-has earned that (AI-GEN-03). Delete generated/topics to go back to TF-IDF.
+A run with --ship serves the network averaged with TF-IDF, so run it only for a model
+that has earned that (AI-GEN-03). Delete generated/topics to go back to TF-IDF alone.
 """
 
 import argparse
@@ -26,13 +26,15 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
+from compare_models import tfidf_scores
 from export import FULL, export
 from generate import DATASET, SEED, build, parse
-from predict import GENERATED, Network, softmax
+from predict import GENERATED, Network, average, softmax
 from text import MAX_TOKENS, TOPICS, normalize
 from train import (
     TEST_SET,
     by_style,
+    check_small_file,
     code_version,
     dataset_rows,
     report,
@@ -44,10 +46,16 @@ EXPERIMENTS = GENERATED / "experiments"
 FOLDER = GENERATED / "topics"
 HELD_OUT = GENERATED / "topics-heldout"
 EVAL_BATCH = 128
+GPU_MEMORY = 0.5  # share of the size Metal recommends: about 6 GB on the 16 GB Mac
 
 
 def device():
-    return "mps" if torch.backends.mps.is_available() else "cpu"
+    if not torch.backends.mps.is_available():
+        return "cpu"
+    # PyTorch's default limit is 1.7 times this size, more than all of a 16 GB Mac, so
+    # training could hang the machine. With a limit it gets a clean out of memory error.
+    torch.mps.set_per_process_memory_fraction(GPU_MEMORY)
+    return "mps"
 
 
 def batches(items, size, shuffle=None):
@@ -179,14 +187,21 @@ def ship(args):
             freeze_embeddings=args.freeze_embeddings,
         )
 
+    # The final TF-IDF has seen these templates, so this one is fitted on the train split
+    tfidf = tfidf_scores(train, validation)
     model, tokenizer = fitted(train)
-    full_size = report(validation, probabilities(model, tokenizer, check), labels)
+    full_size = report(
+        validation, average(tfidf, probabilities(model, tokenizer, check)), labels
+    )
     save_small(model, tokenizer, HELD_OUT)
     del model
     network = Network(HELD_OUT)
     small = report(
-        validation, np.array([softmax(network(normalize(text))) for text in check]), labels
+        validation,
+        average(tfidf, np.array([softmax(network(normalize(text))) for text in check])),
+        labels,
     )
+    check_small_file(full_size["validation"], small["validation"])
 
     model, tokenizer = fitted(rows)
     save_small(model, tokenizer, FOLDER)

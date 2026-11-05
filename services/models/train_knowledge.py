@@ -31,7 +31,7 @@ from knowledge import (
 )
 from predict import GENERATED, Network
 from text import MAX_TOKENS, passage_text, query_text
-from train import without_test_questions
+from train import check_small_file, without_test_questions
 
 BASE = "intfloat/multilingual-e5-small"
 FOLDER = GENERATED / "embedder"
@@ -78,6 +78,13 @@ def fit(rows, pages, seed, epochs=EPOCHS):
     where = device()
     tokenizer = AutoTokenizer.from_pretrained(BASE)
     model = AutoModel.from_pretrained(BASE).to(where)
+    # Every weight here is trained, so this job needs the most memory. Layers are worked
+    # out again in the backward pass instead of being kept. NOTE: PyTorch does not restore
+    # the MPS random state, so that second pass draws new dropout masks. The gradients are
+    # a little noisier than without this, which is why the score is measured after it.
+    model.gradient_checkpointing_enable(
+        gradient_checkpointing_kwargs={"use_reentrant": False}
+    )
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
     by_slug = {page["slug"]: page for page in pages}
     shuffle = random.Random(seed)
@@ -181,6 +188,8 @@ def main():
         ),
         pages,
     )
+
+    check_small_file(results["tuned"], results["tuned_int8"])
 
     print("Final fit on all rows")
     model, tokenizer = fit(rows, pages, SEED)

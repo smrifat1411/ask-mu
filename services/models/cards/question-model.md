@@ -1,17 +1,19 @@
-# Model card: Question model (baseline)
+# Model card: Question model
 
-**Status: not released.** It has no score on the real test set yet. It is the baseline that the Batch 6 transformers must beat.
+**Status: not released.** It has no score on the real test set yet. Every number here is synthetic.
 
 | Item | Value |
 |---|---|
 | Task | Assign one of 30 topics to a message of up to 500 characters |
 | Output | Topic, confidence, and whether confidence reaches the threshold |
-| Method | TF-IDF over character n-grams (2 to 5), then Logistic Regression, C=100 |
+| Method | The average of two models: a fine-tuned MuRIL network and TF-IDF over character n-grams (2 to 5) with Logistic Regression, C=100 |
+| Network | `google/muril-base-cased`, embedding table frozen, 6 epochs, lr 1e-4, batch 32, served as one int8 ONNX file of 239 MB |
+| Threshold | 0.567, measured on the average of the int8 file and a TF-IDF fitted on the train split |
 | Training data | [Synthetic questions](question-dataset.md) |
-| Settings and versions | `generated/run.json`: code, dataset hash, seed, library versions |
+| Settings and versions | `generated/topics/meta.json` and `generated/run.json`: code, dataset hash, seed, library versions |
 | Fallback | Below the threshold, chat says it is unsure and gives the office contact (FR-CHT-05) |
 
-Settings are chosen on the train split and held-out templates. The shipped model is then fitted on all rows, so every template reaches it. The threshold stays from the held-out run.
+Settings are chosen on the train split and held-out templates. The shipped models are then fitted on all rows, so every template reaches them. The threshold stays from the held-out run. If the network file is missing, TF-IDF serves alone.
 
 ## Scores on the real test set
 
@@ -24,9 +26,34 @@ Pending T5.3. Fill this from `uv run evaluate.py`.
 | AI-QST-02 correct among answered | 95% | Pending |
 | AI-QST-03 out of scope declined | 90% | Pending |
 | AI-GEN-01 beats baselines | Yes | Pending |
-| AI-GEN-04 p95 without a GPU | Under 500 ms | Pending on the VPS. 1.4 ms on the development laptop |
+| AI-GEN-04 p95 without a GPU | Under 500 ms | Pending on the VPS. `/understand` 7.8 ms on the development laptop |
 
-## Synthetic validation (counts toward no target)
+## Why this model (counts toward no target)
+
+Mean of 3 template splits, on templates never seen in training.
+
+| Model | Overall | Banglish | Bangla | English | Coverage | Out of scope declined |
+|---|---|---|---|---|---|---|
+| TF-IDF | 79.4% | 87.8% | 66.6% | 76.8% | 60.6% | 94.8% |
+| XLM-R, frozen embeddings | 86.9% | 85.2% | 87.5% | 89.1% | 74.0% | 90.6% |
+| XLM-R + TF-IDF | 88.2% | 88.5% | 86.2% | 89.4% | 76.4% | 92.3% |
+| MuRIL, frozen embeddings | 90.1% | 88.8% | 94.9% | 87.5% | 84.4% | 90.7% |
+| **MuRIL + TF-IDF** | **90.6%** | **89.8%** | **95.0%** | 87.2% | 83.8% | 93.3% |
+
+Both MuRIL rows pass AI-GEN-03 against TF-IDF. The average won on the same rows: over 5,021 rows it alone was right on 35 and MuRIL alone on 14, and among 312 out-of-scope rows it alone declined 12 and MuRIL alone 3. Rows from one template are not independent, so these counts look stronger than they are. Its threshold also moved less, 0.26 to 0.60 against 0.56 to 0.99. TF-IDF adds no real cost.
+
+## The shipped run (counts toward no target)
+
+Held-out templates of the saved dataset, split 13.
+
+| File | Overall | Banglish | Bangla | English | Coverage | Answered correctly | Out of scope declined |
+|---|---|---|---|---|---|---|---|
+| Full size | 92.2% | 92.8% | 95.2% | 87.7% | 85.3% | 95.0% | 97.3% |
+| int8, which serves | 91.7% | 92.7% | 94.2% | 87.2% | 83.3% | 95.0% | 97.3% |
+
+**This run flatters the model.** The same settings on the same split scored 88.3% in the comparison above, so training randomness alone moves this by 3 to 4 points. Quote the 3-split mean, not this.
+
+## The TF-IDF half on its own
 
 These come from the model fitted on the train split, on templates it never saw.
 
@@ -48,26 +75,29 @@ A random row split scored 99.5% where the template split scored 78.0%, on the sa
 
 `standin_questions.csv` holds 165 questions from the template author, scored with `uv run evaluate.py --stand-in`. Three exact matches with the training data are left out, so 162 are scored. It is not the real test set.
 
-| Measure | Result |
-|---|---|
-| Overall | 93.8% (keywords 57.4%, majority 12.3%) |
-| Banglish | 92.3% |
-| Bangla | 100% |
-| English | 87.8% |
-| Answered | 70.4%, of which 99.1% correct |
-| Out of scope declined | 100% of 20 |
+| Measure | Served | TF-IDF alone |
+|---|---|---|
+| Overall | 94.4% | 93.8% |
+| Banglish | 90.8% | 92.3% |
+| Bangla | 98.2% | 100% |
+| English | 95.1% | 87.8% |
+| Answered | 79.6%, of which 99.2% correct | 70.4%, of which 99.1% correct |
+| Out of scope declined | 100% of 20 | 100% of 20 |
 
-**Do not read this as the model's level.** Bangla scored 100% here and about 69% on held-out templates. One author wrote both sets, so these questions sit close to the templates, and the shipped model trained on every template. Expect real scores to be lower. This check shows only that the whole path works and that the model beats keywords.
+**Do not read this as the model's level.** One author wrote both sets, so these questions sit close to the templates, and the shipped models trained on every template. That is why TF-IDF looks so strong here, even a little ahead on Banglish and Bangla. Expect real scores to be lower. This check shows only that the whole path works.
 
 ## Known limits
 
-- **Bangla is the weakest style in all 8 splits.** Character features cannot carry what the model learned from Latin text over to Bangla script. Expect AI-QST-01 per style to be the hardest target here.
-- **The threshold moves with the split,** from 0.54 to 0.86, and it comes from synthetic data. Real precision may differ from 95%. Check it on the real test set, and retune only on data outside that set.
+- **The threshold comes from synthetic data and moves with the split,** from 0.26 to 0.60. Real precision may differ from 95%. Check it on the real test set, and retune only on data outside that set.
 - **Confidence is a score, not a probability.** It has not been calibrated, so do not show it to users as a percentage.
 - **Out of scope:** an unusual message can land on a real topic with high confidence.
+- **The two halves must match.** The service refuses a network from another dataset, but it compares only the dataset hash. After changing TF-IDF settings, run `finetune.py --ship` again by hand.
+- **The embedding table is frozen.** The network cannot change what a word means, only how it uses it. Bangla and Banglish spellings it has not met go through its subword pieces.
 
 ## Reproduce
 
 ```bash
 uv run generate.py && uv run train.py
+uv run --group train finetune.py --base google/muril-base-cased \
+  --freeze-embeddings --lr 1e-4 --epochs 6 --ship
 ```

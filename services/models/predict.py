@@ -58,9 +58,14 @@ def softmax(logits):
     return scaled / scaled.sum()
 
 
+def average(tfidf, network):
+    """They make different mistakes, so together they beat either one alone."""
+    return (tfidf + network) / 2
+
+
 @dataclass(frozen=True)
 class Models:
-    intent: Pipeline  # the TF-IDF baseline, which serves until a network replaces it
+    intent: Pipeline  # TF-IDF, which serves alone until a network joins it
     language: Pipeline
     run: dict
     notice: dict | None = None  # a model over embeddings, and its threshold
@@ -74,14 +79,14 @@ class Models:
 
     def topic_scores(self, text):
         """Labels, scores and threshold of whichever question model is serving."""
-        if self.topics:
-            meta = self.topics.meta
-            return meta["labels"], softmax(self.topics(normalize(text))), meta["threshold"]
-        return (
-            self.intent.classes_,
-            self.intent.predict_proba([text])[0],
-            self.run["intent"]["threshold"],
-        )
+        tfidf = self.intent.predict_proba([text])[0]
+        if not self.topics:
+            return self.intent.classes_, tfidf, self.run["intent"]["threshold"]
+        meta = self.topics.meta
+        classes = list(self.intent.classes_)
+        columns = [classes.index(label) for label in meta["labels"]]
+        network = softmax(self.topics(normalize(text)))
+        return meta["labels"], average(tfidf[columns], network), meta["threshold"]
 
     def understand(self, text):
         labels, scores, threshold = self.topic_scores(text)
@@ -163,6 +168,11 @@ def load(folder=GENERATED):
     # The notice model reads the embedder's numbers, so a new embedder needs a new fit
     if notice["embedder_sha256"] != sha256(folder / "embedder" / NETWORK_FILE):
         raise RuntimeError("The embedder changed. Run train_notices.py --ship again.")
+    # Present only once a network has earned the place (AI-GEN-03)
+    topics = Network(folder / "topics") if (folder / "topics").exists() else None
+    # Its threshold was measured on the average, so both must come from the same data
+    if topics and topics.meta["dataset_sha256"] != run["dataset_sha256"]:
+        raise RuntimeError("TF-IDF and the network differ. Run finetune.py --ship again.")
     return Models(
         joblib.load(folder / "intent.joblib"),
         joblib.load(folder / "language.joblib"),
@@ -170,6 +180,5 @@ def load(folder=GENERATED):
         notice,
         duplicates,
         Network(folder / "embedder"),
-        # Present only once a network has earned the place (AI-GEN-03)
-        Network(folder / "topics") if (folder / "topics").exists() else None,
+        topics,
     )

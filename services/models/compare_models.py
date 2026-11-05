@@ -13,7 +13,7 @@ import sys
 import numpy as np
 
 from generate import build, parse
-from predict import GENERATED
+from predict import GENERATED, average
 from text import TOPICS
 from train import (
     C_VALUES,
@@ -61,7 +61,7 @@ def main():
         for name, scores in (
             ("tfidf", tfidf),
             ("network", network),
-            ("both", (tfidf + network) / 2),
+            ("both", average(tfidf, network)),
         ):
             runs[name].append(report(validation, scores, labels))
 

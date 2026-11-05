@@ -371,7 +371,7 @@ def test(again=False):
         fit_vectors(embedder(Network(EMBEDDER)))(text, category)(check), THRESHOLD
     )
     report = {
-        "note": "Labels have no second human labeller yet, so these scores are not final.",
+        "note": "No person has checked these labels yet, so these scores are not final.",
         "looks": looks + 1,
         "majority": scores(newest, [majority] * len(newest)),
         "keywords": scores(newest, [row["keyword_category"] for row in newest]),

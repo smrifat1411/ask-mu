@@ -76,6 +76,9 @@ def export(folder, pooled=False):
         folder / FULL,
         folder / SMALL,
         weight_type=QuantType.QInt8,
+        # One scale per column. With one scale per table, a few large weights squash the
+        # rest: that cost the embedder 4 points on Bangla, and this costs under 1
+        per_channel=True,
         # Gather is the embedding table, which is most of a multilingual model
         op_types_to_quantize=["MatMul", "Gather"],
     )

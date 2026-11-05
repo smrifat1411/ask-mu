@@ -47,13 +47,20 @@ Locally the collectors use the `postgres` login. In production, give `ask_mu_col
 
 ## Train and serve the models
 
-Needs [uv](https://docs.astral.sh/uv/). Run from `services/models`. The trained files are not in Git, so run the first two commands once.
+Needs [uv](https://docs.astral.sh/uv/). Run from `services/models`. The trained files are not in Git, so run the training commands once, in this order. Training needs a GPU or plenty of patience, and serving needs neither.
 
 ```bash
-uv run generate.py     # templates to the synthetic dataset
-uv run train.py        # trains both models and the baselines, writes generated/run.json
-uv run serve.py        # http://127.0.0.1:8100, localhost only
+uv run generate.py                        # templates to the synthetic dataset
+uv run train.py                           # TF-IDF and language models, writes generated/run.json
+uv run --group train train_knowledge.py   # the embedder, for knowledge search and notices
+uv run train_notices.py --ship            # needs generated/notices.csv, see the top of that file
+uv run train_duplicates.py
+uv run --group train finetune.py --base google/muril-base-cased \
+  --freeze-embeddings --lr 1e-4 --epochs 6 --ship   # the question network
+uv run serve.py                           # http://127.0.0.1:8100, localhost only
 ```
+
+The question model is the network averaged with TF-IDF. Run `finetune.py --ship` again after `train.py` changes anything, because the threshold was measured on that average. A new embedder needs `train_notices.py --ship` again. The service refuses to start on most mismatches.
 
 ```bash
 curl -X POST http://127.0.0.1:8100/understand \
@@ -68,6 +75,8 @@ Only scores on the real test set count. `test_questions.csv` is that set, and pe
 uv run evaluate.py --check    # checks the sheet, shows no scores
 uv run evaluate.py --lock     # locks it once finished
 uv run train.py               # a model must be trained after the lock
+uv run --group train finetune.py --base google/muril-base-cased \
+  --freeze-embeddings --lr 1e-4 --epochs 6 --ship
 uv run evaluate.py            # scores, baselines and targets
 ```
 

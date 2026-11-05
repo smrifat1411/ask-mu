@@ -9,6 +9,7 @@ import json
 import random
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
@@ -289,6 +290,12 @@ class OneLookTests(unittest.TestCase):
         self.assertTrue(learned)
         self.assertNotIn("newest exam 1", learned)
 
+    def test_a_training_line_copying_a_test_notice_stops_the_look(self):
+        with mock.patch.object(train_notices, "copied_lines", return_value=["a copy"]):
+            with self.assertRaisesRegex(SystemExit, "a copy"):
+                self.run_test()
+        self.assertFalse(self.report.exists())
+
     def test_a_second_look_is_refused(self):
         self.run_test()
         with self.assertRaises(SystemExit):
@@ -529,6 +536,103 @@ class HeldOutReportTests(unittest.TestCase):
         report = train.report(rows, scores_, labels)
         self.assertEqual(report["validation"]["overall"], 0.0)
         self.assertEqual(report["validation_out_of_scope_declined"], 1.0)
+
+
+class SmallFileTests(unittest.TestCase):
+    full = {"banglish": 0.90, "bangla": 0.84, "english": 0.85}
+
+    def test_a_small_rounding_loss_passes(self):
+        train.check_small_file(self.full, {**self.full, "bangla": 0.83})
+
+    def test_a_small_file_that_scores_higher_passes(self):
+        train.check_small_file(self.full, {**self.full, "bangla": 0.90})
+
+    def test_one_style_losing_too_much_stops_the_run(self):
+        with self.assertRaisesRegex(SystemExit, "bangla"):
+            train.check_small_file(self.full, {**self.full, "bangla": 0.80})
+
+
+@unittest.skipUnless(find_spec("torch"), "needs: uv run --group train")
+class DeviceTests(unittest.TestCase):
+    def test_training_on_the_gpu_is_held_to_a_memory_limit(self):
+        import finetune
+
+        with (
+            mock.patch("torch.backends.mps.is_available", return_value=True),
+            mock.patch("torch.mps.set_per_process_memory_fraction") as limit,
+        ):
+            self.assertEqual(finetune.device(), "mps")
+        limit.assert_called_once_with(finetune.GPU_MEMORY)
+        self.assertLess(finetune.GPU_MEMORY, 1)
+
+
+@unittest.skipUnless(find_spec("torch"), "needs: uv run --group train")
+class ShipTests(unittest.TestCase):
+    """The threshold must be measured on what serves: the int8 network averaged with TF-IDF."""
+
+    def ship(self, folder, reports):
+        import finetune
+
+        rows = [
+            {"text": "a", "topic": "fees", "split": "train"},
+            {"text": "b", "topic": "fees", "split": "validation"},
+        ]
+        args = mock.Mock(
+            base="base", epochs=1, lr=0.1, batch=1, freeze_embeddings=True
+        )
+        size = len(finetune.TOPICS)
+        self.rows = rows
+        self.tfidf = np.full((1, size), 1 / size)
+        self.full = np.eye(1, size)
+        logits = np.arange(size, dtype=float)
+        self.network = predict.softmax(logits)
+        network = mock.Mock(return_value=logits)
+        with (
+            mock.patch.object(finetune, "dataset_rows", return_value=([], rows)),
+            mock.patch.object(finetune, "tfidf_scores", return_value=self.tfidf) as tfidf,
+            mock.patch.object(finetune, "fit", return_value=(mock.Mock(), mock.Mock())) as fit,
+            mock.patch.object(finetune, "probabilities", return_value=self.full),
+            mock.patch.object(finetune, "save_small"),
+            mock.patch.object(finetune, "Network", return_value=network),
+            mock.patch.object(finetune, "report", side_effect=reports) as report,
+            mock.patch.object(finetune, "sha256", return_value="hash"),
+            mock.patch.object(finetune, "code_version", return_value="test"),
+            mock.patch.object(finetune, "FOLDER", Path(folder)),
+        ):
+            try:
+                finetune.ship(args)
+            finally:
+                self.report, self.fit, self.tfidf_scores = report, fit, tfidf
+
+    def result(self, bangla=0.9, threshold=0.4):
+        return {
+            "threshold": threshold,
+            "validation": {"banglish": 0.9, "bangla": bangla, "english": 0.9},
+        }
+
+    def test_the_threshold_comes_from_the_average_of_the_small_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.ship(folder, [self.result(threshold=0.7), self.result()])
+            meta = json.loads((Path(folder) / "meta.json").read_text("utf-8"))
+        self.assertEqual(meta["threshold"], 0.4)
+        full, small = self.report.call_args_list
+        np.testing.assert_allclose(full.args[1], (self.tfidf + self.full) / 2)
+        np.testing.assert_allclose(small.args[1], (self.tfidf + self.network) / 2)
+
+    def test_the_held_out_models_never_see_the_validation_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.ship(folder, [self.result(), self.result()])
+        train, validation = self.rows[:1], self.rows[1:]
+        self.tfidf_scores.assert_called_once_with(train, validation)
+        held_out, final = self.fit.call_args_list
+        self.assertEqual(held_out.args[1], ["a"])
+        self.assertEqual(final.args[1], ["a", "b"])
+
+    def test_a_bad_small_file_stops_before_the_final_fit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(SystemExit):
+                self.ship(folder, [self.result(), self.result(bangla=0.8)])
+        self.assertEqual(self.fit.call_count, 1)
 
 
 class SoftmaxTests(unittest.TestCase):

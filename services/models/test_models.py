@@ -309,27 +309,58 @@ class PredictTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             self.saved(folder)
-            with mock.patch.object(predict, "Network"):
+            with mock.patch.object(predict, "Network") as network:
+                network.return_value.meta = {"dataset_sha256": "abc"}
                 self.assertIsNone(predict.load(folder).topics)
                 (folder / "topics").mkdir()
                 self.assertIsNotNone(predict.load(folder).topics)
 
-    def test_a_question_network_uses_its_own_labels_and_threshold(self):
+    def test_a_network_from_other_data_than_tfidf_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            self.saved(folder)
+            (folder / "topics").mkdir()
+            with mock.patch.object(predict, "Network") as network:
+                network.return_value.meta = {"dataset_sha256": "older"}
+                with self.assertRaisesRegex(RuntimeError, "finetune.py --ship"):
+                    predict.load(folder)
+
+    def test_a_question_network_uses_its_own_threshold(self):
         network = mock.Mock(
-            return_value=np.array([0.0, 5.0]),
-            meta={"labels": ["greeting", "thanks"], "threshold": 0.9},
+            return_value=np.array([0.0, 50.0]),
+            meta={"labels": ["library", "routine_today"], "threshold": 0.5},
         )
         models = dataclasses.replace(self.models, topics=network)
-        result = models.understand("thank you")
-        self.assertEqual(result["topic"], "thanks")
+        result = models.understand("routine dao")
+        self.assertEqual(result["topic"], "routine_today")
         self.assertTrue(result["confident"])
-        network.meta["threshold"] = 0.999
-        self.assertFalse(models.understand("thank you")["confident"])
+        network.meta["threshold"] = 0.9999
+        self.assertFalse(models.understand("routine dao")["confident"])
+
+    def test_the_served_scores_are_the_average_of_both_models(self):
+        network = mock.Mock(
+            return_value=np.array([0.0, 2.0]),
+            meta={"labels": ["library", "routine_today"], "threshold": 0.5},
+        )
+        models = dataclasses.replace(self.models, topics=network)
+        tfidf = self.models.intent.predict_proba(["library kothay"])[0]
+        _, scores, _ = models.topic_scores("library kothay")
+        np.testing.assert_allclose(
+            scores, (tfidf + predict.softmax(np.array([0.0, 2.0]))) / 2
+        )
+
+    def test_the_average_matches_topics_by_name_not_by_position(self):
+        network = mock.Mock(
+            return_value=np.array([0.0, 0.0]),
+            meta={"labels": ["routine_today", "library"], "threshold": 0.5},
+        )
+        models = dataclasses.replace(self.models, topics=network)
+        self.assertEqual(models.understand("library kothay")["topic"], "library")
 
     def test_a_question_network_reads_cleaned_text(self):
         network = mock.Mock(
             return_value=np.array([0.0, 5.0]),
-            meta={"labels": ["greeting", "thanks"], "threshold": 0.9},
+            meta={"labels": ["library", "routine_today"], "threshold": 0.9},
         )
         models = dataclasses.replace(self.models, topics=network)
         models.understand(f"  THANK  {unicodedata.normalize('NFD', BANGLA_WORD)} ")
@@ -697,6 +728,16 @@ class NewRouteTests(unittest.TestCase):
 
     def test_health_says_which_question_model_serves(self):
         self.assertEqual(self.client.get("/health").json()["question_model"], "tfidf")
+
+    def test_health_names_both_models_when_a_network_serves(self):
+        network = mock.Mock(
+            meta={"code_version": "n", "dataset_sha256": "abc", "created": "now"}
+        )
+        served = dataclasses.replace(serve.app.state.models, topics=network)
+        with mock.patch.object(serve.app.state, "models", served):
+            self.assertEqual(
+                self.client.get("/health").json()["question_model"], "transformer + tfidf"
+            )
 
 
 class SheetTests(unittest.TestCase):

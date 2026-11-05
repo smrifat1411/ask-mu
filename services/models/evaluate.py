@@ -220,7 +220,7 @@ def show_targets(report):
     print(f"  {'pass' if beaten else 'FAIL'}  AI-GEN-01 both models beat their baselines")
     if report["network_serves"]:
         earned = replaces_baseline(model, report["models"]["tfidf_lr"])
-        print(f"  {'pass' if earned else 'FAIL'}  AI-GEN-03 network beats TF-IDF in every style")
+        print(f"  {'pass' if earned else 'FAIL'}  AI-GEN-03 served model beats TF-IDF in every style")
 
 
 def stand_in():
