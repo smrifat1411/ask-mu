@@ -1,0 +1,107 @@
+# Synthetic notices for categories the website barely has, used for training only.
+# Real test notices never come from here. Format: category | text
+result | Spring term final exam results are out
+result | Result of Autumn Term Final Examination has been published
+result | Summer term final marks are ready, and students can check them on the portal.
+result | Marks of the repeat exams can now be seen at the exam controller's office.
+result | Mid term result of BBA programme is now available
+result | Students are informed that the semester grade sheet has been published
+result | Revised result of the supplementary examination
+result | Result of the viva voce examination has been published
+result | Result of LL.B final examination published. Students may collect their mark sheet.
+result | Notice regarding publication of CGPA and final result of the graduating batch
+result | পরীক্ষার ফল দেখুন
+result | স্প্রিং টার্ম চূড়ান্ত পরীক্ষার ফলাফল প্রকাশিত হয়েছে
+result | সামার টার্ম ফাইনাল পরীক্ষার ফলাফল প্রকাশ করা হয়েছে। শিক্ষার্থীরা পোর্টাল থেকে ফলাফল দেখতে পারবে।
+result | সাপ্লিমেন্টারি পরীক্ষার ফলাফল প্রকাশ বিষয়ে বিজ্ঞপ্তি
+result | সকল শিক্ষার্থীদের জানানো যাচ্ছে যে অটাম টার্ম চূড়ান্ত পরীক্ষার ফলাফল প্রকাশিত হয়েছে
+result | মিড টার্ম পরীক্ষার ফলাফল প্রকাশ
+result | পরীক্ষা নিয়ন্ত্রকের দপ্তর থেকে সেমিস্টার ফলাফল প্রকাশ করা হয়েছে
+result | গ্রেড শিট সংগ্রহের জন্য ফলাফল প্রকাশ সংক্রান্ত নোটিশ
+result | সংশোধিত ফলাফল প্রকাশ
+result | ভাইভা পরীক্ষার ফলাফল প্রকাশ করা হলো
+payment | More time given to clear your tuition fees
+payment | Last date of payment of term fees has been extended
+payment | Students are requested to pay their tuition fees and all dues by the last date. A late fee will be charged after the deadline.
+payment | Notice regarding payment of semester fee through bank or mobile banking
+payment | All dues must be cleared before registration. Pay your installment at the accounts office.
+payment | Second installment of tuition fee is due. Students are advised to pay on time.
+payment | Waiver of late fine on tuition fee payment
+payment | Payment instruction for the new term. Tuition fee can be paid through the bank.
+payment | Notice for students with outstanding dues
+payment | Payment deadline of registration fee
+payment | টিউশন ফি দেওয়ার জন্য বাড়তি সময়
+payment | সেমিস্টার ফি পরিশোধের শেষ তারিখ
+payment | সকল শিক্ষার্থীদের বকেয়া টিউশন ফি নির্ধারিত তারিখের মধ্যে পরিশোধ করার জন্য অনুরোধ করা হলো
+payment | বিলম্ব ফি ছাড়া টিউশন ফি জমা দেওয়ার শেষ সময় বাড়ানো হয়েছে
+payment | ব্যাংকের মাধ্যমে সেমিস্টার ফি পরিশোধ সংক্রান্ত নোটিশ
+payment | দ্বিতীয় কিস্তির টাকা জমা দেওয়ার বিজ্ঞপ্তি
+payment | বকেয়া পরিশোধ না করলে নিবন্ধন করা যাবে না
+payment | হিসাব শাখায় ফি জমা দেওয়ার নির্দেশনা
+payment | মোবাইল ব্যাংকিংয়ে টিউশন ফি পরিশোধ করার নিয়ম
+payment | জরিমানা ছাড়া ফি পরিশোধের সুযোগ
+admission | Admission open for Spring Term
+admission | Admission is going on for undergraduate and graduate programmes. Apply online or visit the admission office.
+admission | Admission test for the new term will be held on Friday. Candidates should bring their admit card.
+admission | Last date of application for admission in Autumn Term has been extended
+admission | New students admission notice for Summer Term
+admission | Admission circular for BBA, CSE, EEE and LLB programmes
+admission | Merit list of admission candidates has been published
+admission | Scholarship and tuition waiver for newly admitted students
+admission | Eligibility for admission: minimum GPA in SSC and HSC. Apply before the deadline.
+admission | Spot admission for the new term with a special waiver
+admission | ভর্তি চলছে
+admission | স্প্রিং টার্মে ভর্তি বিজ্ঞপ্তি
+admission | স্নাতক ও স্নাতকোত্তর প্রোগ্রামে ভর্তি চলছে। অনলাইনে আবেদন করুন অথবা ভর্তি অফিসে যোগাযোগ করুন।
+admission | নতুন সেমিস্টারের ভর্তি পরীক্ষা শুক্রবার অনুষ্ঠিত হবে
+admission | ভর্তির আবেদনের শেষ তারিখ বাড়ানো হয়েছে
+admission | নতুন শিক্ষার্থী ভর্তি সংক্রান্ত নোটিশ
+admission | সিএসই, বিবিএ ও আইন বিভাগে ভর্তি বিজ্ঞপ্তি
+admission | ভর্তি পরীক্ষার মেধা তালিকা প্রকাশ
+admission | নতুন ভর্তি হওয়া শিক্ষার্থীদের জন্য টিউশন ফি ওয়েভার
+admission | এসএসসি ও এইচএসসিতে নির্ধারিত জিপিএ থাকলে ভর্তির আবেদন করা যাবে
+# Bangla rows for the big categories too. With Bangla only in the rare categories above,
+# every Bangla notice landed in result or admission, so Bangla must be in every category.
+class_change | জরুরি কারণে আগামী রবিবারের সব ক্লাস হবে না
+class_change | ক্লাসগুলো এখন থেকে ভার্চুয়ালি নেওয়া হবে
+class_change | ক্লাসের সময় পরিবর্তন সংক্রান্ত নোটিশ
+class_change | নতুন রুটিন অনুযায়ী ক্লাস চলবে
+class_change | এই সেমিস্টারের শেষ ক্লাস মঙ্গলবার
+class_change | সংশ্লিষ্ট সকলকে জানানো যাচ্ছে যে দিবা ও সান্ধ্য প্রোগ্রামের ক্লাস আগামীকাল হবে না
+class_change | বন্যা পরিস্থিতির জন্য ক্যাম্পাসে ক্লাস হচ্ছে না
+class_change | ক্লাস শুরুর তারিখ এক সপ্তাহ পিছিয়েছে
+exam | সেমিস্টার ফাইনালের সময়সূচি দেওয়া হয়েছে
+exam | অ্যাডমিট কার্ড ছাড়া হলে ঢোকা যাবে না
+exam | পরীক্ষার রুটিন সংশোধন করা হয়েছে
+exam | মিডটার্ম পরীক্ষা এক সপ্তাহ পেছানো হলো
+exam | সাপ্লিমেন্টারির জন্য আবেদন করতে হবে
+exam | পরীক্ষার নতুন তারিখ পরে জানানো হবে
+exam | সংশ্লিষ্ট সকলকে জানানো যাচ্ছে যে চূড়ান্ত পরীক্ষা শনিবার শুরু
+exam | পরীক্ষার কেন্দ্র ও আসন বিন্যাস
+exam | ভাইভার সময়সূচি
+exam | পরীক্ষা নিয়ন্ত্রকের দপ্তর থেকে অ্যাডমিট কার্ড নিতে হবে
+holiday | রোজার ঈদের ছুটি শুরু হবে
+holiday | ছুটির কারণে ক্যাম্পাস ও অফিস খোলা থাকবে না
+holiday | সাপ্তাহিক ছুটির সাথে দুই দিনের অতিরিক্ত ছুটি
+holiday | পূজার ছুটিতে অফিস খোলা থাকবে না
+holiday | মে দিবসের ছুটি
+holiday | নববর্ষ উপলক্ষে ক্যাম্পাস বন্ধ
+holiday | সেমিস্টার বিরতি ও ছুটির তালিকা
+holiday | সংশ্লিষ্ট সকলকে জানানো যাচ্ছে যে বৃহস্পতিবার সরকারি ছুটি থাকবে
+event | ফ্রেশার্স ওরিয়েন্টেশন হবে
+event | বিতর্ক প্রতিযোগিতায় নাম লেখানোর আহ্বান
+event | অডিটোরিয়ামে কর্মশালা হবে
+event | শহীদ দিবসে পুষ্পস্তবক অর্পণ কর্মসূচি
+event | রক্তদান কর্মসূচি
+event | খেলাধুলা প্রতিযোগিতার সময়সূচি
+event | ইফতার মাহফিলের আয়োজন
+event | বিশেষ অতিথির সাথে মতবিনিময় সভা
+general | নতুন ডিনের দায়িত্ব গ্রহণ
+general | ক্যাম্পাসে প্রবেশের নতুন নিয়ম
+general | শিক্ষকদের পদোন্নতি
+general | দপ্তরের কর্মকর্তাদের নতুন দায়িত্ব বণ্টন
+general | পোশাক ও আচরণবিধি সংক্রান্ত নির্দেশনা
+general | গবেষণা প্রবন্ধ আহ্বান
+general | গাড়ি পার্কিং সংক্রান্ত নির্দেশনা
+general | কমিটি গঠন সংক্রান্ত বিজ্ঞপ্তি
+general | ওয়াইফাই ব্যবহারের নীতিমালা

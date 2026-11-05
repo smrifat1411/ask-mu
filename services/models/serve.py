@@ -6,23 +6,66 @@ Usage: uv run serve.py
 """
 
 from contextlib import asynccontextmanager
-from typing import Annotated
+from pathlib import Path
+from typing import Annotated, Literal
 
+import numpy as np
 import uvicorn
 from fastapi import FastAPI, Request
-from pydantic import BaseModel, StringConstraints
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field, StringConstraints
 
+from knowledge import TOP, load_pages
 from predict import load
 from text import MAX_TEXT
 
 HOST = "127.0.0.1"
 PORT = 8100
+MAX_TITLE = 300
+MAX_BODY = 8000
+MAX_CANDIDATES = 200
+MAX_PASSAGE = 4000
+HERE = Path(__file__).parent
 
 
 class Message(BaseModel):
     text: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT)
     ]
+
+
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE)
+]
+Body = Annotated[str, StringConstraints(max_length=MAX_BODY)]
+Category = Literal[
+    "class_change", "exam", "result", "holiday", "admission", "payment", "event", "general"
+]
+
+
+class Notice(BaseModel):
+    title: Title
+    body: Body | None = None
+    category: Category | None = None  # set when the source itself states it
+
+
+class Candidate(BaseModel):
+    id: Annotated[str, StringConstraints(max_length=64)]
+    title: Title
+    body: Body | None = None
+
+
+class DuplicateCheck(BaseModel):
+    notice: Notice
+    candidates: Annotated[list[Candidate], Field(min_length=1, max_length=MAX_CANDIDATES)]
+
+
+class EmbedRequest(BaseModel):
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PASSAGE)
+    ]
+    kind: Literal["query", "passage"]
 
 
 @asynccontextmanager
@@ -37,11 +80,19 @@ async def lifespan(app):
 app = FastAPI(title="Ask MU models", lifespan=lifespan)
 
 
+@app.exception_handler(RequestValidationError)
+def refuse(request, error):
+    """The default reply repeats the input, and message text goes no further than needed."""
+    return JSONResponse({"detail": "invalid request"}, status_code=422)
+
+
 @app.get("/health")
 def health(request: Request):
-    run = request.app.state.models.run
+    models = request.app.state.models
+    run = models.topics.meta if models.topics else models.run
     return {
         "status": "ok",
+        "question_model": "transformer" if models.topics else "tfidf",
         "code_version": run["code_version"],
         "dataset_sha256": run["dataset_sha256"],
         "created": run["created"],
@@ -53,6 +104,54 @@ def health(request: Request):
 @app.post("/understand")
 def understand(message: Message, request: Request):
     return request.app.state.models.understand(message.text)
+
+
+@app.post("/notice")
+def notice(item: Notice, request: Request):
+    return request.app.state.models.read_notice(item.title, item.body, item.category)
+
+
+@app.post("/duplicate")
+def duplicate(check: DuplicateCheck, request: Request):
+    return request.app.state.models.same_notice(
+        check.notice.model_dump(), [c.model_dump() for c in check.candidates]
+    )
+
+
+@app.post("/embed")
+def embed(item: EmbedRequest, request: Request):
+    return {"vector": request.app.state.models.embed(item.text, item.kind)}
+
+
+def page_index(app):
+    """NOTE: for the try page only. Batch 7 stores vectors with the approved content."""
+    if not hasattr(app.state, "pages"):
+        pages = load_pages()
+        vectors = [app.state.models.embed(p["passage"], "passage") for p in pages]
+        app.state.pages = pages, np.array(vectors)
+    return app.state.pages
+
+
+@app.post("/search")
+def search(message: Message, request: Request):
+    pages, vectors = page_index(request.app)
+    scores = vectors @ np.array(request.app.state.models.embed(message.text, "query"))
+    return {
+        "pages": [
+            {
+                "name": pages[i]["slug"].rsplit("/", 1)[-1].replace("-", " ").title(),
+                "url": f"https://metrouni.edu.bd/sites/{pages[i]['slug']}",
+                "opening": pages[i]["text"][:180],
+                "score": round(float(scores[i]), 4),
+            }
+            for i in scores.argsort()[::-1][:TOP]
+        ]
+    }
+
+
+@app.get("/try", response_class=HTMLResponse)
+def try_page():
+    return (HERE / "try.html").read_text("utf-8")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the models</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600;700&display=swap">
+<style>
+:root { --navy: #14194b; --red: #ea1d22; --bg: #f5f6fb; --line: #d9dcea; --muted: #575c7a; --card: #fff; --button: #14194b; }
+@media (prefers-color-scheme: dark) {
+  :root { --navy: #c9cff5; --bg: #0b0e2a; --line: #2c3160; --muted: #a3a8c9; --card: #14183a; --button: #3a4399; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--navy); font: 16px/1.5 "Anek Bangla", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 20px; }
+h1 { margin: 0; font-size: 28px; }
+h2 { margin: 0 0 4px; font-size: 19px; }
+p { margin: 0; color: var(--muted); }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+label { font-weight: 600; font-size: 14px; }
+textarea, input { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--muted); border-radius: 8px; padding: 10px; }
+button { justify-self: start; font: inherit; font-weight: 600; color: #fff; background: var(--button); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.result { display: grid; gap: 6px; }
+.row { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
+.row b { text-align: right; overflow-wrap: anywhere; }
+.page { border-top: 1px solid var(--line); padding-top: 8px; }
+.page a { color: inherit; font-weight: 600; }
+.page small { display: block; color: var(--muted); }
+.error { color: var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Try the models</h1>
+    <p id="health">Checking the service…</p>
+  </header>
+
+  <section>
+    <h2>Ask a question</h2>
+    <p>Bangla, Banglish or English. Shows the language, the topic, and the three closest website pages.</p>
+    <label for="q">Question</label>
+    <textarea id="q" rows="2" maxlength="500">cse er fee koto?</textarea>
+    <button id="ask">Ask</button>
+    <div class="result" id="ask-out" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>Read a notice</h2>
+    <p>Shows the category, and the department and batch if the title names one.</p>
+    <label for="t">Title</label>
+    <input id="t" maxlength="300" value="CSE Mid Term Routine Spring 2026">
+    <label for="b">Body</label>
+    <textarea id="b" rows="3" maxlength="8000"></textarea>
+    <button id="read">Read notice</button>
+    <div class="result" id="read-out" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>Same notice?</h2>
+    <p>Compares two posts. Merging two different notices is the worse mistake, so it only says yes when sure.</p>
+    <label for="a1">First post</label>
+    <textarea id="a1" rows="3" maxlength="8000">Holiday Notice
+The University shall remain closed on Friday, 15 August 2025 on account of Holy Ashura.</textarea>
+    <label for="a2">Second post</label>
+    <textarea id="a2" rows="3" maxlength="8000">Holiday Notice
+The University shall remain closed on Friday, 15 August 2024 on account of Holy Ashura.</textarea>
+    <button id="same">Compare</button>
+    <div class="result" id="same-out" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+
+async function post(path, body) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error('The service refused this input.');
+  return response.json();
+}
+
+function row(label, value) {
+  const item = document.createElement('div');
+  item.className = 'row';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const shown = document.createElement('b');
+  shown.textContent = value;
+  item.append(name, shown);
+  return item;
+}
+
+function page(found) {
+  const item = document.createElement('div');
+  item.className = 'page';
+  const link = document.createElement('a');
+  link.href = found.url;
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  link.textContent = `${found.name} (${found.score})`;
+  const opening = document.createElement('small');
+  opening.textContent = found.opening;
+  item.append(link, opening);
+  return item;
+}
+
+function show(id, items) {
+  byId(id).replaceChildren(...items);
+}
+
+function failed(id, error) {
+  const item = document.createElement('p');
+  item.className = 'error';
+  item.textContent = error.message;
+  show(id, [item]);
+}
+
+function split(text) {
+  const [title, ...rest] = text.trim().split('\n');
+  return { title, body: rest.join('\n') || null };
+}
+
+byId('ask').onclick = async () => {
+  try {
+    const text = byId('q').value;
+    const [answer, search] = await Promise.all([
+      post('/understand', { text }),
+      post('/search', { text }),
+    ]);
+    show('ask-out', [
+      row('Language', answer.language),
+      row('Topic', answer.topic),
+      row('Confidence', answer.confidence),
+      row('Would the bot answer?', answer.confident ? 'Yes' : 'No, it would say it is unsure'),
+      ...search.pages.map(page),
+    ]);
+  } catch (error) {
+    failed('ask-out', error);
+  }
+};
+
+byId('read').onclick = async () => {
+  try {
+    const found = await post('/notice', {
+      title: byId('t').value,
+      body: byId('b').value || null,
+    });
+    show('read-out', [
+      row('Category', found.category),
+      row('Confidence', found.confidence),
+      row('Department', found.department ?? 'Everyone'),
+      row('Batch', found.batch ?? 'Everyone'),
+    ]);
+  } catch (error) {
+    failed('read-out', error);
+  }
+};
+
+byId('same').onclick = async () => {
+  try {
+    const found = await post('/duplicate', {
+      notice: split(byId('a1').value),
+      candidates: [{ id: 'second', ...split(byId('a2').value) }],
+    });
+    show('same-out', [
+      row('Same notice?', found.id ? 'Yes' : 'No'),
+      row('Score', found.score),
+    ]);
+  } catch (error) {
+    failed('same-out', error);
+  }
+};
+
+fetch('/health')
+  .then((response) => response.json())
+  .then((health) => {
+    byId('health').textContent = `Question model: ${health.question_model}. Trained ${health.created}.`;
+  })
+  .catch(() => {
+    byId('health').textContent = 'The service is not answering.';
+  });
+</script>
+</body>
+</html>

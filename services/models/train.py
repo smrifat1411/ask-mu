@@ -6,7 +6,6 @@ Usage: uv run train.py
 """
 
 import csv
-import hashlib
 import json
 import platform
 import subprocess
@@ -23,7 +22,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
 from generate import DATASET, SEED
-from predict import GENERATED
+from predict import GENERATED, sha256
 from text import OUT_OF_SCOPE, STYLES, normalize
 
 HERE = Path(__file__).parent
@@ -146,6 +145,24 @@ def pick_threshold(truth, predicted, confidence):
     return 1.0
 
 
+def report(rows, scores, labels):
+    """The same measures train.py records, so the two models can be compared."""
+    truth = np.array([row["topic"] for row in rows])
+    predicted = np.array(labels)[scores.argmax(axis=1)]
+    confidence = scores.max(axis=1)
+    threshold = pick_threshold(truth, predicted, confidence)
+    precision, coverage = answered_precision(truth, predicted, confidence, threshold)
+    out_of_scope = truth == OUT_OF_SCOPE
+    declined = (predicted == OUT_OF_SCOPE) | (confidence < threshold)
+    return {
+        "validation": by_style(rows, predicted),
+        "threshold": threshold,
+        "validation_answered_precision": precision,
+        "validation_coverage": coverage,
+        "validation_out_of_scope_declined": float(declined[out_of_scope].mean()),
+    }
+
+
 def latency_ms(model, texts):
     """One message at a time, because that is how chat calls it."""
     times = []
@@ -170,8 +187,11 @@ def without_test_questions(rows):
     return [row for row in rows if normalize(row["text"]) not in locked]
 
 
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+def dataset_rows():
+    """Every dataset row, and the rows training may use."""
+    with DATASET.open(encoding="utf-8") as dataset:
+        rows = [json.loads(line) for line in dataset]
+    return rows, without_test_questions(rows)
 
 
 def code_version():
@@ -186,8 +206,7 @@ def code_version():
 
 
 def main():
-    rows = [json.loads(line) for line in DATASET.open(encoding="utf-8")]
-    kept = without_test_questions(rows)
+    rows, kept = dataset_rows()
     print(f"Removed {len(rows) - len(kept)} rows that match a test question")
 
     train = [row for row in kept if row["split"] == "train"]

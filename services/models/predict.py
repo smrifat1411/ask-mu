@@ -1,55 +1,175 @@
-"""Load the trained models and answer one message.
+"""Load the trained models and answer one request.
 
 The service and the evaluation both call this, so the score measures the same path
 that users get.
 """
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
 import joblib
+import numpy as np
+import onnxruntime
 import sklearn
 from sklearn.pipeline import Pipeline
+from tokenizers import Tokenizer
 
-from text import is_bangla
+from audience import audience
+from duplicates import different_audience, features
+from text import MAX_TOKENS, is_bangla, normalize, notice_text, passage_text, query_text
 
 GENERATED = Path(__file__).parent / "generated"
+NETWORK_FILE = "model.int8.onnx"
+FALLBACK_CATEGORY = "general"
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+class Network:
+    """A fine-tuned network in ONNX form, so serving needs no PyTorch."""
+
+    def __init__(self, folder):
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.tokenizer.no_padding()
+        self.tokenizer.enable_truncation(MAX_TOKENS)
+        self.session = onnxruntime.InferenceSession(
+            str(folder / NETWORK_FILE), providers=["CPUExecutionProvider"]
+        )
+        meta = folder / "meta.json"
+        self.meta = json.loads(meta.read_text("utf-8")) if meta.exists() else {}
+
+    def __call__(self, text):
+        encoded = self.tokenizer.encode(text)
+        return self.session.run(
+            None,
+            {
+                "input_ids": np.array([encoded.ids], dtype=np.int64),
+                "attention_mask": np.array([encoded.attention_mask], dtype=np.int64),
+            },
+        )[0][0]
+
+
+def softmax(logits):
+    scaled = np.exp(logits - logits.max())
+    return scaled / scaled.sum()
 
 
 @dataclass(frozen=True)
 class Models:
-    intent: Pipeline
+    intent: Pipeline  # the TF-IDF baseline, which serves until a network replaces it
     language: Pipeline
     run: dict
+    notice: dict | None = None  # a model over embeddings, and its threshold
+    duplicates: dict | None = None  # vectorizer, model and threshold
+    embedder: Network | None = None
+    topics: Network | None = None  # the fine-tuned question model
 
     def language_of(self, text):
         """The script settles Bangla exactly, so the model only sees Latin text."""
         return "bangla" if is_bangla(text) else str(self.language.predict([text])[0])
 
+    def topic_scores(self, text):
+        """Labels, scores and threshold of whichever question model is serving."""
+        if self.topics:
+            meta = self.topics.meta
+            return meta["labels"], softmax(self.topics(normalize(text))), meta["threshold"]
+        return (
+            self.intent.classes_,
+            self.intent.predict_proba([text])[0],
+            self.run["intent"]["threshold"],
+        )
+
     def understand(self, text):
-        scores = self.intent.predict_proba([text])[0]
+        labels, scores, threshold = self.topic_scores(text)
         best = scores.argmax()
         confidence = float(scores[best])
         return {
             "language": self.language_of(text),
-            "topic": str(self.intent.classes_[best]),
+            "topic": str(labels[best]),
             "confidence": round(confidence, 4),
-            "confident": confidence >= self.run["intent"]["threshold"],
+            "confident": confidence >= threshold,
         }
+
+    def read_notice(self, title, body, category=None):
+        """A category from the source itself beats any guess, so the model is skipped."""
+        confidence = None
+        if category is None:
+            model = self.notice["model"]
+            vector = self.embedder(passage_text(notice_text(title, body)))
+            scores = model.predict_proba([vector])[0]
+            best = scores.argmax()
+            confidence = round(float(scores[best]), 4)
+            category = (
+                str(model.classes_[best])
+                if scores[best] >= self.notice["threshold"]
+                else FALLBACK_CATEGORY
+            )
+        return {
+            "category": category,
+            "confidence": confidence,
+            **audience(title, category),
+        }
+
+    def same_notice(self, notice, candidates):
+        """The best candidate above the threshold, or none. Merging wrongly is the worse error."""
+        text = notice_text(notice["title"], notice["body"])
+        others = [
+            (candidate["id"], notice_text(candidate["title"], candidate["body"]))
+            for candidate in candidates
+        ]
+        allowed = [
+            (identity, other)
+            for identity, other in others
+            if not different_audience(text, other)
+        ]
+        if not allowed:
+            return {"id": None, "score": 0.0}
+        table = [
+            features(self.duplicates["vectorizer"], text, other) for _, other in allowed
+        ]
+        scores = self.duplicates["model"].predict_proba(table)[:, 1]
+        best = scores.argmax()
+        return {
+            "id": allowed[best][0] if scores[best] >= self.duplicates["threshold"] else None,
+            "score": round(float(scores[best]), 4),
+        }
+
+    def embed(self, text, kind):
+        prepared = query_text(text) if kind == "query" else passage_text(text)
+        return [round(float(value), 6) for value in self.embedder(prepared)]
+
+
+def check_version(trained_with, script):
+    # A model loaded under another scikit-learn version can give wrong answers silently
+    if trained_with != sklearn.__version__:
+        raise RuntimeError(
+            f"models were trained with scikit-learn {trained_with}, "
+            f"this is {sklearn.__version__}. Run {script} again."
+        )
 
 
 def load(folder=GENERATED):
     run = json.loads((folder / "run.json").read_text("utf-8"))
-    # A model loaded under another scikit-learn version can give wrong answers silently
-    if run["sklearn"] != sklearn.__version__:
-        raise RuntimeError(
-            f"models were trained with scikit-learn {run['sklearn']}, "
-            f"this is {sklearn.__version__}. Run train.py again."
-        )
-    # NOTE: joblib can run code from a file, so only load what train.py wrote here
+    check_version(run["sklearn"], "train.py")
+    # NOTE: joblib can run code from a file, so only load what the training scripts wrote
+    notice = joblib.load(folder / "notice.joblib")
+    duplicates = joblib.load(folder / "duplicates.joblib")
+    check_version(notice["sklearn"], "train_notices.py --ship")
+    check_version(duplicates["sklearn"], "train_duplicates.py")
+    # The notice model reads the embedder's numbers, so a new embedder needs a new fit
+    if notice["embedder_sha256"] != sha256(folder / "embedder" / NETWORK_FILE):
+        raise RuntimeError("The embedder changed. Run train_notices.py --ship again.")
     return Models(
         joblib.load(folder / "intent.joblib"),
         joblib.load(folder / "language.joblib"),
         run,
+        notice,
+        duplicates,
+        Network(folder / "embedder"),
+        # Present only once a network has earned the place (AI-GEN-03)
+        Network(folder / "topics") if (folder / "topics").exists() else None,
     )

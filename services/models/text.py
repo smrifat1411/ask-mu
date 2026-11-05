@@ -8,6 +8,8 @@ import re
 import unicodedata
 
 MAX_TEXT = 500  # FR-CHT-09
+MAX_TOKENS = 128  # about 400 Bangla characters, so the end of a very long message is cut
+NOTICE_TEXT_LIMIT = 1500  # the title and the opening say what a notice is about
 
 STYLES = ("banglish", "bangla", "english")
 TOPICS = (
@@ -55,3 +57,17 @@ def normalize(text):
 def is_bangla(text):
     """Any Bangla letter counts: someone who typed one can read a reply in Bangla."""
     return BANGLA_SCRIPT.search(text) is not None
+
+
+def notice_text(title, body):
+    """What a notice model reads, the same for training and serving."""
+    return f"{title}\n{body or ''}"[:NOTICE_TEXT_LIMIT]
+
+
+def query_text(text):
+    """The embedding model was trained with these two prefixes, so they stay."""
+    return f"query: {normalize(text)}"
+
+
+def passage_text(text):
+    return f"passage: {normalize(text)}"

@@ -4,6 +4,7 @@ These fit a tiny model of their own, so they need no training run.
 """
 
 import csv
+import dataclasses
 import json
 import random
 import tempfile
@@ -13,19 +14,35 @@ from pathlib import Path
 from unittest import mock
 
 import joblib
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
 import numpy as np
 import sklearn
 from fastapi.testclient import TestClient
 
+import duplicates
 import evaluate
 import generate
 import predict
 import serve
 import train
+import train_notices
+from audience import AUDIENCE_CATEGORIES, audience
 from predict import Models
 from text import MAX_TEXT, OUT_OF_SCOPE, STYLES, TOPICS, is_bangla, normalize
 
 BANGLA_WORD = "কোথায়"  # holds a letter with two valid encodings
+
+
+def fake_embedder(text):
+    """Stands in for the network: one fixed vector for each kind of text."""
+    if text.startswith("query: "):
+        return [0.5, 0.5, 0.0]
+    if "holiday" in text:
+        return [1.0, 0.0, 0.0]
+    if "routine" in text:
+        return [0.0, 1.0, 0.0]
+    return [0.0, 0.0, 1.0]
 
 
 def tiny_models(threshold=0.5):
@@ -47,6 +64,23 @@ def tiny_models(threshold=0.5):
         ("where is the room", "english"),
         ("what is the time", "english"),
     ]
+    notice_vectors = [
+        ([1.0, 0.0, 0.0], "holiday"),
+        ([1.0, 0.1, 0.0], "holiday"),
+        ([0.9, 0.0, 0.1], "holiday"),
+        ([0.0, 1.0, 0.0], "exam"),
+        ([0.1, 1.0, 0.0], "exam"),
+        ([0.0, 0.9, 0.1], "exam"),
+        ([0.0, 0.0, 1.0], "general"),
+        ([0.1, 0.0, 0.9], "general"),
+    ]
+    similar = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5)).fit(
+        ["all classes are suspended on 5 november", "cse mid term routine"]
+    )
+    same = LogisticRegression().fit(
+        [[1.0, 1.0, 1.0], [0.9, 1.0, 1.0], [0.1, 0.2, 0.0], [0.2, 0.1, 1.0]],
+        [1, 1, 0, 0],
+    )
     return Models(
         train.text_model((2, 4), 10).fit(*zip(*intent_rows)),
         train.text_model((1, 3), 10).fit(*zip(*language_rows)),
@@ -57,6 +91,12 @@ def tiny_models(threshold=0.5):
             "created": "now",
             "majority_topic": "library",
         },
+        {
+            "model": LogisticRegression(C=100).fit(*zip(*notice_vectors)),
+            "threshold": 0.2,
+        },
+        {"vectorizer": similar, "model": same, "threshold": 0.5},
+        fake_embedder,
     )
 
 
@@ -212,24 +252,88 @@ class PredictTests(unittest.TestCase):
         self.assertTrue(tiny_models(exact).understand("library kothay")["confident"])
         self.assertFalse(tiny_models(exact + 0.01).understand("library kothay")["confident"])
 
+    def saved(self, folder, **changes):
+        """Write the files load() reads, with room to break one of them."""
+        (folder / "embedder").mkdir()
+        file = folder / "embedder" / predict.NETWORK_FILE
+        file.write_bytes(b"network")
+        notice = {
+            **self.models.notice,
+            "sklearn": sklearn.__version__,
+            "embedder_sha256": predict.sha256(file),
+            **changes.get("notice", {}),
+        }
+        duplicate = {
+            **self.models.duplicates,
+            "sklearn": sklearn.__version__,
+            **changes.get("duplicates", {}),
+        }
+        joblib.dump(self.models.intent, folder / "intent.joblib")
+        joblib.dump(self.models.language, folder / "language.joblib")
+        joblib.dump(notice, folder / "notice.joblib")
+        joblib.dump(duplicate, folder / "duplicates.joblib")
+        run = {
+            **self.models.run,
+            "sklearn": sklearn.__version__,
+            **changes.get("run", {}),
+        }
+        (folder / "run.json").write_text(json.dumps(run), "utf-8")
+
     def test_a_model_from_another_scikit_learn_is_refused(self):
+        for broken in ("run", "notice", "duplicates"):
+            with tempfile.TemporaryDirectory() as folder:
+                folder = Path(folder)
+                self.saved(folder, **{broken: {"sklearn": "0.0"}})
+                with self.assertRaisesRegex(RuntimeError, "again"):
+                    predict.load(folder)
+
+    def test_a_notice_model_from_another_embedder_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
-            (folder / "run.json").write_text(json.dumps({"sklearn": "0.0"}), "utf-8")
-            with self.assertRaisesRegex(RuntimeError, "Run train.py again"):
+            self.saved(folder, notice={"embedder_sha256": "old"})
+            with self.assertRaisesRegex(RuntimeError, "train_notices.py --ship"):
                 predict.load(folder)
 
     def test_a_saved_model_loads_and_answers_the_same(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
-            joblib.dump(self.models.intent, folder / "intent.joblib")
-            joblib.dump(self.models.language, folder / "language.joblib")
-            run = {**self.models.run, "sklearn": sklearn.__version__}
-            (folder / "run.json").write_text(json.dumps(run), "utf-8")
+            self.saved(folder)
+            with mock.patch.object(predict, "Network"):
+                loaded = predict.load(folder)
             self.assertEqual(
-                predict.load(folder).understand("ajker routine"),
+                loaded.understand("ajker routine"),
                 self.models.understand("ajker routine"),
             )
+
+    def test_the_question_network_serves_only_when_its_folder_exists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            self.saved(folder)
+            with mock.patch.object(predict, "Network"):
+                self.assertIsNone(predict.load(folder).topics)
+                (folder / "topics").mkdir()
+                self.assertIsNotNone(predict.load(folder).topics)
+
+    def test_a_question_network_uses_its_own_labels_and_threshold(self):
+        network = mock.Mock(
+            return_value=np.array([0.0, 5.0]),
+            meta={"labels": ["greeting", "thanks"], "threshold": 0.9},
+        )
+        models = dataclasses.replace(self.models, topics=network)
+        result = models.understand("thank you")
+        self.assertEqual(result["topic"], "thanks")
+        self.assertTrue(result["confident"])
+        network.meta["threshold"] = 0.999
+        self.assertFalse(models.understand("thank you")["confident"])
+
+    def test_a_question_network_reads_cleaned_text(self):
+        network = mock.Mock(
+            return_value=np.array([0.0, 5.0]),
+            meta={"labels": ["greeting", "thanks"], "threshold": 0.9},
+        )
+        models = dataclasses.replace(self.models, topics=network)
+        models.understand(f"  THANK  {unicodedata.normalize('NFD', BANGLA_WORD)} ")
+        network.assert_called_once_with(f"thank {BANGLA_WORD}")
 
 
 class ServiceTests(unittest.TestCase):
@@ -296,6 +400,303 @@ def full_sheet():
             rows.append(sheet_row(f"{topic} question {i}", topic, "english", "AB"[i % 2]))
     rows += [sheet_row("banglish extra", "library"), sheet_row("বাংলা প্রশ্ন", "library", "bangla")]
     return rows
+
+
+class AudienceTests(unittest.TestCase):
+    def test_one_department_in_the_title_is_the_audience(self):
+        for title, expected in (
+            ("CSE Mid Term Routine Spring 2021", "cse"),
+            ("Summer Term Final Examination Routine of LLB", "law"),
+            ("MBA Mid Term Routine Autumn 2018", "bba"),
+            ("Mid-Term Examination Routine Dept. of SE", "swe"),
+            ("B.A (Hons.) in English Mid Term Routine", "eng"),
+            ("সিএসই বিভাগের পরীক্ষার রুটিন", "cse"),
+        ):
+            self.assertEqual(audience(title, "exam")["department"], expected, title)
+
+    def test_two_departments_mean_no_audience(self):
+        self.assertIsNone(audience("BBA and CSE routine", "exam")["department"])
+
+    def test_a_notice_about_a_person_stays_for_everyone(self):
+        title = "Appointment of Head of the Department of EEE"
+        self.assertIsNone(audience(title, "general")["department"])
+
+    def test_a_course_named_english_is_not_the_english_department(self):
+        self.assertIsNone(audience("English Language Test", "exam")["department"])
+
+    def test_batch_in_every_spelling(self):
+        for title in ("CSE 58th batch exam", "Batch 58 exam", "৫৮ তম ব্যাচের পরীক্ষা"):
+            self.assertEqual(audience(title, "exam")["batch"], "58", title)
+
+    def test_no_batch_in_the_title_means_none(self):
+        self.assertIsNone(audience("Final Examination 2026", "exam")["batch"])
+
+    def test_a_year_is_not_a_batch(self):
+        self.assertIsNone(audience("Routine for 2026 Batch", "exam")["batch"])
+        self.assertIsNone(audience("Batch 2026 Routine", "exam")["batch"])
+        self.assertIsNone(audience("২০২৬ ব্যাচের পরীক্ষা", "exam")["batch"])
+
+    def test_two_batches_mean_no_batch(self):
+        self.assertIsNone(audience("55th and 56th batch exam", "exam")["batch"])
+        self.assertIsNone(audience("৫৫ ও ৫৬ ব্যাচের পরীক্ষা", "exam")["batch"])
+
+    def test_only_addressed_categories_get_an_audience(self):
+        for category in set(train_notices.CATEGORIES) - AUDIENCE_CATEGORIES:
+            self.assertIsNone(audience("CSE 58th batch", category)["department"], category)
+            self.assertIsNone(audience("CSE 58th batch", category)["batch"], category)
+
+
+class DuplicateFeatureTests(unittest.TestCase):
+    def test_a_short_post_of_a_long_notice_is_fully_contained(self):
+        long = "all classes are suspended on the fifth because of the flood. offices stay open."
+        self.assertEqual(duplicates.containment(long, long[:40]), 1.0)
+
+    def test_one_department_word_lowers_containment(self):
+        self.assertLess(
+            duplicates.containment("cse mid term routine", "bba mid term routine"), 1.0
+        )
+
+    def test_a_different_date_gives_no_number_match(self):
+        self.assertEqual(
+            duplicates.same_numbers("closed on 15 august 2024", "closed on 16 july 2025"),
+            0.0,
+        )
+
+    def test_a_post_with_fewer_numbers_can_still_match(self):
+        self.assertEqual(
+            duplicates.same_numbers("closed on 15 august", "closed on 15 august 2026"), 1.0
+        )
+
+    def test_no_numbers_at_all_says_nothing_against_a_match(self):
+        self.assertEqual(duplicates.same_numbers("no digits", "none here"), 1.0)
+
+    def test_bangla_digits_equal_latin_digits(self):
+        self.assertEqual(duplicates.clean("১৫ আগস্ট"), "15 আগস্ট")
+
+    def test_a_file_shortcode_is_not_text(self):
+        self.assertEqual(duplicates.clean('notice [gview file="a.pdf"] end'), "notice end")
+
+    def test_other_brackets_stay_as_text(self):
+        self.assertEqual(duplicates.clean("[CSE] Routine"), "[cse] routine")
+
+    def test_features_compare_cleaned_text(self):
+        vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5)).fit(
+            ["closed on 15 august", "closed on 15 august 2026"]
+        )
+        plain = duplicates.features(vectorizer, "closed on 15 august", "closed on 15 august")
+        marked = duplicates.features(
+            vectorizer, 'closed on ১৫ august [gview file="a.pdf"]', "closed on 15 august"
+        )
+        self.assertEqual(plain, marked)
+
+    def test_two_departments_are_two_notices(self):
+        for first, second in (
+            ("EEE Midterm Examination Routine", "CSE Midterm Examination Routine"),
+            ("MBA Mid Term Routine Autumn-2017", "BBA Mid Term Routine Autumn-2017"),
+            ("Routine 2021 (Day)", "Routine 2021 (EVE)"),
+            ("LL.B. Mid Term Routine", "LL.M. Mid Term Routine"),
+            ("[CSE] Mid Term Routine", "[BBA] Mid Term Routine"),
+            ("সিএসই বিভাগের রুটিন", "বিবিএ বিভাগের রুটিন"),
+        ):
+            self.assertTrue(duplicates.different_audience(first, second), first)
+
+    def test_the_same_department_can_be_one_notice(self):
+        self.assertFalse(
+            duplicates.different_audience("CSE Routine Spring", "CSE Routine, Spring term")
+        )
+
+    def test_a_post_naming_nobody_can_still_match(self):
+        self.assertFalse(duplicates.different_audience("Mid Term Routine", "CSE Mid Term Routine"))
+
+    def test_only_the_opening_decides_the_audience(self):
+        tail = "x " * 100
+        self.assertFalse(
+            duplicates.different_audience(f"Routine {tail} CSE", f"Routine {tail} BBA")
+        )
+
+
+class NoticeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.models = tiny_models()
+
+    def test_a_notice_gets_a_category(self):
+        result = self.models.read_notice("Holiday on the occasion of Durga Puja", None)
+        self.assertEqual(result["category"], "holiday")
+
+    def test_low_confidence_becomes_general(self):
+        models = dataclasses.replace(
+            self.models, notice={**self.models.notice, "threshold": 1.1}
+        )
+        result = models.read_notice("Holiday on the occasion of Durga Puja", None)
+        self.assertEqual(result["category"], "general")
+
+    def test_a_category_from_the_source_skips_the_model(self):
+        result = self.models.read_notice("Holiday Notice", None, "exam")
+        self.assertEqual((result["category"], result["confidence"]), ("exam", None))
+
+    def test_audience_follows_the_final_category(self):
+        result = self.models.read_notice("CSE Mid Term Routine", None, "exam")
+        self.assertEqual(result["department"], "cse")
+        result = self.models.read_notice("CSE Mid Term Routine", None, "general")
+        self.assertIsNone(result["department"])
+
+    def test_the_closest_candidate_above_the_threshold_wins(self):
+        result = self.models.same_notice(
+            {"title": "All classes are suspended on 5 November", "body": None},
+            [
+                {"id": "other", "title": "CSE Mid Term Routine", "body": None},
+                {
+                    "id": "same",
+                    "title": "All classes are suspended on 5 November",
+                    "body": None,
+                },
+            ],
+        )
+        self.assertEqual(result["id"], "same")
+
+    def test_no_candidate_above_the_threshold_means_no_match(self):
+        result = self.models.same_notice(
+            {"title": "All classes are suspended on 5 November", "body": None},
+            [{"id": "other", "title": "CSE Mid Term Routine 2021", "body": None}],
+        )
+        self.assertIsNone(result["id"])
+
+    def test_the_saved_threshold_decides_a_match(self):
+        same = {"title": "All classes are suspended on 5 November", "body": None}
+        strict = dataclasses.replace(
+            self.models, duplicates={**self.models.duplicates, "threshold": 0.9999}
+        )
+        self.assertIsNone(strict.same_notice(same, [{"id": "a", **same}])["id"])
+
+    def test_a_different_audience_never_reaches_the_model(self):
+        models = dataclasses.replace(
+            self.models, duplicates={**self.models.duplicates, "threshold": 0.0}
+        )
+        result = models.same_notice(
+            {"title": "CSE Mid Term Routine", "body": None},
+            [{"id": "bba", "title": "BBA Mid Term Routine", "body": None}],
+        )
+        self.assertEqual(result, {"id": None, "score": 0.0})
+
+    def test_a_long_notice_is_compared_as_the_trainer_saw_it(self):
+        seen = []
+        real = predict.features
+
+        def spy(vectorizer, a, b):
+            seen.append((len(a), len(b)))
+            return real(vectorizer, a, b)
+
+        body = "x" * 9000
+        with mock.patch.object(predict, "features", spy):
+            self.models.same_notice(
+                {"title": "T", "body": body}, [{"id": "a", "title": "T", "body": body}]
+            )
+        self.assertEqual(seen, [(1500, 1500)])
+
+    def test_query_and_passage_are_embedded_differently(self):
+        self.assertEqual(self.models.embed("library", "query"), [0.5, 0.5, 0.0])
+        self.assertEqual(self.models.embed("library", "passage"), [0.0, 0.0, 1.0])
+
+
+class NewRouteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.patch = mock.patch.object(serve, "load", return_value=tiny_models())
+        cls.patch.start()
+        cls.context = TestClient(serve.app)
+        cls.client = cls.context.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.context.__exit__(None, None, None)
+        cls.patch.stop()
+
+    def test_notice_route(self):
+        response = self.client.post("/notice", json={"title": "Holiday Notice for Eid"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["category"], "holiday")
+
+    def test_a_category_from_the_source_reaches_the_reader(self):
+        response = self.client.post(
+            "/notice", json={"title": "Holiday Notice", "category": "exam"}
+        )
+        self.assertEqual(response.json()["category"], "exam")
+
+    def test_a_refusal_never_repeats_the_input(self):
+        response = self.client.post("/understand", json={"text": "x" * (MAX_TEXT + 1)})
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn("xxx", response.text)
+
+    def test_a_broken_character_is_refused_not_a_crash(self):
+        response = self.client.post(
+            "/understand",
+            content=b'{"text": "hello \\ud800 world"}',
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_a_candidate_id_has_a_limit(self):
+        response = self.client.post(
+            "/duplicate",
+            json={
+                "notice": {"title": "Notice"},
+                "candidates": [{"id": "x" * 65, "title": "Notice"}],
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_an_unknown_category_is_refused(self):
+        response = self.client.post(
+            "/notice", json={"title": "Notice", "category": "gossip"}
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_a_blank_title_is_refused(self):
+        self.assertEqual(self.client.post("/notice", json={"title": "  "}).status_code, 422)
+
+    def test_a_body_over_the_limit_is_refused(self):
+        response = self.client.post(
+            "/notice", json={"title": "Notice", "body": "x" * (serve.MAX_BODY + 1)}
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_duplicate_route(self):
+        response = self.client.post(
+            "/duplicate",
+            json={
+                "notice": {"title": "CSE Mid Term Routine"},
+                "candidates": [{"id": "1", "title": "CSE Mid Term Routine"}],
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["id"], "1")
+
+    def test_duplicate_needs_a_candidate(self):
+        response = self.client.post(
+            "/duplicate", json={"notice": {"title": "Notice"}, "candidates": []}
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_too_many_candidates_are_refused(self):
+        candidates = [
+            {"id": str(i), "title": "Notice"} for i in range(serve.MAX_CANDIDATES + 1)
+        ]
+        response = self.client.post(
+            "/duplicate", json={"notice": {"title": "Notice"}, "candidates": candidates}
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_embed_route(self):
+        response = self.client.post("/embed", json={"text": "fee koto", "kind": "query"})
+        self.assertEqual(response.json()["vector"], [0.5, 0.5, 0.0])
+
+    def test_embed_needs_a_known_kind(self):
+        response = self.client.post("/embed", json={"text": "fee", "kind": "other"})
+        self.assertEqual(response.status_code, 422)
+
+    def test_health_says_which_question_model_serves(self):
+        self.assertEqual(self.client.get("/health").json()["question_model"], "tfidf")
 
 
 class SheetTests(unittest.TestCase):
@@ -400,6 +801,30 @@ class LockTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "changed after it was locked"):
             self.run_main()
 
+    def test_a_changed_sheet_cannot_be_locked_over_the_old_lock(self):
+        self.run_main("--lock")
+        self.write(full_sheet() + [sheet_row("one more question", "library")])
+        with self.assertRaisesRegex(SystemExit, "differs from the locked one"):
+            self.run_main("--lock")
+
+    def test_a_deliberate_extension_can_relock(self):
+        self.run_main("--lock")
+        self.write(full_sheet() + [sheet_row("one more question", "library")])
+        self.run_main("--relock")
+        self.assertEqual(self.lock.read_text("utf-8").strip(), train.sha256(self.sheet))
+
+    def test_locking_the_same_sheet_again_is_harmless(self):
+        self.run_main("--lock")
+        self.run_main("--lock")
+
+    def test_a_network_from_before_the_lock_is_refused(self):
+        self.run_main("--lock")
+        self.trained_after_the_lock()
+        network = mock.Mock(meta={"test_set_sha256": "older"})
+        self.models = dataclasses.replace(self.models, topics=network)
+        with self.assertRaisesRegex(SystemExit, "finetune.py --ship"):
+            self.run_main()
+
     def test_a_model_from_before_the_lock_is_refused(self):
         self.run_main("--lock")
         self.models.run["test_set_sha256"] = "older"
@@ -469,6 +894,8 @@ class ScoreTests(unittest.TestCase):
         models = mock.Mock()
         models.run = {"majority_topic": "library"}
         models.understand.side_effect = answers
+        models.intent.predict.return_value = ["library"]
+        models.topics = None
         return evaluate.score(rows, models)
 
     def answer(self, topic, confident=True, language="banglish"):
@@ -496,9 +923,106 @@ class ScoreTests(unittest.TestCase):
     def test_styles_are_scored_apart(self):
         rows = [sheet_row("a"), sheet_row("বাংলা", style="bangla")]
         report = self.report(rows, [self.answer("library"), self.answer("fees", language="bangla")])
-        slices = report["models"]["tfidf_lr"]
+        slices = report["models"]["served"]
         self.assertEqual(slices["banglish"]["score"], 1.0)
         self.assertEqual(slices["bangla"]["score"], 0.0)
+
+    def test_a_confident_out_of_scope_reply_is_not_an_answer(self):
+        rows = [sheet_row("a", OUT_OF_SCOPE), sheet_row("b", "library")]
+        report = self.report(rows, [self.answer(OUT_OF_SCOPE), self.answer("library")])
+        self.assertEqual(report["answered"]["n"], 1)
+
+    def targets(self, overall=0.95, bangla=0.95, latin=0.99):
+        def result(score):
+            return {"score": score, "n": 100, "low": 0, "high": 1}
+
+        slices = {
+            "overall": result(overall),
+            "banglish": result(0.95),
+            "bangla": result(bangla),
+            "english": result(0.95),
+        }
+        return {
+            "network_serves": False,
+            "models": {
+                "majority": {"overall": result(0.1)},
+                "keywords": {"overall": result(0.5)},
+                "tfidf_lr": slices,
+                "served": slices,
+            },
+            "answered": result(0.96),
+            "out_of_scope_declined": result(0.95),
+            "language": result(0.999),
+            "language_latin_only": result(latin),
+            "language_majority_baseline": result(0.5),
+        }
+
+    def verdicts(self, report):
+        with mock.patch("builtins.print") as shown:
+            evaluate.show_targets(report)
+        return [str(call.args[0]) for call in shown.call_args_list]
+
+    def test_a_weak_style_fails_the_style_target(self):
+        lines = self.verdicts(self.targets(bangla=0.84))
+        self.assertTrue(any("FAIL  AI-QST-01 each style" in line for line in lines))
+
+    def test_a_score_exactly_at_a_target_passes(self):
+        lines = self.verdicts(self.targets(overall=0.90))
+        self.assertTrue(any("pass  AI-QST-01 overall" in line for line in lines))
+
+    def test_targets_match_the_requirements(self):
+        self.assertEqual(
+            evaluate.TARGETS,
+            {
+                "AI-QST-01 overall": 0.90,
+                "AI-QST-01 each style": 0.85,
+                "AI-QST-02 answered correctly": 0.95,
+                "AI-QST-03 out of scope declined": 0.90,
+                "AI-LNG-01 language style": 0.97,
+            },
+        )
+
+    def test_language_is_judged_on_latin_text_only(self):
+        lines = self.verdicts(self.targets(latin=0.90))
+        self.assertTrue(any("FAIL  AI-LNG-01" in line for line in lines))
+
+    def test_the_replacement_rule_is_silent_while_tfidf_serves(self):
+        lines = self.verdicts(self.targets())
+        self.assertFalse(any("AI-GEN-03" in line for line in lines))
+
+    def test_the_replacement_rule_judges_a_serving_network(self):
+        report = self.targets()
+        report["network_serves"] = True
+        lines = self.verdicts(report)
+        self.assertTrue(any("FAIL  AI-GEN-03" in line for line in lines))
+
+    def test_the_baseline_is_scored_beside_the_served_model(self):
+        rows = [sheet_row("a"), sheet_row("b", "fees")]
+        report = self.report(rows, [self.answer("library"), self.answer("fees")])
+        self.assertEqual(report["models"]["served"]["overall"]["score"], 1.0)
+        self.assertEqual(report["models"]["tfidf_lr"]["overall"]["score"], 0.5)
+
+    def slices(self, overall, banglish, bangla, english):
+        return {
+            "overall": {"score": overall},
+            "banglish": {"score": banglish},
+            "bangla": {"score": bangla},
+            "english": {"score": english},
+        }
+
+    def test_a_new_model_needs_a_better_overall_score(self):
+        same = self.slices(0.8, 0.8, 0.8, 0.8)
+        self.assertFalse(evaluate.replaces_baseline(same, same))
+
+    def test_one_worse_style_blocks_a_new_model(self):
+        new = self.slices(0.9, 0.7, 0.99, 0.99)
+        old = self.slices(0.8, 0.8, 0.8, 0.8)
+        self.assertFalse(evaluate.replaces_baseline(new, old))
+
+    def test_better_everywhere_replaces_the_baseline(self):
+        new = self.slices(0.9, 0.85, 0.9, 0.9)
+        old = self.slices(0.8, 0.8, 0.8, 0.8)
+        self.assertTrue(evaluate.replaces_baseline(new, old))
 
     def test_latin_only_language_score_leaves_bangla_out(self):
         rows = [sheet_row("a"), sheet_row("বাংলা", style="bangla")]

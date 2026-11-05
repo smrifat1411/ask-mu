@@ -3,10 +3,24 @@ name = "ask-mu-models"
 version = "0.1.0"
 description = "The models behind Ask MU, and the local service that serves them"
 requires-python = ">=3.12,<3.15"
-dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "scikit-learn>=1.8"]
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "scikit-learn>=1.8",
+  "onnxruntime>=1.31.1",
+  "tokenizers>=0.23.3",
+]
 
 [dependency-groups]
 dev = ["httpx2"]
+train = [
+  "onnx>=1.23.2",
+  "onnxscript>=0.7.2",
+  "protobuf>=7.36.2",
+  "sentencepiece>=0.2.3",
+  "torch>=2.15.0",
+  "transformers>=5.22.1",
+]
 
 [tool.uv]
 package = false

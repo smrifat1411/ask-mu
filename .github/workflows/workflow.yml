@@ -104,6 +104,13 @@ jobs:
       - name: Run Supabase tests
         run: pnpm --filter web supabase:test
 
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Run model and collector tests
+        run: |
+          (cd services/models && uv run python -m unittest)
+          (cd services/collectors && uv run python -m unittest)
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

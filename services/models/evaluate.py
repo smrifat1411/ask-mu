@@ -2,6 +2,7 @@
 
   uv run evaluate.py --check   check the sheet while it is being written, shows no scores
   uv run evaluate.py --lock    check it strictly and lock it
+  uv run evaluate.py --relock  lock a deliberately extended sheet (AI spec, section 9)
   uv run evaluate.py           score. Needs a locked sheet and a model trained after the lock
   uv run evaluate.py --stand-in   rough check on standin_questions.csv. Counts toward nothing
 
@@ -120,7 +121,9 @@ def score(rows, models):
     truth = [row["topic"] for row in rows]
     styles = [row["language_style"] for row in rows]
     results = [models.understand(row["question"]) for row in rows]
-    topics = [result["topic"] for result in results]
+    served = [result["topic"] for result in results]
+    # The baseline always runs too, because a new model must beat it (AI-GEN-03)
+    tfidf = [str(models.intent.predict([row["question"]])[0]) for row in rows]
 
     def slices(predicted):
         right = [p == t for p, t in zip(predicted, truth)]
@@ -146,10 +149,12 @@ def score(rows, models):
 
     majority = models.run["majority_topic"]
     return {
+        "network_serves": bool(models.topics),
         "models": {
             "majority": slices([majority] * len(rows)),
             "keywords": slices([keyword_topic(row["question"]) for row in rows]),
-            "tfidf_lr": slices(topics),
+            "tfidf_lr": slices(tfidf),
+            "served": slices(served),
         },
         "answered": measure(answered),
         "answered_share": len(answered) / len(rows),
@@ -183,8 +188,15 @@ def show(report):
     print(line("  always the commonest style", report["language_majority_baseline"]))
 
 
+def replaces_baseline(served, baseline):
+    """AI-GEN-03: better overall, and no language style gets worse."""
+    return served["overall"]["score"] > baseline["overall"]["score"] and all(
+        served[style]["score"] >= baseline[style]["score"] for style in STYLES
+    )
+
+
 def show_targets(report):
-    model = report["models"]["tfidf_lr"]
+    model = report["models"]["served"]
     checks = {
         "AI-QST-01 overall": model["overall"],
         "AI-QST-01 each style": min(
@@ -192,7 +204,8 @@ def show_targets(report):
         ),
         "AI-QST-02 answered correctly": report["answered"],
         "AI-QST-03 out of scope declined": report["out_of_scope_declined"],
-        "AI-LNG-01 language style": report["language"],
+        # The script rule settles Bangla, so only Latin text can show the model's skill
+        "AI-LNG-01 language style": report["language_latin_only"],
     }
     print("\nTargets")
     for name, result in checks.items():
@@ -205,6 +218,9 @@ def show_targets(report):
         report["language_latin_only"]["score"] > report["language_majority_baseline"]["score"]
     )
     print(f"  {'pass' if beaten else 'FAIL'}  AI-GEN-01 both models beat their baselines")
+    if report["network_serves"]:
+        earned = replaces_baseline(model, report["models"]["tfidf_lr"])
+        print(f"  {'pass' if earned else 'FAIL'}  AI-GEN-03 network beats TF-IDF in every style")
 
 
 def stand_in():
@@ -247,9 +263,18 @@ def main():
     if found:
         raise SystemExit("\n".join(found))
 
-    if mode == "--lock":
+    if mode in ("--lock", "--relock"):
         if gaps:
             raise SystemExit("\n".join(gaps))
+        if (
+            mode == "--lock"
+            and LOCK.exists()
+            and LOCK.read_text("utf-8").strip() != sha256(TEST_SET)
+        ):
+            raise SystemExit(
+                "This sheet differs from the locked one. Never edit a question because "
+                "a model missed it. To extend the set on purpose, use --relock."
+            )
         LOCK.write_text(sha256(TEST_SET) + "\n", "utf-8")
         print(f"Locked {len(rows)} questions. Now run train.py, then evaluate.py.")
         return
@@ -263,6 +288,10 @@ def main():
     models = load()
     if models.run["test_set_sha256"] != sha256(TEST_SET):
         raise SystemExit("This model was trained before the lock. Run train.py first.")
+    if models.topics and models.topics.meta["test_set_sha256"] != sha256(TEST_SET):
+        raise SystemExit(
+            "This network was trained before the lock. Run finetune.py --ship first."
+        )
 
     report = score(rows, models)
     (GENERATED / "test-report.json").write_text(
