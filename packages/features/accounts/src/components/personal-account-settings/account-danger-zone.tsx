@@ -1,13 +1,10 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+
 import { TriangleAlert } from 'lucide-react';
 import { useAction } from 'next-safe-action/hooks';
-import { useForm, useWatch } from 'react-hook-form';
 
-import { ErrorBoundary } from '@kit/monitoring/components';
-import { VerifyOtpForm } from '@kit/otp/components';
-import { useUser } from '@kit/supabase/hooks/use-user';
 import { Alert, AlertDescription, AlertTitle } from '@kit/ui/alert';
 import {
   AlertDialog,
@@ -19,10 +16,11 @@ import {
   AlertDialogTrigger,
 } from '@kit/ui/alert-dialog';
 import { Button } from '@kit/ui/button';
-import { Form } from '@kit/ui/form';
+import { Input } from '@kit/ui/input';
+import { Label } from '@kit/ui/label';
 import { Trans } from '@kit/ui/trans';
 
-import { DeletePersonalAccountSchema } from '../../schema/delete-personal-account.schema';
+import { DELETE_CONFIRMATION_WORD } from '../../schema/delete-personal-account.schema';
 import { deletePersonalAccountAction } from '../../server/personal-accounts-server-actions';
 
 export function AccountDangerZone() {
@@ -39,149 +37,104 @@ export function AccountDangerZone() {
       </div>
 
       <div>
-        <DeleteAccountModal />
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <Button
+                data-test={'delete-account-button'}
+                variant={'destructive'}
+              >
+                <Trans i18nKey={'account.deleteAccount'} />
+              </Button>
+            }
+          />
+
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                <Trans i18nKey={'account.deleteAccount'} />
+              </AlertDialogTitle>
+            </AlertDialogHeader>
+
+            <DeleteAccountForm />
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );
 }
 
-function DeleteAccountModal() {
-  const { data: user } = useUser();
-
-  if (!user?.email) {
-    return null;
-  }
-
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        render={
-          <Button data-test={'delete-account-button'} variant={'destructive'}>
-            <Trans i18nKey={'account.deleteAccount'} />
-          </Button>
-        }
-      />
-
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            <Trans i18nKey={'account.deleteAccount'} />
-          </AlertDialogTitle>
-        </AlertDialogHeader>
-
-        <ErrorBoundary fallback={<DeleteAccountErrorContainer />}>
-          <DeleteAccountForm email={user.email} />
-        </ErrorBoundary>
-      </AlertDialogContent>
-    </AlertDialog>
+function DeleteAccountForm() {
+  const { execute, isPending, hasErrored } = useAction(
+    deletePersonalAccountAction,
   );
-}
 
-function DeleteAccountForm(props: { email: string }) {
-  const { execute, isPending } = useAction(deletePersonalAccountAction);
-
-  const form = useForm({
-    resolver: zodResolver(DeletePersonalAccountSchema),
-    defaultValues: {
-      otp: '',
-    },
-  });
-
-  const { otp } = useWatch({ control: form.control });
-
-  if (!otp) {
-    return (
-      <VerifyOtpForm
-        purpose={'delete-personal-account'}
-        email={props.email}
-        onSuccess={(otp) => form.setValue('otp', otp, { shouldValidate: true })}
-        CancelButton={
-          <AlertDialogCancel>
-            <Trans i18nKey={'common.cancel'} />
-          </AlertDialogCancel>
-        }
-      />
-    );
-  }
+  const [word, setWord] = useState('');
 
   return (
-    <Form {...form}>
-      <form
-        data-test={'delete-account-form'}
-        onSubmit={(e) => {
-          e.preventDefault();
-          execute({ otp });
-        }}
-        className={'flex flex-col space-y-4'}
-      >
-        <div className={'flex flex-col space-y-6'}>
-          <div
-            className={
-              'border-destructive text-destructive rounded-md border p-4 text-sm'
-            }
-          >
-            <div className={'flex flex-col space-y-2'}>
-              <div>
-                <Trans i18nKey={'account.deleteAccountDescription'} />
-              </div>
+    <form
+      data-test={'delete-account-form'}
+      onSubmit={(event) => {
+        event.preventDefault();
 
-              <div>
-                <Trans i18nKey={'common.modalConfirmationQuestion'} />
-              </div>
-            </div>
-          </div>
-        </div>
+        // The server checks this word again, so the disabled button is only a hint
+        execute({ confirmation: word as typeof DELETE_CONFIRMATION_WORD });
+      }}
+      className={'flex flex-col space-y-4'}
+    >
+      <p className={'border-destructive text-destructive rounded-md border p-4 text-sm'}>
+        <Trans i18nKey={'account.deleteAccountDescription'} />
+      </p>
 
-        <AlertDialogFooter>
-          <AlertDialogCancel>
-            <Trans i18nKey={'common.cancel'} />
-          </AlertDialogCancel>
+      <div className={'flex flex-col space-y-2'}>
+        <Label htmlFor={'delete-confirmation'}>
+          <Trans
+            i18nKey={'account.deleteConfirmationLabel'}
+            values={{ word: DELETE_CONFIRMATION_WORD }}
+          />
+        </Label>
 
-          <Button
-            data-test={'confirm-delete-account-button'}
-            type={'submit'}
-            disabled={isPending || !form.formState.isValid}
-            name={'action'}
-            variant={'destructive'}
-          >
-            {isPending ? (
-              <Trans i18nKey={'account.deletingAccount'} />
-            ) : (
-              <Trans i18nKey={'account.deleteAccount'} />
-            )}
-          </Button>
-        </AlertDialogFooter>
-      </form>
-    </Form>
-  );
-}
+        <Input
+          id={'delete-confirmation'}
+          data-test={'delete-confirmation-input'}
+          autoComplete={'off'}
+          value={word}
+          onChange={(event) => setWord(event.target.value)}
+        />
+      </div>
 
-function DeleteAccountErrorContainer() {
-  return (
-    <div className="flex flex-col gap-y-4">
-      <DeleteAccountErrorAlert />
+      {hasErrored ? (
+        <Alert data-test={'delete-account-error'} variant={'destructive'}>
+          <TriangleAlert className={'h-4'} />
 
-      <div>
+          <AlertTitle>
+            <Trans i18nKey={'account.deleteAccountErrorHeading'} />
+          </AlertTitle>
+
+          <AlertDescription>
+            <Trans i18nKey={'common.genericError'} />
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <AlertDialogFooter>
         <AlertDialogCancel>
           <Trans i18nKey={'common.cancel'} />
         </AlertDialogCancel>
-      </div>
-    </div>
-  );
-}
 
-function DeleteAccountErrorAlert() {
-  return (
-    <Alert variant={'destructive'}>
-      <TriangleAlert className={'h-4'} />
-
-      <AlertTitle>
-        <Trans i18nKey={'account.deleteAccountErrorHeading'} />
-      </AlertTitle>
-
-      <AlertDescription>
-        <Trans i18nKey={'common.genericError'} />
-      </AlertDescription>
-    </Alert>
+        <Button
+          data-test={'confirm-delete-account-button'}
+          type={'submit'}
+          disabled={isPending || word !== DELETE_CONFIRMATION_WORD}
+          variant={'destructive'}
+        >
+          {isPending ? (
+            <Trans i18nKey={'account.deletingAccount'} />
+          ) : (
+            <Trans i18nKey={'account.deleteAccount'} />
+          )}
+        </Button>
+      </AlertDialogFooter>
+    </form>
   );
 }

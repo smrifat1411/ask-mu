@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 
 import { hasLocale } from 'next-intl';
 import { getMessages } from 'next-intl/server';
-import { PublicEnvScript } from 'next-runtime-env';
 
 import { routing } from '@kit/i18n/routing';
 import { Toaster } from '@kit/ui/sonner';
@@ -43,10 +42,6 @@ export default async function LocaleLayout({
 
   return (
     <html lang={locale} className={className} suppressHydrationWarning>
-      <head>
-        <PublicEnvScript nonce={nonce} />
-      </head>
-
       <body>
         <RootProviders
           theme={theme}

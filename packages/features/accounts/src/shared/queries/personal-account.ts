@@ -4,7 +4,7 @@ import type { Database, Tables } from '@kit/supabase/database';
 
 export type PersonalAccountData = Pick<
   Tables<'accounts'>,
-  'id' | 'name' | 'picture_url' | 'public_data'
+  'id' | 'name' | 'picture_url'
 >;
 
 export async function fetchPersonalAccount(
@@ -17,9 +17,8 @@ export async function fetchPersonalAccount(
 
   const response = await client
     .from('accounts')
-    .select('id, name, picture_url, public_data')
-    .eq('primary_owner_user_id', userId)
-    .eq('is_personal_account', true)
+    .select('id, name, picture_url')
+    .eq('id', userId)
     .single();
 
   if (response.error) {

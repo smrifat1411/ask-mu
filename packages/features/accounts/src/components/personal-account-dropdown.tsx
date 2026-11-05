@@ -1,7 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
-
 import Link from 'next/link';
 
 import { ChevronsUpDown, Home, LogOut } from 'lucide-react';
@@ -29,15 +27,8 @@ export function PersonalAccountDropdown({
   showProfileName = true,
   paths,
   features,
-  account,
 }: {
   user: JWTUserData;
-
-  account?: {
-    id: string | null;
-    name: string | null;
-    picture_url: string | null;
-  };
 
   signOutRequested: () => unknown;
 
@@ -53,20 +44,11 @@ export function PersonalAccountDropdown({
 
   className?: string;
 }) {
-  const { data: personalAccountData } = usePersonalAccountData(
-    user.id,
-    account,
-  );
+  const { data: personalAccountData } = usePersonalAccountData(user.id);
 
-  const signedInAsLabel = useMemo(() => {
-    const email = user?.email ?? undefined;
-    const phone = user?.phone ?? undefined;
+  const signedInAsLabel = user.email;
 
-    return email ?? phone;
-  }, [user]);
-
-  const displayName =
-    personalAccountData?.name ?? account?.name ?? user?.email ?? '';
+  const displayName = personalAccountData?.name ?? user.email ?? '';
 
   return (
     <DropdownMenu>
@@ -87,7 +69,7 @@ export function PersonalAccountDropdown({
             'group-hover/trigger:border-background/50 border border-transparent transition-colors'
           }
           fallbackClassName={'border'}
-          displayName={displayName ?? user?.email ?? ''}
+          displayName={displayName}
           pictureUrl={personalAccountData?.picture_url}
         />
 

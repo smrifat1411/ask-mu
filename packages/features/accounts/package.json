@@ -11,26 +11,15 @@
   },
   "exports": {
     "./personal-account-dropdown": "./src/components/personal-account-dropdown.tsx",
-    "./personal-account-settings": "./src/components/personal-account-settings/index.ts",
-    "./hooks/*": "./src/hooks/*.ts",
-    "./services/delete-personal-account.service": "./src/server/services/delete-personal-account.service.ts",
-    "./shared": "./src/shared/index.ts"
+    "./personal-account-settings": "./src/components/personal-account-settings/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .turbo node_modules",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "nanoid": "catalog:"
-  },
   "devDependencies": {
     "@hookform/resolvers": "catalog:",
-    "@kit/email-templates": "workspace:*",
-    "@kit/i18n": "workspace:*",
-    "@kit/mailers": "workspace:*",
-    "@kit/monitoring": "workspace:*",
     "@kit/next": "workspace:*",
-    "@kit/otp": "workspace:*",
     "@kit/shared": "workspace:*",
     "@kit/supabase": "workspace:*",
     "@kit/tsconfig": "workspace:*",
