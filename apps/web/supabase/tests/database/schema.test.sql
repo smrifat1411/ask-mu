@@ -26,7 +26,8 @@ select tests.rls_enabled('public', 'order_items');
 select tests.rls_enabled('public', 'roles');
 select tests.rls_enabled('public', 'role_permissions');
 
-SELECT schema_privs_are('public', 'anon', Array [NULL], 'Anon should not have access to public schema');
+-- Guests read notices and content (FR-ACC-01), so anon has schema usage. ask-mu-accounts.test.sql pins which tables it reaches.
+SELECT schema_privs_are('public', 'anon', Array ['USAGE'], 'Anon should only have usage on the public schema');
 
 -- set the role to anonymous for verifying access tests
 set role anon;

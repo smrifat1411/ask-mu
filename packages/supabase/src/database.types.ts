@@ -144,7 +144,8 @@ export type Database = {
           approved_by: string | null
           batch: string | null
           created_at: string | null
-          department: string | null
+          department: Database["public"]["Enums"]["ask_mu_department"] | null
+          onboarded_at: string | null
           role: Database["public"]["Enums"]["ask_mu_role"]
           status: Database["public"]["Enums"]["ask_mu_profile_status"]
           student_id: string | null
@@ -155,7 +156,8 @@ export type Database = {
           approved_by?: string | null
           batch?: string | null
           created_at?: string | null
-          department?: string | null
+          department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          onboarded_at?: string | null
           role?: Database["public"]["Enums"]["ask_mu_role"]
           status?: Database["public"]["Enums"]["ask_mu_profile_status"]
           student_id?: string | null
@@ -166,7 +168,8 @@ export type Database = {
           approved_by?: string | null
           batch?: string | null
           created_at?: string | null
-          department?: string | null
+          department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          onboarded_at?: string | null
           role?: Database["public"]["Enums"]["ask_mu_role"]
           status?: Database["public"]["Enums"]["ask_mu_profile_status"]
           student_id?: string | null
@@ -993,11 +996,52 @@ export type Database = {
         }
         Returns: Database["public"]["Tables"]["invitations"]["Row"][]
       }
+      ask_mu_admin_update_profile: {
+        Args: {
+          p_account_id: string
+          p_role?: Database["public"]["Enums"]["ask_mu_role"]
+          p_status?: Database["public"]["Enums"]["ask_mu_profile_status"]
+        }
+        Returns: undefined
+      }
+      ask_mu_can_review: {
+        Args: {
+          p_target: Database["public"]["Tables"]["ask_mu_profiles"]["Row"]
+        }
+        Returns: boolean
+      }
       ask_mu_is_admin: { Args: never; Returns: boolean }
       ask_mu_is_staff: { Args: never; Returns: boolean }
       ask_mu_my_role: {
         Args: never
         Returns: Database["public"]["Enums"]["ask_mu_role"]
+      }
+      ask_mu_pending_reviews: {
+        Args: never
+        Returns: {
+          account_id: string
+          batch: string
+          department: Database["public"]["Enums"]["ask_mu_department"]
+          duplicate_student_id: boolean
+          email: string
+          name: string
+          onboarded_at: string
+          role: Database["public"]["Enums"]["ask_mu_role"]
+          student_id: string
+        }[]
+      }
+      ask_mu_review_profile: {
+        Args: { p_account_id: string; p_approve: boolean }
+        Returns: undefined
+      }
+      ask_mu_submit_onboarding: {
+        Args: {
+          p_batch?: string
+          p_department?: Database["public"]["Enums"]["ask_mu_department"]
+          p_role: Database["public"]["Enums"]["ask_mu_role"]
+          p_student_id?: string
+        }
+        Returns: undefined
       }
       can_action_account_member: {
         Args: { target_team_account_id: string; target_user_id: string }
@@ -1252,6 +1296,15 @@ export type Database = {
         | "directory"
         | "faq"
         | "general"
+      ask_mu_department:
+        | "cse"
+        | "eee"
+        | "swe"
+        | "ds"
+        | "bba"
+        | "eco"
+        | "eng"
+        | "law"
       ask_mu_notice_category:
         | "class_change"
         | "exam"
@@ -1261,8 +1314,14 @@ export type Database = {
         | "payment"
         | "event"
         | "general"
-      ask_mu_profile_status: "pending" | "approved" | "rejected"
-      ask_mu_role: "student" | "class_rep" | "teacher" | "staff" | "admin"
+      ask_mu_profile_status: "pending" | "approved" | "rejected" | "suspended"
+      ask_mu_role:
+        | "student"
+        | "class_rep"
+        | "teacher"
+        | "staff"
+        | "admin"
+        | "driver"
       ask_mu_source_kind:
         | "website"
         | "telegram"
@@ -1978,6 +2037,16 @@ export const Constants = {
         "faq",
         "general",
       ],
+      ask_mu_department: [
+        "cse",
+        "eee",
+        "swe",
+        "ds",
+        "bba",
+        "eco",
+        "eng",
+        "law",
+      ],
       ask_mu_notice_category: [
         "class_change",
         "exam",
@@ -1988,8 +2057,15 @@ export const Constants = {
         "event",
         "general",
       ],
-      ask_mu_profile_status: ["pending", "approved", "rejected"],
-      ask_mu_role: ["student", "class_rep", "teacher", "staff", "admin"],
+      ask_mu_profile_status: ["pending", "approved", "rejected", "suspended"],
+      ask_mu_role: [
+        "student",
+        "class_rep",
+        "teacher",
+        "staff",
+        "admin",
+        "driver",
+      ],
       ask_mu_source_kind: [
         "website",
         "telegram",
