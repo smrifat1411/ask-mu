@@ -1,6 +1,6 @@
 'use client';
 
-import { useCaptureException } from '@kit/monitoring/hooks';
+import { useEffect } from 'react';
 
 import { ErrorPageContent } from '~/components/error-page-content';
 import { RootProviders } from '~/components/root-providers';
@@ -12,7 +12,9 @@ const GlobalErrorPage = ({
   error: Error & { digest?: string };
   reset: () => void;
 }) => {
-  useCaptureException(error);
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
 
   return (
     <html lang="en">

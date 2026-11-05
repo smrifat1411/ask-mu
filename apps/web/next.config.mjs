@@ -15,9 +15,6 @@ const INTERNAL_PACKAGES = [
   '@kit/shared',
   '@kit/supabase',
   '@kit/i18n',
-  '@kit/mailers',
-  '@kit/email-templates',
-  '@kit/monitoring',
   '@kit/next',
 ];
 
@@ -36,7 +33,6 @@ const config = {
   redirects: getRedirects,
   turbopack: {
     resolveExtensions: ['.ts', '.tsx', '.js', '.jsx'],
-    resolveAlias: getModulesAliases(),
   },
   devIndicators:
     process.env.NEXT_PUBLIC_CI === 'true'
@@ -102,44 +98,4 @@ async function getRedirects() {
       permanent: true,
     },
   ];
-}
-
-/**
- * @description Aliases modules based on the environment variables
- * This will speed up the development server by not loading the modules that are not needed
- * @returns {Record<string, string>}
- */
-function getModulesAliases() {
-  if (process.env.NODE_ENV !== 'development') {
-    return {};
-  }
-
-  const monitoringProvider = process.env.NEXT_PUBLIC_MONITORING_PROVIDER;
-  const mailerProvider = process.env.MAILER_PROVIDER;
-  const captchaProvider = process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY;
-
-  // exclude the modules that are not needed
-  const excludeSentry = monitoringProvider !== 'sentry';
-  const excludeNodemailer = mailerProvider !== 'nodemailer';
-  const excludeTurnstile = !captchaProvider;
-
-  /** @type {Record<string, string>} */
-  const aliases = {};
-
-  // the path to the noop module
-  const noopPath = '~/lib/dev-mock-modules';
-
-  if (excludeSentry) {
-    aliases['@sentry/nextjs'] = noopPath;
-  }
-
-  if (excludeNodemailer) {
-    aliases['nodemailer'] = noopPath;
-  }
-
-  if (excludeTurnstile) {
-    aliases['@marsidev/react-turnstile'] = noopPath;
-  }
-
-  return aliases;
 }

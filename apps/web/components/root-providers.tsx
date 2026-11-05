@@ -4,8 +4,6 @@ import type { AbstractIntlMessages } from 'next-intl';
 import { ThemeProvider } from 'next-themes';
 
 import { I18nClientProvider } from '@kit/i18n/provider';
-import { MonitoringProvider } from '@kit/monitoring/components';
-import { AppEventsProvider } from '@kit/shared/events';
 import { CSPProvider } from '@kit/ui/csp-provider';
 
 import { AuthProvider } from '~/components/auth-provider';
@@ -31,27 +29,23 @@ export function RootProviders({
   children,
 }: RootProvidersProps) {
   return (
-    <MonitoringProvider>
-      <AppEventsProvider>
-        <CSPProvider nonce={nonce}>
-          <ReactQueryProvider>
-            <I18nClientProvider locale={locale!} messages={messages}>
-              <AuthProvider>
-                <ThemeProvider
-                  attribute="class"
-                  enableSystem
-                  disableTransitionOnChange
-                  defaultTheme={theme}
-                  enableColorScheme={false}
-                  nonce={nonce}
-                >
-                  {children}
-                </ThemeProvider>
-              </AuthProvider>
-            </I18nClientProvider>
-          </ReactQueryProvider>
-        </CSPProvider>
-      </AppEventsProvider>
-    </MonitoringProvider>
+    <CSPProvider nonce={nonce}>
+      <ReactQueryProvider>
+        <I18nClientProvider locale={locale!} messages={messages}>
+          <AuthProvider>
+            <ThemeProvider
+              attribute="class"
+              enableSystem
+              disableTransitionOnChange
+              defaultTheme={theme}
+              enableColorScheme={false}
+              nonce={nonce}
+            >
+              {children}
+            </ThemeProvider>
+          </AuthProvider>
+        </I18nClientProvider>
+      </ReactQueryProvider>
+    </CSPProvider>
   );
 }

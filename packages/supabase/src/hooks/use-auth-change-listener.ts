@@ -2,21 +2,9 @@
 
 import { useEffect, useEffectEvent } from 'react';
 
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-
 import { useSupabase } from './use-supabase';
 
-/**
- * @name PRIVATE_PATH_PREFIXES
- * @description A list of private path prefixes
- */
-const PRIVATE_PATH_PREFIXES = [
-  '/home',
-  '/admin',
-  '/join',
-  '/identities',
-  '/update-password',
-];
+const PRIVATE_PATH_PREFIX = '/home';
 
 /**
  * @name AUTH_PATHS
@@ -26,17 +14,9 @@ const AUTH_PATHS = ['/auth'];
 
 /**
  * @name useAuthChangeListener
- * @param privatePathPrefixes - A list of private path prefixes
- * @param appHomePath - The path to redirect to when the user is signed out
- * @param onEvent - Callback function to be called when an auth event occurs
+ * @description Sends a signed-out user away from private pages.
  */
-export function useAuthChangeListener({
-  privatePathPrefixes = PRIVATE_PATH_PREFIXES,
-  onEvent,
-}: {
-  privatePathPrefixes?: string[];
-  onEvent?: (event: AuthChangeEvent, user: Session | null) => void;
-}) {
+export function useAuthChangeListener() {
   const client = useSupabase();
 
   const setupAuthListener = useEffectEvent(() => {
@@ -49,14 +29,10 @@ export function useAuthChangeListener({
     return client.auth.onAuthStateChange((event, user) => {
       const pathName = window.location.pathname;
 
-      if (onEvent) {
-        onEvent(event, user);
-      }
-
       // log user out if user is falsy
       // and if the current path is a private route
       const shouldRedirectUser =
-        !user && isPrivateRoute(pathName, privatePathPrefixes);
+        !user && pathName.startsWith(PRIVATE_PATH_PREFIX);
 
       if (shouldRedirectUser) {
         // send user away when signed out
@@ -86,11 +62,4 @@ export function useAuthChangeListener({
       listener?.data.subscription.unsubscribe();
     };
   }, []);
-}
-
-/**
- * Determines if a given path is a private route.
- */
-function isPrivateRoute(path: string, privatePathPrefixes: string[]) {
-  return privatePathPrefixes.some((prefix) => path.startsWith(prefix));
 }
