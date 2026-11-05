@@ -1,11 +1,7 @@
 {
-  "name": "next-supabase-saas-kit-turbo",
+  "name": "ask-mu",
   "version": "3.6.0",
   "private": true,
-  "author": {
-    "name": "MakerKit",
-    "url": "https://makerkit.dev"
-  },
   "sideEffects": false,
   "scripts": {
     "turbo": "turbo",
