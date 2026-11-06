@@ -27,12 +27,20 @@ update public.ask_mu_profiles set role = 'staff', status = 'approved', departmen
   where account_id = tests.get_supabase_uid('staff');
 
 -- ---- Guests reach exactly the three public tables, nothing more -------------
+-- Per column as well as per table: content is read through a column grant
 select is(
-  (select array_agg(distinct table_name::text) from information_schema.role_table_grants
-   where grantee = 'anon' and table_schema = 'public'
-     and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')),
+  (select array_agg(c.relname::text order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')
+     and (has_any_column_privilege('anon', c.oid, 'select, insert, update, references')
+       or has_table_privilege('anon', c.oid, 'delete, truncate'))),
   array['content', 'notice_sources', 'notices'],
   'anon can reach only the public tables');
+
+select is(
+  (select array_agg(privilege_type::text order by privilege_type) from information_schema.role_column_grants
+   where grantee = 'anon' and table_schema = 'public' and table_name = 'content' and column_name = 'title_en'),
+  array['SELECT'],
+  'anon can read content and do nothing else to it');
 
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace

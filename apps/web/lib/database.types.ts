@@ -144,12 +144,65 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_reports: {
+        Row: {
+          answer: string | null
+          content_key: string | null
+          created_at: string
+          id: string
+          message: string
+        }
+        Insert: {
+          answer?: string | null
+          content_key?: string | null
+          created_at?: string
+          id?: string
+          message: string
+        }
+        Update: {
+          answer?: string | null
+          content_key?: string | null
+          created_at?: string
+          id?: string
+          message?: string
+        }
+        Relationships: []
+      }
+      chat_unanswered: {
+        Row: {
+          created_at: string
+          id: string
+          language: string | null
+          message: string
+          reason: string
+          topic: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          language?: string | null
+          message: string
+          reason: string
+          topic?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          language?: string | null
+          message?: string
+          reason?: string
+          topic?: string | null
+        }
+        Relationships: []
+      }
       content: {
         Row: {
           body_bn: string | null
           body_en: string | null
           contact: string | null
           created_at: string | null
+          embedding_bn: string | null
+          embedding_en: string | null
           id: string
           key: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
@@ -157,10 +210,15 @@ export type Database = {
           needs_review: boolean
           office: string | null
           owner: string | null
+          search_text: string | null
+          source_changed_at: string | null
+          source_checked_at: string | null
+          source_hash: string | null
           source_url: string | null
           tags: string[]
           title_bn: string | null
           title_en: string | null
+          topic: string | null
           trust: Database["public"]["Enums"]["ask_mu_trust"]
           updated_at: string | null
         }
@@ -169,6 +227,8 @@ export type Database = {
           body_en?: string | null
           contact?: string | null
           created_at?: string | null
+          embedding_bn?: string | null
+          embedding_en?: string | null
           id?: string
           key?: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
@@ -176,10 +236,15 @@ export type Database = {
           needs_review?: boolean
           office?: string | null
           owner?: string | null
+          search_text?: string | null
+          source_changed_at?: string | null
+          source_checked_at?: string | null
+          source_hash?: string | null
           source_url?: string | null
           tags?: string[]
           title_bn?: string | null
           title_en?: string | null
+          topic?: string | null
           trust?: Database["public"]["Enums"]["ask_mu_trust"]
           updated_at?: string | null
         }
@@ -188,6 +253,8 @@ export type Database = {
           body_en?: string | null
           contact?: string | null
           created_at?: string | null
+          embedding_bn?: string | null
+          embedding_en?: string | null
           id?: string
           key?: string | null
           kind?: Database["public"]["Enums"]["ask_mu_content_kind"]
@@ -195,10 +262,15 @@ export type Database = {
           needs_review?: boolean
           office?: string | null
           owner?: string | null
+          search_text?: string | null
+          source_changed_at?: string | null
+          source_checked_at?: string | null
+          source_hash?: string | null
           source_url?: string | null
           tags?: string[]
           title_bn?: string | null
           title_en?: string | null
+          topic?: string | null
           trust?: Database["public"]["Enums"]["ask_mu_trust"]
           updated_at?: string | null
         }
@@ -385,6 +457,7 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["ask_mu_role"]
       }
+      ask_mu_name_key: { Args: { p_text: string }; Returns: string }
       ask_mu_notice_sources: {
         Args: { p_notice_id: string }
         Returns: {
@@ -408,9 +481,47 @@ export type Database = {
           student_id: string
         }[]
       }
+      ask_mu_purge_chat_logs: { Args: never; Returns: number }
+      ask_mu_review_content: { Args: { p_key: string }; Returns: undefined }
       ask_mu_review_profile: {
         Args: { p_account_id: string; p_approve: boolean }
         Returns: undefined
+      }
+      ask_mu_search_content: {
+        Args: { p_limit?: number; p_topic?: string; p_vector: string }
+        Returns: {
+          body_bn: string
+          body_en: string
+          contact: string
+          key: string
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at: string
+          needs_review: boolean
+          office: string
+          score: number
+          source_url: string
+          title_bn: string
+          title_en: string
+          topic: string
+        }[]
+      }
+      ask_mu_search_directory: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: {
+          body_bn: string
+          body_en: string
+          contact: string
+          key: string
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at: string
+          needs_review: boolean
+          office: string
+          score: number
+          source_url: string
+          title_bn: string
+          title_en: string
+          topic: string
+        }[]
       }
       ask_mu_sources_behind: {
         Args: never

@@ -3,7 +3,8 @@ BEGIN;
 select no_plan();
 
 select tables_are('public', array[
-  'accounts', 'ask_mu_profiles', 'audit_log', 'content', 'notice_sources', 'notices', 'sources'
+  'accounts', 'ask_mu_profiles', 'audit_log', 'chat_reports', 'chat_unanswered', 'content',
+  'notice_sources', 'notices', 'sources'
 ], 'Only Ask MU tables remain');
 
 select tests.rls_enabled('public', 'accounts');
