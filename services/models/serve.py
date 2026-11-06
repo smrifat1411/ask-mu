@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
@@ -68,12 +68,19 @@ class EmbedRequest(BaseModel):
     kind: Literal["query", "passage"]
 
 
+class BanglaText(BaseModel):
+    # Not stripped: the line breaks of an answer are part of it
+    text: Annotated[str, StringConstraints(min_length=1, max_length=MAX_PASSAGE)]
+
+
 @asynccontextmanager
 async def lifespan(app):
     # Load before accepting traffic, and warm up so the first user does not pay for it.
     # A missing or mismatched model stops the start here, not on someone's first question.
     app.state.models = load()
     app.state.models.understand("warm up")
+    if app.state.models.banglish:
+        app.state.models.to_banglish("বাংলা")
     yield
 
 
@@ -93,6 +100,7 @@ def health(request: Request):
     return {
         "status": "ok",
         "question_model": "transformer + tfidf" if models.topics else "tfidf",
+        "banglish": models.banglish is not None,
         "code_version": run["code_version"],
         "dataset_sha256": run["dataset_sha256"],
         "created": run["created"],
@@ -121,6 +129,14 @@ def duplicate(check: DuplicateCheck, request: Request):
 @app.post("/embed")
 def embed(item: EmbedRequest, request: Request):
     return {"vector": request.app.state.models.embed(item.text, item.kind)}
+
+
+@app.post("/banglish")
+def banglish(item: BanglaText, request: Request):
+    models = request.app.state.models
+    if not models.banglish:
+        raise HTTPException(status_code=503, detail="banglish model not loaded")
+    return {"text": models.to_banglish(item.text)}
 
 
 def page_index(app):

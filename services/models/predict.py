@@ -17,6 +17,8 @@ from sklearn.pipeline import Pipeline
 from tokenizers import Tokenizer
 
 from audience import audience
+from banglish import FILES as BANGLISH_FILES
+from banglish import Romanizer, to_banglish
 from duplicates import different_audience, features
 from text import MAX_TOKENS, is_bangla, normalize, notice_text, passage_text, query_text
 
@@ -72,6 +74,7 @@ class Models:
     duplicates: dict | None = None  # vectorizer, model and threshold
     embedder: Network | None = None
     topics: Network | None = None  # the fine-tuned question model
+    banglish: Romanizer | None = None  # the word model, absent until it beats the rules
 
     def language_of(self, text):
         """The script settles Bangla exactly, so the model only sees Latin text."""
@@ -147,6 +150,9 @@ class Models:
         prepared = query_text(text) if kind == "query" else passage_text(text)
         return [round(float(value), 6) for value in self.embedder(prepared)]
 
+    def to_banglish(self, text):
+        return to_banglish(text, self.banglish.word)
+
 
 def check_version(trained_with, script):
     # A model loaded under another scikit-learn version can give wrong answers silently
@@ -173,6 +179,9 @@ def load(folder=GENERATED):
     # Its threshold was measured on the average, so both must come from the same data
     if topics and topics.meta["dataset_sha256"] != run["dataset_sha256"]:
         raise RuntimeError("TF-IDF and the network differ. Run finetune.py --ship again.")
+    # Without it the service still runs, and the web app replies in Bangla (AI spec, 6)
+    words = folder / "banglish"
+    banglish = Romanizer(words) if all((words / f).exists() for f in BANGLISH_FILES) else None
     return Models(
         joblib.load(folder / "intent.joblib"),
         joblib.load(folder / "language.joblib"),
@@ -181,4 +190,5 @@ def load(folder=GENERATED):
         duplicates,
         Network(folder / "embedder"),
         topics,
+        banglish,
     )
