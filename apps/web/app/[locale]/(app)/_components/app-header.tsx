@@ -12,7 +12,7 @@ export function AppHeader({ user }: { user: JWTUserData | null }) {
       <div className={'mx-auto flex h-14 max-w-3xl items-center gap-8 px-4'}>
         <AppLogo
           className={'text-brand-foreground'}
-          href={pathsConfig.app.notices}
+          href={pathsConfig.app.chat}
         />
 
         <TopNav />

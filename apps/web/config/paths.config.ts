@@ -6,7 +6,11 @@ const PathsSchema = z.object({
     callback: z.string().min(1),
   }),
   app: z.object({
+    chat: z.string().min(1),
     notices: z.string().min(1),
+    admission: z.string().min(1),
+    services: z.string().min(1),
+    directory: z.string().min(1),
     home: z.string().min(1),
     addNotice: z.string().min(1),
     onboarding: z.string().min(1),
@@ -21,7 +25,11 @@ const pathsConfig = PathsSchema.parse({
     callback: '/auth/callback',
   },
   app: {
+    chat: '/chat',
     notices: '/notices',
+    admission: '/admission',
+    services: '/services',
+    directory: '/directory',
     home: '/home',
     addNotice: '/home/notices/new',
     onboarding: '/home/onboarding',

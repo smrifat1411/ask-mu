@@ -85,10 +85,32 @@
   },
   "nav": {
     "main": "Main",
+    "chat": "Chat",
     "notices": "Notices",
+    "admission": "Admission",
+    "services": "Services",
+    "directory": "Directory",
     "account": "Account",
     "skipToContent": "Skip to content",
     "continueAsGuest": "Continue without an account"
+  },
+  "chat": {
+    "title": "Chat",
+    "welcome": "What would you like to know?",
+    "tagline": "Ask about admission, fees, services, teachers or notices, in English, বাংলা or Banglish.",
+    "history": "Conversation",
+    "label": "Your message",
+    "placeholder": "Ask a question",
+    "send": "Send",
+    "pending": "Ask MU is replying",
+    "count": "{count} of {limit} characters",
+    "examples": "Example questions",
+    "example": {
+      "fees": "What are the undergraduate tuition fees?",
+      "eligibility": "ভর্তির যোগ্যতা কী?",
+      "library": "library kokhon khola thake?",
+      "notices": "latest notice dekhao"
+    }
   },
   "notices": {
     "title": "Notices",
@@ -141,6 +163,58 @@
       "unverified": "Unverified",
       "unverifiedHint": "Nobody with authority has checked this notice yet. Confirm it with the source before you act on it."
     }
+  },
+  "knowledge": {
+    "language": "Content language",
+    "languages": {
+      "en": "English",
+      "bn": "বাংলা"
+    },
+    "office": "Office",
+    "contact": "Contact",
+    "source": "Source page",
+    "reviewed": "Last reviewed {date}",
+    "changed": "The source page changed after this was reviewed, so this may be out of date.",
+    "checkSource": "Check the source page",
+    "empty": "Nothing here yet",
+    "emptyHint": "This section opens once university staff have reviewed it.",
+    "universityContact": "Contact the university",
+    "topics": {
+      "programmes": "Programmes",
+      "eligibility": "Eligibility",
+      "fees": "Fees",
+      "scholarship": "Scholarships",
+      "admission_steps": "How to apply",
+      "admission_deadline": "Dates and terms",
+      "academic_calendar": "Academic calendar",
+      "certificate": "Certificates",
+      "transcript": "Transcripts",
+      "one_stop": "One Stop Service",
+      "library": "Library",
+      "career": "Career support",
+      "other": "More"
+    }
+  },
+  "admission": {
+    "title": "Admission",
+    "tagline": "Programmes, eligibility, fees, scholarships and how to apply."
+  },
+  "services": {
+    "title": "Student services",
+    "tagline": "Steps, forms and the right office for each service."
+  },
+  "directory": {
+    "title": "Directory",
+    "tagline": "Find a teacher, an office or a contact.",
+    "search": "Search",
+    "searchPlaceholder": "Search by name, in English or Bangla",
+    "count": "{count, plural, one {# entry} other {# entries}}",
+    "matches": "{count, plural, one {# match} other {# matches}}",
+    "noMatch": "No entries found.",
+    "noMatchHint": "Check the spelling, or try one full name.",
+    "showAll": "Show the whole directory",
+    "previous": "Previous",
+    "next": "Next"
   },
   "noticeForm": {
     "descriptionOfficial": "This appears in Notice Hub as Official as soon as you add it.",

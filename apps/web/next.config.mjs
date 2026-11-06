@@ -28,6 +28,8 @@ const config = {
     fetches: {
       fullUrl: true,
     },
+    // These print the arguments, and a chat message must not reach the logs (NFR-PRV-03)
+    serverFunctions: false,
   },
   serverExternalPackages: [],
   redirects: getRedirects,

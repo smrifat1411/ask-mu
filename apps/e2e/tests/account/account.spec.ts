@@ -67,7 +67,7 @@ test.describe('Account Deletion', () => {
     await account.openDeleteDialog('DELETE');
     await account.getConfirmDeleteButton().click();
 
-    await page.waitForURL('**/notices');
+    await page.waitForURL('**/chat');
 
     await page.goto('/auth/sign-in');
 

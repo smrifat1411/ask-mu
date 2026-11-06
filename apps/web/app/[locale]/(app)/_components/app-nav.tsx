@@ -2,7 +2,14 @@
 
 import Link from 'next/link';
 
-import { Megaphone, UserRound } from 'lucide-react';
+import {
+  BookUser,
+  ClipboardList,
+  GraduationCap,
+  Megaphone,
+  MessageCircle,
+  UserRound,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { usePathname } from '@kit/i18n/navigation';
@@ -14,9 +21,29 @@ import pathsConfig from '~/config/paths.config';
 // A new section added here appears in both bars
 const SECTIONS = [
   {
+    path: pathsConfig.app.chat,
+    label: 'askMu.nav.chat',
+    Icon: MessageCircle,
+  },
+  {
     path: pathsConfig.app.notices,
     label: 'askMu.nav.notices',
     Icon: Megaphone,
+  },
+  {
+    path: pathsConfig.app.admission,
+    label: 'askMu.nav.admission',
+    Icon: GraduationCap,
+  },
+  {
+    path: pathsConfig.app.services,
+    label: 'askMu.nav.services',
+    Icon: ClipboardList,
+  },
+  {
+    path: pathsConfig.app.directory,
+    label: 'askMu.nav.directory',
+    Icon: BookUser,
   },
 ];
 
@@ -71,7 +98,7 @@ export function BottomNav() {
     >
       <ul className={'flex'}>
         {[...SECTIONS, ACCOUNT].map(({ path, label, Icon }) => (
-          <li className={'flex-1'} key={path}>
+          <li className={'min-w-0 flex-1'} key={path}>
             <Link
               aria-current={isActive(path) ? 'page' : undefined}
               className={cn(
@@ -84,7 +111,7 @@ export function BottomNav() {
                 <span
                   aria-hidden
                   className={
-                    'bg-stamp absolute inset-x-10 top-0 h-0.5 rounded-b'
+                    'bg-stamp absolute inset-x-3 top-0 h-0.5 rounded-b'
                   }
                 />
               ) : null}

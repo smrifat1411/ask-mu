@@ -50,7 +50,7 @@ test.describe('Auth flow', () => {
 
     await auth.signOut();
 
-    await page.waitForURL('**/notices');
+    await page.waitForURL('**/chat');
   });
 });
 

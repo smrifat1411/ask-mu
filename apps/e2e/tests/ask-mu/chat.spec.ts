@@ -1,0 +1,685 @@
+import { createClient } from '@supabase/supabase-js';
+
+import { Locator, Page, expect, test } from '@playwright/test';
+
+import { AccountsPageObject } from './accounts.po';
+
+import { execFileSync } from 'node:child_process';
+
+// Local Supabase only: the well-known development secret key
+const admin = createClient(
+  'http://127.0.0.1:54321',
+  'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
+);
+
+const MODEL_URL = 'http://127.0.0.1:8100';
+
+// Letters only, so masking leaves it alone and a log row can still be found by it
+const TAG = `zq${Array.from({ length: 10 }, () =>
+  String.fromCharCode(97 + Math.floor(Math.random() * 26)),
+).join('')}`;
+
+const SOURCE = 'https://metrouni.edu.bd/sites/admission/test-page';
+const REVIEWED = '2026-03-15T06:00:00+06:00';
+const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
+
+const FEES = {
+  key: `${TAG}-fees`,
+  kind: 'admission',
+  topic: 'fees',
+  title_en: 'Undergraduate tuition fees',
+  title_bn: 'স্নাতক টিউশন ফি',
+  body_en:
+    'Undergraduate tuition fees at Metropolitan University.\nTuition fee per credit: Tk 3,250\nAdmission fee: Tk 15,500',
+  body_bn:
+    'মেট্রোপলিটন ইউনিভার্সিটির স্নাতক টিউশন ফি।\nপ্রতি ক্রেডিটের টিউশন ফি: ৩,২৫০ টাকা\nভর্তি ফি: ১৫,৫০০ টাকা',
+  contact: 'accounts@metrouni.edu.bd, Ext. 118',
+};
+
+const LIBRARY = {
+  key: `${TAG}-library`,
+  kind: 'service',
+  topic: 'library',
+  needs_review: true,
+  title_en: 'Library opening hours',
+  title_bn: 'লাইব্রেরি খোলার সময়',
+  body_en:
+    'The Central Library opens from 9:00 am to 8:00 pm, Saturday to Thursday.',
+  body_bn:
+    'কেন্দ্রীয় লাইব্রেরি শনিবার থেকে বৃহস্পতিবার সকাল ৯:০০ থেকে রাত ৮:০০ পর্যন্ত খোলা থাকে।',
+};
+
+const DRAFT = {
+  key: `${TAG}-draft`,
+  kind: 'admission',
+  topic: 'scholarship',
+  title_en: 'Scholarship for GPA 5 holders',
+  title_bn: 'জিপিএ ৫ পাওয়াদের বৃত্তি',
+  body_en: `${TAG} A draft scholarship of 100 percent for GPA 5 holders.`,
+  body_bn: `${TAG} জিপিএ ৫ পাওয়াদের জন্য ১০০ শতাংশ বৃত্তির খসড়া।`,
+};
+
+const PERSON = {
+  key: `${TAG}-person`,
+  kind: 'directory',
+  topic: 'find_teacher',
+  title_en: 'Zubayerul Karimuddin',
+  title_bn: 'জুবায়েরুল করিমউদ্দিন',
+  body_en:
+    'Zubayerul Karimuddin, Software Engineering\nDesignation: Lecturer\nEmail: zubayerul@metrouni.edu.bd',
+  body_bn:
+    'জুবায়েরুল করিমউদ্দিন, সফটওয়্যার ইঞ্জিনিয়ারিং\nপদবি: প্রভাষক\nইমেইল: zubayerul@metrouni.edu.bd',
+};
+
+async function vector(title: string, body: string) {
+  const response = await fetch(`${MODEL_URL}/embed`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: `${title}\n${body}`, kind: 'passage' }),
+  });
+
+  const { vector: values } = await response.json();
+
+  return JSON.stringify(values);
+}
+
+// The same vectors the loader writes, so search meets these rows as it meets real ones
+async function withVectors<T extends typeof FEES | typeof DRAFT>(row: T) {
+  return {
+    ...row,
+    source_url: SOURCE,
+    embedding_en: await vector(row.title_en, row.body_en),
+    embedding_bn: await vector(row.title_bn, row.body_bn),
+  };
+}
+
+// The log tables have no delete grant, on purpose, so tests clear theirs as postgres
+function clearLogs() {
+  const sql = `delete from public.chat_unanswered
+      where message like '%${TAG}%' or message = '${BELOW_THRESHOLD}';
+    delete from public.chat_reports where content_key like '${TAG}%';`;
+
+  execFileSync('docker', [
+    'exec',
+    'supabase_db_ask-mu',
+    'psql',
+    '-U',
+    'postgres',
+    '-q',
+    '-c',
+    sql,
+  ]);
+}
+
+const unanswered = async (marker: string) => {
+  const { data } = await admin
+    .from('chat_unanswered')
+    .select('*')
+    .like('message', `%${marker}%`);
+
+  return data ?? [];
+};
+
+let address = 0;
+
+// A fresh address each time, so the limit of one test or run never reaches another
+async function useFreshAddress(page: Page) {
+  address += 1;
+
+  await page.setExtraHTTPHeaders({
+    'x-forwarded-for': `198.51.${Date.now() % 250}.${address}`,
+  });
+}
+
+async function openChat(page: Page) {
+  await useFreshAddress(page);
+  await page.goto('/chat');
+}
+
+// The send button wakes only once React runs, and typing before that is lost
+async function type(page: Page, text: string) {
+  await expect(async () => {
+    await page.getByTestId('chat-input').fill(text);
+    await expect(page.getByTestId('chat-send')).toBeEnabled({ timeout: 500 });
+  }).toPass();
+}
+
+async function ask(page: Page, text: string): Promise<Locator> {
+  const replies = page.getByTestId('chat-reply');
+  const before = await replies.count();
+
+  await type(page, text);
+  await page.getByTestId('chat-input').press('Enter');
+  await expect(replies).toHaveCount(before + 1);
+
+  return replies.last();
+}
+
+const BANGLA_SCRIPT = /\p{Script=Bengali}/u;
+
+// Scores 0.55 against the fee row. A tag inside it would move the score, so it has none.
+const BELOW_THRESHOLD = 'mess er khoroch koto';
+
+test.describe('Ask MU chat', () => {
+  // The rows meet the real model service, and CI installs no trained models
+  test.skip(Boolean(process.env.CI), 'Needs the model service');
+  test.skip(Boolean(process.env.MODEL_DOWN), 'For a running model service');
+
+  // One at a time: the tests share approved rows and read the same logs
+  test.describe.configure({ mode: 'serial' });
+
+  test.beforeAll(async () => {
+    const { data: users } = await admin.auth.admin.listUsers();
+    const approval = { owner: users.users[0]!.id, last_reviewed_at: REVIEWED };
+
+    const rows = [
+      { ...(await withVectors(FEES)), ...approval },
+      { ...(await withVectors(LIBRARY)), ...approval },
+      { ...(await withVectors(PERSON)), ...approval },
+      await withVectors(DRAFT),
+    ];
+
+    // The rows differ in their columns, and a column one leaves out must keep its default
+    const { error } = await admin
+      .from('content')
+      .insert(rows, { defaultToNull: false });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  });
+
+  test.afterAll(async () => {
+    await admin.from('content').delete().like('key', `${TAG}%`);
+    clearLogs();
+  });
+
+  test('a guest opens chat at the root and starts from an example', async ({
+    page,
+  }) => {
+    await useFreshAddress(page);
+    await page.goto('/');
+    await page.waitForURL('**/chat');
+
+    await expect(page.locator('h1')).toHaveText('What would you like to know?');
+    await expect(page.getByTestId('chat-example')).toHaveCount(4);
+
+    await expect(async () => {
+      await page.getByTestId('chat-example').first().click();
+      await expect(page.getByTestId('chat-person')).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass();
+
+    await expect(page.getByTestId('chat-reply')).toHaveCount(1);
+  });
+
+  test('each language style gets its answer, with source and date', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    await test.step('English', async () => {
+      const reply = await ask(page, 'What are the undergraduate tuition fees?');
+      const answer = reply.getByTestId('chat-answer-text');
+
+      await expect(reply).toHaveAttribute('data-language', 'english');
+      await expect(reply.getByTestId('chat-source')).toHaveAttribute(
+        'href',
+        SOURCE,
+      );
+      await expect(reply.getByTestId('chat-reviewed')).toHaveText(
+        'Last reviewed: 15 March 2026',
+      );
+
+      // innerText keeps the breaks only if they really show on the screen
+      expect(await answer.innerText()).toBe(FEES.body_en);
+
+      await expect(reply.getByTestId('chat-answer-contact')).toContainText(
+        FEES.contact,
+      );
+    });
+
+    await test.step('Bangla', async () => {
+      const reply = await ask(page, 'স্নাতক টিউশন ফি কত?');
+
+      await expect(reply).toHaveAttribute('data-language', 'bangla');
+      expect(await reply.getByTestId('chat-answer-text').innerText()).toBe(
+        FEES.body_bn,
+      );
+      await expect(reply.getByTestId('chat-source')).toHaveText('মূল পেজ');
+      await expect(reply.getByTestId('chat-reviewed')).toContainText('১৫ মার্চ');
+    });
+
+    await test.step('Banglish keeps every figure exact', async () => {
+      const reply = await ask(page, 'undergraduate tuition fee koto?');
+      const text = await reply.getByTestId('chat-answer-text').innerText();
+
+      await expect(reply).toHaveAttribute('data-language', 'banglish');
+      expect(text).not.toMatch(BANGLA_SCRIPT);
+      expect(text).toContain('3,250');
+      expect(text).toContain('15,500');
+      expect(text.split('\n')).toHaveLength(3);
+      await expect(reply.getByTestId('chat-source')).toHaveAttribute(
+        'href',
+        SOURCE,
+      );
+      await expect(reply.getByTestId('chat-reviewed')).toContainText(
+        '15 March 2026',
+      );
+    });
+
+    await expect(page.getByTestId('chat-live')).toContainText('3,250');
+  });
+
+  test('greetings and thanks are fixed replies in the same style', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    await expect(await ask(page, 'hi')).toContainText('Hello! I’m Ask MU');
+    await expect(await ask(page, 'ধন্যবাদ')).toContainText('আপনাকেও ধন্যবাদ');
+    await expect(await ask(page, 'dhonnobad')).toContainText(
+      'Apnakeo dhonnobad',
+    );
+    await expect(await ask(page, 'tumi ke?')).toContainText('Ami Ask MU');
+  });
+
+  test('a low-confidence message gives a contact and logs no identity', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const declined = `${TAG}decline`;
+    const unsure = `${TAG}unsure`;
+
+    await test.step('out of scope is declined and not logged', async () => {
+      const reply = await ask(
+        page,
+        `what is the capital of france ${declined}`,
+      );
+
+      await expect(reply).toContainText('Sorry, I can only help');
+    });
+
+    await test.step('unsure says so and shows a way to ask', async () => {
+      const reply = await ask(
+        page,
+        `${unsure} vbnm 2023-1-60-045 ফোন ০১৭১২ ৩৪৫৬৭৮ a.b@gmail.com`,
+      );
+
+      // Bangla digits make it Bangla script, so the reply is in Bangla
+      await expect(reply).toContainText('নিশ্চিত নই');
+      await expect(
+        reply
+          .getByTestId('chat-contact')
+          .or(reply.locator(`a[href="${UNIVERSITY_CONTACT}"]`)),
+      ).toBeVisible();
+    });
+
+    await expect.poll(() => unanswered(unsure)).toHaveLength(1);
+
+    const [row] = await unanswered(unsure);
+
+    expect(row.reason).toBe('low_confidence');
+    expect(row.message).toBe(`${unsure} vbnm [number] ফোন [number] [email]`);
+    expect(Object.keys(row).sort()).toEqual(
+      ['created_at', 'id', 'language', 'message', 'reason', 'topic'].sort(),
+    );
+
+    // The later message is saved by now, so the earlier one would be too
+    expect(await unanswered(declined)).toHaveLength(0);
+  });
+
+  test('a draft row is never used, until a person approves it', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const question = `Is there a scholarship for GPA 5 holders? ${TAG}`;
+    const reply = await ask(page, question);
+
+    await expect(reply.getByTestId('chat-answer')).toHaveCount(0);
+    await expect(reply).toContainText('not sure');
+    await expect(reply).not.toContainText('100 percent');
+
+    // The same question reaches the row once approved, so the miss above was the draft
+    const { data: users } = await admin.auth.admin.listUsers();
+
+    await admin
+      .from('content')
+      .update({ owner: users.users[0]!.id, last_reviewed_at: REVIEWED })
+      .eq('key', DRAFT.key);
+
+    await expect(
+      (await ask(page, question)).getByTestId('chat-answer'),
+    ).toContainText('100 percent');
+  });
+
+  test('an answer below the threshold falls back to the topic contact', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const reply = await ask(page, BELOW_THRESHOLD);
+
+    await expect(reply.getByTestId('chat-answer')).toHaveCount(0);
+    await expect(reply).toHaveAttribute('data-language', 'banglish');
+    await expect(reply.getByTestId('chat-contact')).toHaveText(FEES.contact);
+
+    await expect.poll(() => unanswered(BELOW_THRESHOLD)).toHaveLength(1);
+
+    const [row] = await unanswered(BELOW_THRESHOLD);
+
+    expect(row).toMatchObject({
+      reason: 'no_match',
+      topic: 'fees',
+      language: 'banglish',
+    });
+  });
+
+  test('a row as close as the answer is offered closed under it, and a far one is not', async ({
+    page,
+  }) => {
+    const close = {
+      ...FEES,
+      key: `${TAG}-fees-close`,
+      title_en: 'Graduate tuition fees',
+      title_bn: 'স্নাতকোত্তর টিউশন ফি',
+      body_en:
+        'Graduate tuition fees at Metropolitan University.\nTuition fee per credit: Tk 4,750\nAdmission fee: Tk 15,500',
+      body_bn:
+        'মেট্রোপলিটন ইউনিভার্সিটির স্নাতকোত্তর টিউশন ফি।\nপ্রতি ক্রেডিটের টিউশন ফি: ৪,৭৫০ টাকা\nভর্তি ফি: ১৫,৫০০ টাকা',
+      contact: null,
+    };
+
+    const far = {
+      ...close,
+      key: `${TAG}-fees-far`,
+      // Scores 0.81 against 0.95 for the answer: above the threshold, outside the margin
+      title_en: 'How to pay fees',
+      title_bn: 'ফি দেওয়ার নিয়ম',
+      body_en:
+        'Fees can be paid at the bank counter or through mobile banking.',
+      body_bn: 'ব্যাংক কাউন্টারে বা মোবাইল ব্যাংকিংয়ে ফি দেওয়া যায়।',
+    };
+
+    const approval = await admin.auth.admin.listUsers().then(({ data }) => ({
+      owner: data.users[0]!.id,
+      last_reviewed_at: REVIEWED,
+    }));
+
+    const { error } = await admin.from('content').insert(
+      [
+        { ...(await withVectors(close)), ...approval },
+        { ...(await withVectors(far)), ...approval },
+      ],
+      { defaultToNull: false },
+    );
+
+    expect(error).toBeNull();
+
+    try {
+      await openChat(page);
+
+      const reply = await ask(page, 'What are the undergraduate tuition fees?');
+
+      await expect(reply.getByTestId('chat-answer').first()).toContainText(
+        'Tk 3,250',
+      );
+
+      const related = reply.getByTestId('chat-related-row');
+
+      await expect(related).toHaveCount(1);
+      await expect(related.locator('summary')).toHaveText(close.title_en);
+      await expect(related.getByText('Tk 4,750')).toBeHidden();
+
+      await related.locator('summary').click();
+
+      await expect(related.getByText('Tk 4,750')).toBeVisible();
+    } finally {
+      await admin.from('content').delete().in('key', [close.key, far.key]);
+    }
+  });
+
+  test('a row flagged as changed answers with the warning', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const reply = await ask(page, 'What are the library opening hours?');
+    const warning = reply.getByTestId('chat-warning');
+
+    await expect(reply.getByTestId('chat-answer-text')).toHaveText(
+      LIBRARY.body_en,
+    );
+    await expect(warning).toContainText('may be out of date');
+    await expect(warning.getByRole('link')).toHaveAttribute('href', SOURCE);
+
+    const bangla = await ask(page, 'লাইব্রেরি কখন খোলা থাকে?');
+
+    await expect(bangla.getByTestId('chat-warning')).toContainText(
+      'পুরনো হতে পারে',
+    );
+  });
+
+  test('the directory finds a person, and says so when it cannot', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const found = await ask(page, 'Zubayerul Karimuddin sir er email koto?');
+
+    // A Banglish message gets the card as written, because a name is never converted
+    await expect(found).toHaveAttribute('data-language', 'banglish');
+    expect(await found.getByTestId('chat-answer-text').innerText()).toBe(
+      PERSON.body_en,
+    );
+
+    const marker = `${TAG}sir`;
+    const missing = await ask(page, `${marker} sir er email koto?`);
+
+    await expect(missing.getByTestId('chat-answer')).toHaveCount(0);
+    await expect(
+      missing.getByRole('link', { name: 'Directory' }),
+    ).toHaveAttribute('href', '/directory');
+
+    await expect.poll(() => unanswered(marker)).toHaveLength(1);
+  });
+
+  test('notices come from the Hub with links and dates', async ({ page }) => {
+    await openChat(page);
+
+    const latest = await ask(page, 'latest notice dekhao');
+    const notices = latest.getByTestId('chat-notice');
+
+    await expect(notices).toHaveCount(3);
+    await expect(notices.first()).toHaveAttribute(
+      'href',
+      /^\/notices\/[0-9a-f-]+$/,
+    );
+    await expect(notices.first()).toContainText(/\d{4}/);
+
+    const search = await ask(page, 'find the notice about holiday');
+
+    await expect(search).toContainText('These notices match');
+    await expect(search.getByTestId('chat-notice').first()).toContainText(
+      /holiday|vacation|closed/i,
+    );
+  });
+
+  test('routine, room, exam and bus are not available yet', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const marker = `${TAG}bus`;
+    const reply = await ask(page, `next bus kokhon ${marker}?`);
+
+    await expect(reply).toContainText('ekhono amar kache nai');
+    await expect(reply.getByRole('link', { name: 'Notice' })).toHaveAttribute(
+      'href',
+      '/notices',
+    );
+
+    await expect.poll(() => unanswered(marker)).toHaveLength(1);
+  });
+
+  test('Shift+Enter makes a new line and Enter sends', async ({ page }) => {
+    await openChat(page);
+
+    const input = page.getByTestId('chat-input');
+
+    await type(page, 'hello');
+    await input.press('Shift+Enter');
+    await input.pressSequentially('there');
+
+    await expect(input).toHaveValue('hello\nthere');
+    await expect(page.getByTestId('chat-person')).toHaveCount(0);
+
+    await input.press('Enter');
+
+    await expect(page.getByTestId('chat-reply')).toHaveCount(1);
+    await expect(input).toHaveValue('');
+    expect(await page.getByTestId('chat-person').innerText()).toBe(
+      'hello\nthere',
+    );
+
+    // History lives in the page and nowhere else
+    await page.reload();
+    await expect(page.getByTestId('chat-person')).toHaveCount(0);
+  });
+
+  test('a reply on its way shows as pending', async ({ page }) => {
+    await openChat(page);
+
+    await page.route('**/chat', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+
+    await type(page, 'hi');
+    await page.getByTestId('chat-input').press('Enter');
+
+    await expect(page.getByTestId('chat-pending')).toBeVisible();
+    await expect(page.getByTestId('chat-live')).toHaveText(
+      'Ask MU is replying',
+    );
+    await expect(page.getByTestId('chat-reply')).toHaveCount(1);
+    await expect(page.getByTestId('chat-pending')).toHaveCount(0);
+  });
+
+  test('a message over 500 characters is refused and kept', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const count = page.getByTestId('chat-count');
+    const long = `${TAG} ${'What are the tuition fees? '.repeat(20)}`.slice(
+      0,
+      501,
+    );
+
+    await type(page, long.slice(0, 500));
+    await expect(count).toBeVisible();
+    await expect(count).toHaveText('500 of 500 characters');
+
+    const reply = await ask(page, long);
+
+    await expect(reply).toContainText('within 500 characters');
+    await expect(page.getByTestId('chat-input')).toHaveValue(long);
+    expect(await unanswered(long.slice(0, 50))).toHaveLength(0);
+  });
+
+  test('the 31st message in a minute is refused', async ({ page }) => {
+    await openChat(page);
+
+    for (let sent = 1; sent <= 30; sent += 1) {
+      await expect(await ask(page, 'hi')).toContainText('Hello! I’m Ask MU');
+    }
+
+    await expect(await ask(page, 'hi')).toContainText('too quickly');
+  });
+
+  test('for a signed-in person the limit follows them, whatever the address', async ({
+    page,
+  }) => {
+    // A new person each run, because a run has no way to clear the last one's count
+    const account = new AccountsPageObject(page);
+    const email = account.auth.createRandomEmail();
+
+    await account.auth.bootstrapUser({ email, name: 'Tester' });
+    await account.auth.loginAsUser({ email });
+    await openChat(page);
+
+    for (let sent = 1; sent <= 30; sent += 1) {
+      await useFreshAddress(page);
+      await expect(await ask(page, 'hi')).toContainText('Hello! I’m Ask MU');
+    }
+
+    await useFreshAddress(page);
+    await expect(await ask(page, 'hi')).toContainText('too quickly');
+  });
+
+  test('a wrong-answer report is saved with no identity', async ({ page }) => {
+    await openChat(page);
+
+    const reply = await ask(
+      page,
+      'What are the undergraduate tuition fees? My ID is 2023-1-60-045',
+    );
+
+    await reply.getByTestId('chat-report').click();
+    await expect(reply.getByRole('status')).toHaveText('Reported. Thank you.');
+
+    const { data } = await admin
+      .from('chat_reports')
+      .select('*')
+      .eq('content_key', FEES.key);
+
+    expect(data).toHaveLength(1);
+    expect(Object.keys(data![0]).sort()).toEqual(
+      ['answer', 'content_key', 'created_at', 'id', 'message'].sort(),
+    );
+    expect(data![0].message).toBe(
+      'What are the undergraduate tuition fees? My ID is [number]',
+    );
+    expect(data![0].answer).toContain('Tuition fee per credit');
+  });
+});
+
+// Run once by hand: start the web app with MODEL_URL on a closed port, and set MODEL_DOWN
+test.describe('Ask MU chat with the model service down', () => {
+  test.skip(
+    !process.env.MODEL_DOWN,
+    'Needs the web app on a closed model port',
+  );
+
+  test.afterAll(clearLogs);
+
+  test('a message still gets a reply, in its script, and is logged', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const marker = `${TAG}down`;
+    const reply = await ask(page, `${marker} ভর্তির ফি কত?`);
+
+    await expect(reply).toHaveAttribute('data-language', 'bangla');
+    await expect(reply).toContainText('এখন উত্তর দিতে পারছি না');
+
+    for (const name of ['ভর্তি', 'সেবা', 'ডিরেক্টরি', 'নোটিশ']) {
+      await expect(reply.getByRole('link', { name })).toBeVisible();
+    }
+
+    await expect.poll(() => unanswered(marker)).toHaveLength(1);
+
+    const [row] = await unanswered(marker);
+
+    expect(row.reason).toBe('service_down');
+
+    const english = await ask(page, `${marker} what are the fees?`);
+
+    await expect(english).toContainText('এখন উত্তর দিতে পারছি না');
+  });
+});

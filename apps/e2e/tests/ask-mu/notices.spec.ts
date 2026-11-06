@@ -73,8 +73,7 @@ test.describe('Notice Hub', () => {
   test('a guest browses, searches and filters without signing in', async ({
     page,
   }) => {
-    await page.goto('/');
-    await page.waitForURL('**/notices');
+    await page.goto('/notices');
 
     const all = await total(page);
 
