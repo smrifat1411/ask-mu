@@ -130,6 +130,31 @@ class Loading(ContentTest):
         self.assertEqual(content.load(self.conn, lines(row())), {"same": 1})
         self.assertIsNotNone(self.state("loader-test-other")[0])
 
+    def test_a_row_edited_in_the_app_is_kept(self):
+        content.load(self.conn, lines(row()))
+        self.as_postgres(
+            "update public.content set body_en = 'Edited.', edited_at = now() "
+            "where key = 'loader-test-fees' returning 1"
+        )
+        changed = row(body_en="Admission fee: Tk 26,000.", body_bn="ভর্তি ফি: ২৬,০০০ টাকা।")
+        self.assertEqual(content.load(self.conn, lines(changed)), {"kept": 1})
+        self.assertEqual(self.field("body_en"), "Edited.")
+
+    def test_a_change_is_audited_with_the_changed_fields_only(self):
+        content.load(self.conn, lines(row()))
+        content.load(self.conn, lines(row(contact="admission@metrouni.edu.bd")))
+        self.assertEqual(
+            self.as_postgres(
+                "select actor, old_value, new_value from public.audit_log "
+                "where action = 'content.change' and entity_id = 'loader-test-fees'"
+            ),
+            (
+                None,
+                {"contact": "info@metrouni.edu.bd"},
+                {"contact": "admission@metrouni.edu.bd"},
+            ),
+        )
+
     def test_a_bad_row_is_refused_and_the_others_load(self):
         bad = row("loader-test-bad", body_bn="ভর্তি ফি: ২৬,০০০ টাকা।")
         with mock.patch("sys.stderr", new_callable=io.StringIO) as log:

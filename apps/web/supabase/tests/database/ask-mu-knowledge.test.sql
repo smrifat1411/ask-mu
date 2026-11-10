@@ -213,8 +213,8 @@ select lives_ok(
   $$ delete from auth.users where email = 'kleaver@test.com' $$,
   'a person who approved a row can still delete their account');
 select is(
-  (select row(last_reviewed_at, owner)::text from public.content where key = 'k-orphan'), '(,)',
-  'the row goes back to draft, because approved content needs an owner');
+  (select owner from public.content where key = 'k-orphan'), tests.get_supabase_uid('kadmin'),
+  'the row passes to the other approved admin and stays public (Batch 8 handover)');
 
 -- ---- The collector reaches what its jobs need ------------------------------------
 select ok(has_column_privilege('ask_mu_collector', 'public.content', 'body_bn', 'update'), 'a collector can load text');

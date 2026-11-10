@@ -5,7 +5,8 @@
 Safe to repeat: rows match by key, and a row that did not change is not touched. Changed
 text goes back to draft, because the person approved the old text. The database does that
 itself, so this role never writes last_reviewed_at or owner, and nothing here can approve
-a row. A key missing from the files is left alone.
+a row. A key missing from the files is left alone, and so is a row edited in the app: the
+edit wins, and the run reports it as kept.
 
 A row with no vector is not searchable, and the next run fills it, so a model outage
 never stops loading.
@@ -36,13 +37,14 @@ UPSERT = f"""
     values (%(key)s, {", ".join(f"%({name})s" for name in FIELDS)})
     on conflict (key) do update
     set {", ".join(f"{name} = excluded.{name}" for name in FIELDS)}
-    where ({", ".join(f"content.{name}" for name in FIELDS)})
+    where content.edited_at is null
+      and ({", ".join(f"content.{name}" for name in FIELDS)})
       is distinct from ({", ".join(f"excluded.{name}" for name in FIELDS)})
 """
 
 
 def load(conn, rows) -> Counter:
-    known = {row[0] for row in conn.execute("select key from public.content")}
+    known = dict(conn.execute("select key, edited_at is not null from public.content"))
     counts = Counter()
     seen = set()
     for name, number, row in rows:
@@ -61,9 +63,10 @@ def load(conn, rows) -> Counter:
             "tags": row.get("tags") or [],
         }
         written = conn.execute(UPSERT, values).rowcount
-        counts[
-            "same" if not written else "changed" if row["key"] in known else "new"
-        ] += 1
+        if written:
+            counts["changed" if row["key"] in known else "new"] += 1
+        else:
+            counts["kept" if known.get(row["key"]) else "same"] += 1
     return counts
 
 

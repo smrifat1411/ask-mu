@@ -56,28 +56,32 @@ select throws_ok(
   '42501', null, 'a user cannot write their own profile directly');
 
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('admin', 'cse', '222-115-001', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('admin', 'cse', '222-115-001', '58', p_consent => true) $$,
   'ask_mu_invalid_input', 'admin cannot be claimed at onboarding');
 
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('class_rep', 'cse', '222-115-001', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('class_rep', 'cse', '222-115-001', '58', p_consent => true) $$,
   'ask_mu_invalid_input', 'class_rep cannot be claimed at onboarding');
 
 -- ---- Onboarding validation -------------------------------------------------
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'cse', 'x', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', 'x', '58', p_consent => true) $$,
   'ask_mu_invalid_input', 'a malformed Student ID is refused');
 
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-001', '58th') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-001', '58th', p_consent => true) $$,
   'ask_mu_invalid_input', 'a malformed batch is refused');
 
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('student', null, '222-115-001', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('student', null, '222-115-001', '58', p_consent => true) $$,
   'ask_mu_invalid_input', 'a student needs a department');
 
-select lives_ok(
+select throws_ok(
   $$ select public.ask_mu_submit_onboarding('student', 'cse', ' 222-115-abc ', ' 58 ') $$,
+  'ask_mu_consent_required', 'onboarding without consent is refused (NFR-PRV-01)');
+
+select lives_ok(
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', ' 222-115-abc ', ' 58 ', p_consent => true) $$,
   'a student can submit onboarding');
 
 select row_eq(
@@ -85,8 +89,12 @@ select row_eq(
   row ('student'::public.ask_mu_role, 'pending'::public.ask_mu_profile_status, '222-115-ABC'::text, '58'::text),
   'onboarding leaves the student pending, with a normalised ID and batch');
 
+select ok(
+  (select consented_at is not null from public.ask_mu_profiles where account_id = auth.uid()),
+  'onboarding records when consent was given');
+
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'eee', '222-115-ABC', '10') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'eee', '222-115-ABC', '10', p_consent => true) $$,
   'ask_mu_already_submitted', 'details cannot change while a review is open');
 
 -- ---- Pending means guest access only (FR-ACC-06) ---------------------------
@@ -148,7 +156,7 @@ select is(
 -- ---- One Student ID, one account (FR-ACC-05) -------------------------------
 select tests.authenticate_as('squatter');
 select lives_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-abc', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-abc', '58', p_consent => true) $$,
   'a pending claim does not lock an ID, so a squatter cannot block the real student');
 
 select tests.authenticate_as('rep58');
@@ -168,16 +176,16 @@ select lives_ok(
 select tests.authenticate_as('stu');
 select is(public.ask_mu_my_role(), 'student'::public.ask_mu_role, 'an approved student has their role');
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('teacher', 'cse') $$,
+  $$ select public.ask_mu_submit_onboarding('teacher', 'cse', p_consent => true) $$,
   'ask_mu_already_submitted', 'an approved user cannot re-onboard into another role');
 
 -- ---- A rejected user can try again -----------------------------------------
 select tests.authenticate_as('squatter');
 select throws_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-ABC', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-ABC', '58', p_consent => true) $$,
   'ask_mu_student_id_taken', 'an approved ID cannot be claimed at onboarding');
 select lives_ok(
-  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-999', '58') $$,
+  $$ select public.ask_mu_submit_onboarding('student', 'cse', '222-115-999', '58', p_consent => true) $$,
   'a rejected user can submit again');
 select is(
   (select status from public.ask_mu_profiles where account_id = auth.uid()), 'pending'::public.ask_mu_profile_status,
@@ -185,7 +193,7 @@ select is(
 
 -- ---- Non-students are admin only -------------------------------------------
 select tests.authenticate_as('joining_teacher');
-select lives_ok($$ select public.ask_mu_submit_onboarding('teacher', 'cse') $$, 'a teacher can submit onboarding');
+select lives_ok($$ select public.ask_mu_submit_onboarding('teacher', 'cse', p_consent => true) $$, 'a teacher can submit onboarding');
 select is(public.ask_mu_is_staff(), false, 'a claimed teacher role gives no power until approved');
 
 select tests.authenticate_as('teacher_cse');

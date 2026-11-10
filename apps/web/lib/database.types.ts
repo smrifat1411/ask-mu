@@ -69,8 +69,10 @@ export type Database = {
           account_id: string
           approved_by: string | null
           batch: string | null
+          consented_at: string | null
           created_at: string | null
           department: Database["public"]["Enums"]["ask_mu_department"] | null
+          office: string | null
           onboarded_at: string | null
           role: Database["public"]["Enums"]["ask_mu_role"]
           status: Database["public"]["Enums"]["ask_mu_profile_status"]
@@ -81,8 +83,10 @@ export type Database = {
           account_id: string
           approved_by?: string | null
           batch?: string | null
+          consented_at?: string | null
           created_at?: string | null
           department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          office?: string | null
           onboarded_at?: string | null
           role?: Database["public"]["Enums"]["ask_mu_role"]
           status?: Database["public"]["Enums"]["ask_mu_profile_status"]
@@ -93,8 +97,10 @@ export type Database = {
           account_id?: string
           approved_by?: string | null
           batch?: string | null
+          consented_at?: string | null
           created_at?: string | null
           department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          office?: string | null
           onboarded_at?: string | null
           role?: Database["public"]["Enums"]["ask_mu_role"]
           status?: Database["public"]["Enums"]["ask_mu_profile_status"]
@@ -151,6 +157,7 @@ export type Database = {
           created_at: string
           id: string
           message: string
+          status: string
         }
         Insert: {
           answer?: string | null
@@ -158,6 +165,7 @@ export type Database = {
           created_at?: string
           id?: string
           message: string
+          status?: string
         }
         Update: {
           answer?: string | null
@@ -165,11 +173,13 @@ export type Database = {
           created_at?: string
           id?: string
           message?: string
+          status?: string
         }
         Relationships: []
       }
       chat_unanswered: {
         Row: {
+          assigned_topic: string | null
           created_at: string
           id: string
           language: string | null
@@ -178,6 +188,7 @@ export type Database = {
           topic: string | null
         }
         Insert: {
+          assigned_topic?: string | null
           created_at?: string
           id?: string
           language?: string | null
@@ -186,6 +197,7 @@ export type Database = {
           topic?: string | null
         }
         Update: {
+          assigned_topic?: string | null
           created_at?: string
           id?: string
           language?: string | null
@@ -201,6 +213,7 @@ export type Database = {
           body_en: string | null
           contact: string | null
           created_at: string | null
+          edited_at: string | null
           embedding_bn: string | null
           embedding_en: string | null
           id: string
@@ -210,6 +223,7 @@ export type Database = {
           needs_review: boolean
           office: string | null
           owner: string | null
+          rejected_at: string | null
           search_text: string | null
           source_changed_at: string | null
           source_checked_at: string | null
@@ -227,6 +241,7 @@ export type Database = {
           body_en?: string | null
           contact?: string | null
           created_at?: string | null
+          edited_at?: string | null
           embedding_bn?: string | null
           embedding_en?: string | null
           id?: string
@@ -236,6 +251,7 @@ export type Database = {
           needs_review?: boolean
           office?: string | null
           owner?: string | null
+          rejected_at?: string | null
           search_text?: string | null
           source_changed_at?: string | null
           source_checked_at?: string | null
@@ -253,6 +269,7 @@ export type Database = {
           body_en?: string | null
           contact?: string | null
           created_at?: string | null
+          edited_at?: string | null
           embedding_bn?: string | null
           embedding_en?: string | null
           id?: string
@@ -262,6 +279,7 @@ export type Database = {
           needs_review?: boolean
           office?: string | null
           owner?: string | null
+          rejected_at?: string | null
           search_text?: string | null
           source_changed_at?: string | null
           source_checked_at?: string | null
@@ -439,10 +457,44 @@ export type Database = {
       ask_mu_admin_update_profile: {
         Args: {
           p_account_id: string
+          p_office?: string
           p_role?: Database["public"]["Enums"]["ask_mu_role"]
           p_status?: Database["public"]["Enums"]["ask_mu_profile_status"]
         }
         Returns: undefined
+      }
+      ask_mu_admin_users: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string }
+        Returns: {
+          account_id: string
+          batch: string
+          created_at: string
+          department: Database["public"]["Enums"]["ask_mu_department"]
+          email: string
+          name: string
+          office: string
+          role: Database["public"]["Enums"]["ask_mu_role"]
+          status: Database["public"]["Enums"]["ask_mu_profile_status"]
+          student_id: string
+        }[]
+      }
+      ask_mu_assign_unanswered: {
+        Args: { p_id: string; p_topic: string }
+        Returns: undefined
+      }
+      ask_mu_audit_entries: {
+        Args: { p_before?: number; p_limit?: number }
+        Returns: {
+          action: string
+          actor_email: string
+          actor_name: string
+          created_at: string
+          entity: string
+          entity_id: string
+          id: number
+          new_value: Json
+          old_value: Json
+        }[]
       }
       ask_mu_can_post_notice: { Args: never; Returns: boolean }
       ask_mu_can_review: {
@@ -451,8 +503,67 @@ export type Database = {
         }
         Returns: boolean
       }
+      ask_mu_can_review_content: {
+        Args: { p_office: string }
+        Returns: boolean
+      }
+      ask_mu_can_verify_notice: {
+        Args: { p_department: Database["public"]["Enums"]["ask_mu_department"] }
+        Returns: boolean
+      }
+      ask_mu_content_offices: { Args: never; Returns: string[] }
+      ask_mu_edit_content: {
+        Args: {
+          p_body_bn: string
+          p_body_en: string
+          p_contact?: string
+          p_key: string
+          p_title_bn: string
+          p_title_en: string
+          p_vector_bn?: string
+          p_vector_en?: string
+        }
+        Returns: undefined
+      }
       ask_mu_is_admin: { Args: never; Returns: boolean }
       ask_mu_is_staff: { Args: never; Returns: boolean }
+      ask_mu_lock_content_for_review: {
+        Args: { p_key: string }
+        Returns: {
+          body_bn: string | null
+          body_en: string | null
+          contact: string | null
+          created_at: string | null
+          edited_at: string | null
+          embedding_bn: string | null
+          embedding_en: string | null
+          id: string
+          key: string | null
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at: string | null
+          needs_review: boolean
+          office: string | null
+          owner: string | null
+          rejected_at: string | null
+          search_text: string | null
+          source_changed_at: string | null
+          source_checked_at: string | null
+          source_hash: string | null
+          source_url: string | null
+          tags: string[]
+          title_bn: string | null
+          title_en: string | null
+          topic: string | null
+          trust: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "content"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       ask_mu_my_role: {
         Args: never
         Returns: Database["public"]["Enums"]["ask_mu_role"]
@@ -482,6 +593,8 @@ export type Database = {
         }[]
       }
       ask_mu_purge_chat_logs: { Args: never; Returns: number }
+      ask_mu_reject_content: { Args: { p_key: string }; Returns: undefined }
+      ask_mu_reject_notice: { Args: { p_id: string }; Returns: string }
       ask_mu_review_content: { Args: { p_key: string }; Returns: undefined }
       ask_mu_review_profile: {
         Args: { p_account_id: string; p_approve: boolean }
@@ -523,6 +636,29 @@ export type Database = {
           topic: string
         }[]
       }
+      ask_mu_set_report_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: undefined
+      }
+      ask_mu_source_health: {
+        Args: never
+        Returns: {
+          behind: boolean
+          forwarded: boolean
+          id: string
+          is_active: boolean
+          item_count: number
+          kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          last_error: string
+          last_failure_at: string
+          last_success_at: string
+          name: string
+        }[]
+      }
+      ask_mu_source_is_behind: {
+        Args: { p_source: Database["public"]["Tables"]["sources"]["Row"] }
+        Returns: boolean
+      }
       ask_mu_sources_behind: {
         Args: never
         Returns: {
@@ -533,12 +669,41 @@ export type Database = {
       ask_mu_submit_onboarding: {
         Args: {
           p_batch?: string
+          p_consent?: boolean
           p_department?: Database["public"]["Enums"]["ask_mu_department"]
           p_role: Database["public"]["Enums"]["ask_mu_role"]
           p_student_id?: string
         }
         Returns: undefined
       }
+      ask_mu_unverified_notices: {
+        Args: never
+        Returns: {
+          attachment_url: string | null
+          batch: string | null
+          body: string | null
+          category: Database["public"]["Enums"]["ask_mu_notice_category"]
+          content_hash: string | null
+          created_at: string | null
+          created_by: string | null
+          created_by_role: Database["public"]["Enums"]["ask_mu_role"] | null
+          department: Database["public"]["Enums"]["ask_mu_department"] | null
+          id: string
+          original_url: string | null
+          published_at: string | null
+          search_text: string | null
+          title: string
+          trust: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notices"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      ask_mu_verify_notice: { Args: { p_id: string }; Returns: undefined }
     }
     Enums: {
       ask_mu_content_kind:
