@@ -51,19 +51,19 @@ services:
       - caddy-config:/config
     networks: [default, coolify]
     labels:
-      traefik.enable: 'true'
-      traefik.docker.network: coolify
-      traefik.http.middlewares.askmu-https.redirectscheme.scheme: https
-      traefik.http.middlewares.askmu-https.redirectscheme.permanent: 'true'
-      traefik.http.routers.askmu-http.rule: Host(`${DOMAIN}`)
-      traefik.http.routers.askmu-http.entrypoints: http
-      traefik.http.routers.askmu-http.middlewares: askmu-https
-      traefik.http.routers.askmu.rule: Host(`${DOMAIN}`)
-      traefik.http.routers.askmu.entrypoints: https
-      traefik.http.routers.askmu.tls: 'true'
-      traefik.http.routers.askmu.tls.certresolver: letsencrypt
-      traefik.http.routers.askmu.service: askmu
-      traefik.http.services.askmu.loadbalancer.server.port: '80'
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=coolify'
+      - 'traefik.http.middlewares.askmu-https.redirectscheme.scheme=https'
+      - 'traefik.http.middlewares.askmu-https.redirectscheme.permanent=true'
+      - 'traefik.http.routers.askmu-http.rule=Host(`${DOMAIN}`)'
+      - 'traefik.http.routers.askmu-http.entrypoints=http'
+      - 'traefik.http.routers.askmu-http.middlewares=askmu-https'
+      - 'traefik.http.routers.askmu.rule=Host(`${DOMAIN}`)'
+      - 'traefik.http.routers.askmu.entrypoints=https'
+      - 'traefik.http.routers.askmu.tls=true'
+      - 'traefik.http.routers.askmu.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.askmu.service=askmu'
+      - 'traefik.http.services.askmu.loadbalancer.server.port=80'
 
   web:
     build:
@@ -218,17 +218,17 @@ services:
     # Studio's own domain comes straight here; the gateway asks for the dashboard login
     networks: [default, coolify]
     labels:
-      traefik.enable: 'true'
-      traefik.docker.network: coolify
-      traefik.http.routers.askmu-studio-http.rule: Host(`studio.${DOMAIN}`)
-      traefik.http.routers.askmu-studio-http.entrypoints: http
-      traefik.http.routers.askmu-studio-http.middlewares: askmu-https
-      traefik.http.routers.askmu-studio.rule: Host(`studio.${DOMAIN}`)
-      traefik.http.routers.askmu-studio.entrypoints: https
-      traefik.http.routers.askmu-studio.tls: 'true'
-      traefik.http.routers.askmu-studio.tls.certresolver: letsencrypt
-      traefik.http.routers.askmu-studio.service: askmu-studio
-      traefik.http.services.askmu-studio.loadbalancer.server.port: '8000'
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=coolify'
+      - 'traefik.http.routers.askmu-studio-http.rule=Host(`studio.${DOMAIN}`)'
+      - 'traefik.http.routers.askmu-studio-http.entrypoints=http'
+      - 'traefik.http.routers.askmu-studio-http.middlewares=askmu-https'
+      - 'traefik.http.routers.askmu-studio.rule=Host(`studio.${DOMAIN}`)'
+      - 'traefik.http.routers.askmu-studio.entrypoints=https'
+      - 'traefik.http.routers.askmu-studio.tls=true'
+      - 'traefik.http.routers.askmu-studio.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.askmu-studio.service=askmu-studio'
+      - 'traefik.http.services.askmu-studio.loadbalancer.server.port=8000'
 
   auth:
     image: public.ecr.aws/supabase/gotrue:v2.191.0
