@@ -121,7 +121,7 @@ Test it monthly (NFR-REC-03); it leaves the live stack alone:
 sh restore-test.sh
 ```
 
-It takes a backup now, restores it into a throwaway stack, compares every table's row count and the number of files, prints `PASS` or `FAIL` and how long it took, and removes the throwaway stack.
+It takes a backup now, restores it into a throwaway stack, compares every table's row count and the number of files with what the backup holds, prints `PASS` or `FAIL` and how long it took, and removes the throwaway stack. It compares with the backup rather than the live database because collectors and chat keep writing while it runs.
 
 A real restore, after losing the database (RTO target: 4 hours). These are the steps `restore-test.sh` runs, on the live names:
 

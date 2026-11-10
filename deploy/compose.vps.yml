@@ -17,6 +17,7 @@ services:
       traefik.enable: 'true'
       traefik.docker.network: coolify
       traefik.http.middlewares.askmu-https.redirectscheme.scheme: https
+      traefik.http.middlewares.askmu-https.redirectscheme.permanent: 'true'
       traefik.http.routers.askmu-http.rule: Host(`${DOMAIN}`)
       traefik.http.routers.askmu-http.entrypoints: http
       traefik.http.routers.askmu-http.middlewares: askmu-https

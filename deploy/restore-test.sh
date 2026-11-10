@@ -1,8 +1,10 @@
 #!/bin/sh
 # Tested restore (NFR-REC-03), before release and then monthly: sh restore-test.sh
 # Takes a backup now, restores it into a throwaway stack beside the live one, compares
-# every table's row count and the number of stored files, and prints how long the
-# restore took. The throwaway stack and its volumes are removed at the end.
+# every table's row count and the number of stored files with what the backup holds, and
+# prints how long the restore took. The throwaway stack and its volumes are removed at
+# the end. It compares with the backup, not the live database: collectors and chat keep
+# writing on a live server, so the live counts move on while the test runs.
 set -eu
 cd "$(dirname "$0")"
 live="docker compose"
@@ -18,14 +20,23 @@ counts() {
     from information_schema.tables
     where table_schema in ('public', 'auth', 'storage') and table_type = 'BASE TABLE'
       and table_name not in ('schema_migrations', 'migrations')
-    order by 1"
+    order by 1" | LC_ALL=C sort
+}
+
+# Rows per table inside the dump: pg_restore prints each table's data as one COPY block,
+# one line per row, ending with \.
+backup_counts() {
+  docker run --rm -v askmu_backups:/backups:ro "$image" pg_restore --data-only -f - "$1.dump" |
+    awk '/^COPY / { table = $2; rows = 0; inside = 1; next }
+      inside && /^\\\.$/ { print table, rows; inside = 0; next }
+      inside { rows++ }' | LC_ALL=C sort
 }
 
 $live exec -T backup sh /scripts/backup.sh now
 backup=$($live exec -T backup sh -c 'ls /backups/*.dump | sort | tail -1')
 backup=${backup%.dump}
-counts "$live" > /tmp/askmu-live-counts
-live_files=$($live exec -T backup find /storage -type f | wc -l)
+backup_counts "$backup" > /tmp/askmu-backup-counts
+backup_files=$(docker run --rm -v askmu_backups:/backups:ro "$image" tar -tzf "$backup.files.tar.gz" | grep -vc '/$' || true)
 
 start=$(date +%s)
 $scratch up -d --wait db auth storage
@@ -39,13 +50,13 @@ seconds=$(( $(date +%s) - start ))
 counts "$scratch" > /tmp/askmu-restored-counts
 restored_files=$(docker run --rm -v askmu-restore-test_storage:/storage "$image" find /storage -type f | wc -l)
 
-echo "Tables: $(wc -l < /tmp/askmu-live-counts) live, $(wc -l < /tmp/askmu-restored-counts) restored"
-echo "Rows: $(awk '{s+=$2} END {print s}' /tmp/askmu-live-counts) live, $(awk '{s+=$2} END {print s}' /tmp/askmu-restored-counts) restored"
-echo "Files: $live_files live, $restored_files restored"
+echo "Tables: $(wc -l < /tmp/askmu-backup-counts) in the backup, $(wc -l < /tmp/askmu-restored-counts) restored"
+echo "Rows: $(awk '{s+=$2} END {print s}' /tmp/askmu-backup-counts) in the backup, $(awk '{s+=$2} END {print s}' /tmp/askmu-restored-counts) restored"
+echo "Files: $backup_files in the backup, $restored_files restored"
 echo "Restore took ${seconds}s"
-if diff /tmp/askmu-live-counts /tmp/askmu-restored-counts && [ "$live_files" -eq "$restored_files" ]; then
-  echo "PASS: the restore matches the live data"
+if diff /tmp/askmu-backup-counts /tmp/askmu-restored-counts && [ "$backup_files" -eq "$restored_files" ]; then
+  echo "PASS: the restore matches the backup"
 else
-  echo "FAIL: the restore differs (lines above: < live, > restored)"
+  echo "FAIL: the restore differs (lines above: < backup, > restored)"
   exit 1
 fi
