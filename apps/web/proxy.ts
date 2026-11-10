@@ -27,11 +27,28 @@ const getUser = (request: NextRequest, response: NextResponse) => {
 };
 
 export default async function proxy(request: NextRequest) {
+  const secureHeaders = await createSecureHeaders();
+
+  // Next.js finds the nonce in the request's policy and puts it on its own scripts, and
+  // the layout reads x-nonce. next-intl copies the request headers when it forwards, so
+  // both go on the request before it runs.
+  if (secureHeaders) {
+    for (const name of ['content-security-policy', 'x-nonce']) {
+      const value = secureHeaders.get(name);
+
+      if (value) {
+        request.headers.set(name, value);
+      }
+    }
+  }
+
   // run next-intl middleware first to get the i18n-aware response
   const response = handleI18nRouting(request);
 
-  // apply secure headers on top of the i18n response
-  const secureHeadersResponse = await createResponseWithSecureHeaders(response);
+  // the browser gets every security header on the i18n response
+  for (const [key, value] of secureHeaders?.entries() ?? []) {
+    response.headers.set(key, value);
+  }
 
   // set a unique request ID for each request
   // this helps us log and trace requests
@@ -42,10 +59,7 @@ export default async function proxy(request: NextRequest) {
 
   // if a pattern handler exists, call it
   if (handlePattern) {
-    const patternHandlerResponse = await handlePattern(
-      request,
-      secureHeadersResponse,
-    );
+    const patternHandlerResponse = await handlePattern(request, response);
 
     // if a pattern handler returns a response, return it
     if (patternHandlerResponse) {
@@ -56,15 +70,12 @@ export default async function proxy(request: NextRequest) {
   // append the action path to the request headers
   // which is useful for knowing the action path in server actions
   if (isServerAction(request)) {
-    secureHeadersResponse.headers.set(
-      'x-action-path',
-      request.nextUrl.pathname,
-    );
+    response.headers.set('x-action-path', request.nextUrl.pathname);
   }
 
   // if no pattern handler returned a response,
   // return the session response
-  return secureHeadersResponse;
+  return response;
 }
 
 function isServerAction(request: NextRequest) {
@@ -173,27 +184,16 @@ function setRequestId(request: Request) {
 }
 
 /**
- * @name createResponseWithSecureHeaders
- * @description Create a middleware with enhanced headers applied (if applied).
- * This is disabled by default. To enable set ENABLE_STRICT_CSP=true
+ * Content Security Policy with a nonce, plus the other security headers (NFR-SEC-07).
+ * On unless ENABLE_STRICT_CSP=false, so a missing setting can never turn them off.
  */
-async function createResponseWithSecureHeaders(response: NextResponse) {
-  const enableStrictCsp = process.env.ENABLE_STRICT_CSP ?? 'false';
-
-  // we disable ENABLE_STRICT_CSP by default
-  if (enableStrictCsp === 'false') {
-    return response;
+async function createSecureHeaders() {
+  if (process.env.ENABLE_STRICT_CSP === 'false') {
+    return null;
   }
 
   const { createCspResponse } = await import('./lib/create-csp-response');
   const cspResponse = await createCspResponse();
 
-  // set the CSP headers on the i18n response
-  if (cspResponse) {
-    for (const [key, value] of cspResponse.headers.entries()) {
-      response.headers.set(key, value);
-    }
-  }
-
-  return response;
+  return cspResponse?.headers ?? null;
 }

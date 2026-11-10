@@ -16,7 +16,12 @@ export const deletePersonalAccountAction = authActionClient
       await getSupabaseServerAdminClient().auth.admin.deleteUser(user.id);
 
     if (error) {
-      console.error({ name: 'account.delete', userId: user.id, error });
+      // No user id or email in logs (NFR-OPS-02)
+      console.error({
+        name: 'account.delete',
+        status: error.status,
+        message: error.message,
+      });
 
       throw new Error('Could not delete account', { cause: error });
     }
