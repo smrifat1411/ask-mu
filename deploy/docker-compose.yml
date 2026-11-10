@@ -151,7 +151,10 @@ services:
 
   # One shot: applies new migrations, then exits. The app and collectors wait for it.
   migrate:
-    image: public.ecr.aws/supabase/postgres:17.6.1.139
+    build:
+      context: ..
+      dockerfile: deploy/migrate.Dockerfile
+    image: askmu-migrate
     restart: 'no'
     logging: *logging
     depends_on:
@@ -163,10 +166,6 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       COLLECTOR_DB_PASSWORD: ${COLLECTOR_DB_PASSWORD}
     healthcheck: { disable: true }
-    entrypoint: ['sh', '/scripts/migrate.sh']
-    volumes:
-      - ./migrate.sh:/scripts/migrate.sh:ro
-      - ../apps/web/supabase/migrations:/migrations:ro
 
   # ---- Supabase ------------------------------------------------------------------
 
