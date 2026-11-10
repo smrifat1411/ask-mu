@@ -5,7 +5,7 @@
 # proxy, no certificate and no Traefik route. Collectors, monitor and backup do not run.
 # Server-side calls skip Traefik, Caddy and TLS here, a few milliseconds the live site pays.
 #
-#   lt="docker compose -p askmu-loadtest -f docker-compose.yml -f compose.loadtest.yml"
+#   lt="docker compose -p askmu-loadtest -f docker-compose.yaml -f compose.loadtest.yml"
 #   $lt build web && $lt up -d web     (only web: the other images are the live ones)
 #   ...restore a backup, approve every row, run k6 (load-test.js) on askmu-loadtest_default...
 #   $lt down -v && docker rmi askmu-web:loadtest

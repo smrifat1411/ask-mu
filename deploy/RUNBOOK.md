@@ -38,10 +38,10 @@ The Coolify application `ask-mu` (project "Ask MU", environment `production`):
 | Setting | Value | Why |
 |---|---|---|
 | Source | GitHub App, `smrifat1411/ask-mu`, branch `main`, auto-deploy on push | CD from Git |
-| Build pack | Docker Compose, base directory `/deploy`, file `/docker-compose.yml` | Paths resolve as they do on the laptop |
+| Build pack | Docker Compose, base directory `/deploy`, file `/docker-compose.yaml` | Paths resolve as they do on the laptop |
 | Compose deployment | **Raw (deploy file as-is)** | Coolify's normal mode adds every variable to every container; raw mode gives each service only what its `environment:` lists, so the collectors never see the superuser password |
 | Preserve repository | on | Caddy, the gateway, the database and backup read files from `deploy/` at run time |
-| Domains | none in Coolify | Raw mode routes by the Traefik labels in `docker-compose.yml` (site on `caddy`, Studio on `api-gw`), with Let's Encrypt and a 301 from HTTP |
+| Domains | none in Coolify | Raw mode routes by the Traefik labels in `docker-compose.yaml` (site on `caddy`, Studio on `api-gw`), with Let's Encrypt and a 301 from HTTP |
 | Environment variables | every value from `.env.example`, made as in First install | Coolify writes them to `.env` for Compose |
 
 - Never stop, restart or edit a container, network or volume that is not `askmu_*` or `askmu-*`, nor anything of Coolify's own.
@@ -170,12 +170,12 @@ Sessions survive a restore only with the same secrets (the JWT secret signs them
 
 ## Memory
 
-The server has 16 GB, shared with Coolify. Each service has a memory cap in `docker-compose.yml`, so one runaway service is stopped and restarted on its own instead of taking the database with it. `docker stats --no-stream` shows use against each cap. A service that keeps hitting its cap restarts with exit code 137 in `docker compose ps -a`.
+The server has 16 GB, shared with Coolify. Each service has a memory cap in `docker-compose.yaml`, so one runaway service is stopped and restarted on its own instead of taking the database with it. `docker stats --no-stream` shows use against each cap. A service that keeps hitting its cap restarts with exit code 137 in `docker compose ps -a`.
 
 ## Secrets
 
 - In Coolify's Environment Variables, which Coolify writes to the app folder's `.env` on each deploy. Never in Git. Keep the copy from First install off the server.
-- Each container gets only the variables its `environment:` lists in `docker-compose.yml` (raw mode). `HF_TOKEN` reaches only the model image's build, as a build secret.
+- Each container gets only the variables its `environment:` lists in `docker-compose.yaml` (raw mode). `HF_TOKEN` reaches only the model image's build, as a build secret.
 - Rotating the database password or JWT secret logs everyone out: make new values as in First install, save them in Coolify, and redeploy.
 - The collectors log in as `ask_mu_collector`, which can reach notices and sources only. `migrate` sets its password from `COLLECTOR_DB_PASSWORD` on every run.
 
@@ -185,6 +185,6 @@ The server has 16 GB, shared with Coolify. Each service has a memory cap in `doc
 
 ## On a laptop
 
-The same production file runs locally, plus `docker-compose.local.yml` with only what differs there (Docker's "merge Compose files" pattern): Caddy holds ports 80 and 443 with its own certificate authority for `askmu.localhost`, and `LOCAL_CA` lets the containers trust it.
+The same production file runs locally, plus `docker-compose.local.yaml` with only what differs there (Docker's "merge Compose files" pattern): Caddy holds ports 80 and 443 with its own certificate authority for `askmu.localhost`, and `LOCAL_CA` lets the containers trust it.
 
 From `deploy/`: `cp .env.example .env`, make the secrets as in First install (keep the `COMPOSE_FILE` line, set `HF_TOKEN`), then `docker compose up -d --build`. Open https://askmu.localhost and accept the browser warning, or trust Caddy's root (`docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .`). Stop with `docker compose down`; `down -v` also deletes the data.

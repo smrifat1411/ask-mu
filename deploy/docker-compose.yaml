@@ -4,7 +4,7 @@
 # variable, every secret included, to every container. The Traefik labels below are
 # therefore ours: Coolify's Traefik holds ports 80 and 443 and sends the two domains to
 # Caddy and the gateway; nothing here publishes a port. On the laptop,
-# docker-compose.local.yml adds the ports and Caddy's own certificate (COMPOSE_FILE in
+# docker-compose.local.yaml adds the ports and Caddy's own certificate (COMPOSE_FILE in
 # .env picks it up).
 # The Supabase parts follow the official self-host compose at the commit named in
 # supabase/README.md, trimmed to what the product uses. Their image tags are the ones

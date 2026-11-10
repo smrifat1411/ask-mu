@@ -10,6 +10,6 @@ Copied unchanged from the official self-host setup, `supabase/supabase` at commi
 | `utils/generate-keys.sh`, `utils/add-new-auth-keys.sh` | `utils/`: write fresh secrets into `../.env` |
 
 They are security code, so they are not edited here. To update, copy the new versions
-from the same paths and move the image tags in `../docker-compose.yml` with them.
+from the same paths and move the image tags in `../docker-compose.yaml` with them.
 The gateway still lists routes for studio, realtime, functions and meta; those services
 do not run, so the routes answer 503.
