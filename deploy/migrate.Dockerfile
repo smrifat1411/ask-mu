@@ -2,9 +2,10 @@
 # applies exactly the migrations of the code it ships. It also carries the operator SQL
 # scripts (set-role, approve-content, add-telegram-channel) in /sql, which RUNBOOK.md
 # runs with: docker compose run --rm -T --no-deps --entrypoint psql migrate -h db ...
+# The seed-admin job runs the same image with seed-admin.sh.
 # Built from the repository root.
 FROM public.ecr.aws/supabase/postgres:17.6.1.139
 COPY apps/web/supabase/migrations /migrations
 COPY apps/web/supabase/scripts /sql
-COPY deploy/migrate.sh /scripts/migrate.sh
+COPY deploy/migrate.sh deploy/seed-admin.sh /scripts/
 ENTRYPOINT ["sh", "/scripts/migrate.sh"]

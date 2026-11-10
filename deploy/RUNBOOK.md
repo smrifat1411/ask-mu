@@ -28,6 +28,7 @@ Internet ──443──> Coolify's Traefik (certificate) ──> caddy ──/a
 | `monitor` | Checks everything every 5 minutes and sends alerts | yes |
 | `backup` | Daily backup at 03:00 Dhaka time | yes |
 | `migrate` | Applies database migrations, then exits. Its image also carries the operator SQL scripts in `/sql` | runs on every deploy |
+| `seed-admin` | Makes sure the first admin exists (`ADMIN_EMAIL`, `ADMIN_PASSWORD`), then exits. Nothing waits for it | runs on every deploy |
 
 Data lives in Docker volumes named `askmu_db-data`, `askmu_storage` (uploaded files), `askmu_backups` and `askmu_caddy-data`. A redeploy keeps them. **`docker compose down -v` deletes them all, the database included. Never run it here.**
 
@@ -60,7 +61,7 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    sed -i.bak "s|^COLLECTOR_DB_PASSWORD=.*|COLLECTOR_DB_PASSWORD=$(openssl rand -hex 24)|" .env
    rm -f .env.bak .env.old
    ```
-   Then set `DOMAIN`, an empty `LOCAL_CA`, `HF_TOKEN` (a read-only Hugging Face token for the model repo), `AUTH_PASSWORD` or the Google settings, and the alert settings (below). Delete the `COMPOSE_FILE` line: it is the laptop's. Keep this file somewhere safe off the server: with new secrets, everyone has to sign in again and the gateway keys change.
+   Then set `DOMAIN`, an empty `LOCAL_CA`, `HF_TOKEN` (a read-only Hugging Face token for the model repo), `AUTH_PASSWORD` or the Google settings, `ADMIN_EMAIL` and `ADMIN_PASSWORD` (the first admin; `openssl rand -base64 18` for the password), and the alert settings (below). Delete the `COMPOSE_FILE` line: it is the laptop's. Keep this file somewhere safe off the server: with new secrets, everyone has to sign in again and the gateway keys change.
 2. Create the Coolify application with the settings in the table above, and paste the file into its Environment Variables (Developer view).
 3. Deploy (or push to `main`). The first build of `web` takes several minutes.
 4. On the server, load the knowledge base and take the first backup:
@@ -69,14 +70,9 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    docker compose exec backup sh /scripts/backup.sh now
    ```
    Notices arrive by themselves within 15 minutes. Content rows start as drafts: nothing is public until an admin approves it.
-5. Without Google yet (`AUTH_PASSWORD=true`): over SSH in a terminal of your own, `sh add-user.sh you@example.com admin` makes your account, makes it admin and prints its password once. Other accounts: `sh add-user.sh their@email`, then approve them on `/home/admin/users`. The same command gives a forgotten password a new one; no mail is ever sent. Skip the rest of this step.
+5. The first admin needs no step: every deploy's `seed-admin` makes `ADMIN_EMAIL`'s account if it is missing, keeps its password equal to `ADMIN_PASSWORD`, and makes it an approved admin; when all of that already holds it writes nothing. Sign in with those two at `/auth/sign-in`. To change the admin password, change `ADMIN_PASSWORD` in Coolify and redeploy. With Google sign-in, leave `ADMIN_PASSWORD` empty: the role is given on the first deploy after the admin's first Google sign-in.
 
-   With Google: sign in with Google once, then make yourself admin:
-   ```bash
-   docker compose run --rm -T --no-deps --entrypoint psql migrate -h db -U postgres \
-     -v email=you@gmail.com -v role=admin -f /sql/set-role.sql
-   ```
-   `INSERT 0 1` means done. After that, roles are given on `/home/admin/users`.
+   Other accounts, while sign-in is email and password: `sh add-user.sh their@email` over SSH in a terminal of your own (it prints the password once), then approve them on `/home/admin/users`. The same command gives a forgotten password a new one; no mail is ever sent. With Google, people sign in themselves and the admin approves them there.
 6. Check: `docker compose ps` shows every service `healthy` or `running` (and `migrate` exited 0), and `docker compose exec monitor python monitor.py --once` prints `ok` four times.
 
 ## Alerts

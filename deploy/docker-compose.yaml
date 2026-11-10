@@ -186,6 +186,28 @@ services:
       COLLECTOR_DB_PASSWORD: ${COLLECTOR_DB_PASSWORD}
     healthcheck: { disable: true }
 
+  # One shot after migrate: the first admin, from ADMIN_EMAIL and ADMIN_PASSWORD
+  # (seed-admin.sh). Nothing waits for it, so a failure here never keeps the site down;
+  # it shows as exited 1 in Coolify and in docker compose ps.
+  seed-admin:
+    build:
+      context: ..
+      dockerfile: deploy/migrate.Dockerfile
+    image: askmu-migrate
+    restart: 'no'
+    logging: *logging
+    mem_limit: 128m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      api-gw: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    healthcheck: { disable: true }
+    entrypoint: ['sh', '/scripts/seed-admin.sh']
+
   # ---- Supabase ------------------------------------------------------------------
 
   api-gw:
