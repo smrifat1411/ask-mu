@@ -17,6 +17,9 @@ export const OnboardingSchema = z
     department: z.enum(DEPARTMENTS).optional(),
     studentId: z.string().trim().toUpperCase(),
     batch: z.string().trim(),
+    consent: z
+      .boolean()
+      .refine((value) => value, 'askMu.errors.consentRequired'),
   })
   .superRefine((value, ctx) => {
     const needsDepartment =

@@ -31,6 +31,7 @@ export class AccountsPageObject {
     await this.page.getByTestId('onboarding-department-cse').click();
     await this.page.getByTestId('onboarding-student-id').fill(studentId);
     await this.page.getByTestId('onboarding-batch').fill(batch);
+    await this.page.getByTestId('onboarding-consent').check();
     await this.page.getByTestId('onboarding-submit').click();
   }
 
@@ -46,10 +47,11 @@ export class AccountsPageObject {
   static async setProfile(
     id: string,
     values: {
-      role?: 'class_rep' | 'teacher';
+      role?: 'class_rep' | 'teacher' | 'staff' | 'admin';
       status: 'approved' | 'suspended';
       department?: 'cse';
       batch?: string;
+      office?: string;
     },
   ) {
     const { error } = await admin

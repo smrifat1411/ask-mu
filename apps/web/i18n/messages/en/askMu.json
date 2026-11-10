@@ -8,7 +8,9 @@
     "batch": "Batch",
     "batchHint": "Number only, for example 58",
     "selectDepartment": "Select your department",
-    "submit": "Submit for approval"
+    "submit": "Submit for approval",
+    "consent": "I agree that Ask MU keeps my name, email, Student ID, department and batch to check who I am.",
+    "privacyLink": "What is kept and why"
   },
   "roles": {
     "student": "Student",
@@ -81,7 +83,9 @@
     "invalidLink": "Enter a full link that starts with https://",
     "fileType": "Choose a PDF, JPG, PNG or WebP file",
     "fileSize": "Choose a file up to 10 MB",
-    "fileUpload": "The file did not upload. Check your connection and add the notice again."
+    "fileUpload": "The file did not upload. Check your connection and add the notice again.",
+    "consentRequired": "Tick the box to agree before you submit",
+    "ask_mu_consent_required": "Tick the box to agree before you submit."
   },
   "nav": {
     "main": "Main",
@@ -237,6 +241,167 @@
       "facebook": "Facebook",
       "classroom": "Google Classroom",
       "other": "Another channel"
+    }
+  },
+  "topics": {
+    "routine_today": "Today's routine",
+    "next_class": "Next class",
+    "class_room": "Class room",
+    "teacher_schedule": "Teacher schedule",
+    "free_room": "Free room",
+    "exam_date": "Exam date",
+    "exam_seat": "Exam seat",
+    "academic_calendar": "Academic calendar",
+    "next_bus": "Next bus",
+    "live_bus": "Live bus",
+    "bus_route": "Bus route",
+    "latest_notice": "Latest notice",
+    "notice_search": "Notice search",
+    "programmes": "Programmes",
+    "eligibility": "Eligibility",
+    "fees": "Fees",
+    "scholarship": "Scholarships",
+    "admission_steps": "How to apply",
+    "admission_deadline": "Admission dates",
+    "certificate": "Certificates",
+    "transcript": "Transcripts",
+    "one_stop": "One Stop Service",
+    "library": "Library",
+    "career": "Career support",
+    "find_teacher": "Find a teacher",
+    "find_office": "Find an office",
+    "greeting": "Greeting",
+    "thanks": "Thanks",
+    "bot_identity": "About Ask MU",
+    "out_of_scope": "Out of scope"
+  },
+  "review": {
+    "title": "Review",
+    "description": "Check each answer against its source page, in both languages, before you approve it.",
+    "descriptionOffice": "Answers of {office}. Check each one against its source page, in both languages, before you approve it.",
+    "notices": "Unverified notices",
+    "noticesEmpty": "No Unverified notice is waiting for you.",
+    "content": "Answers",
+    "stateLabel": "Filter by state",
+    "kindLabel": "Filter by section",
+    "count": "{count, plural, one {# answer} other {# answers}}",
+    "states": {
+      "draft": "Draft",
+      "flagged": "Source changed",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "kinds": {
+      "all": "All",
+      "admission": "Admission",
+      "service": "Services",
+      "directory": "Directory",
+      "faq": "FAQ",
+      "general": "General"
+    },
+    "edited": "Edited here",
+    "missing": "Missing. Edit to add it before approving.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "verify": "Mark Official",
+    "edit": "Edit",
+    "editHint": "Saving makes this a draft again, so approve it after you check it.",
+    "titleEn": "Title in English",
+    "titleBn": "Title in Bangla",
+    "bodyEn": "Answer in English",
+    "bodyBn": "Answer in Bangla",
+    "contact": "Contact (optional)",
+    "save": "Save as draft",
+    "cancel": "Cancel",
+    "saved": "Saved as a draft. Approve it to publish.",
+    "savedLater": "Saved as a draft. Chat can find it after the next content run, because the model service did not answer."
+  },
+  "admin": {
+    "users": "Users",
+    "usersDescription": "Search by name, email or Student ID. Changes apply on the person's next request.",
+    "searchUsers": "Search people",
+    "noUsers": "Nobody matches this search.",
+    "yourself": "This is you. Another admin can change your role.",
+    "status": "Status",
+    "keepStatus": "{status} (keep)",
+    "statuses": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "suspended": "Suspended"
+    },
+    "office": "Office",
+    "noOffice": "No office yet",
+    "save": "Save",
+    "saved": "Saved.",
+    "sources": "Sources",
+    "sourcesDescription": "Where notices and answers come from, and whether each one is keeping up.",
+    "forwarded": "Forwarded by people",
+    "behind": "Behind",
+    "healthy": "Up to date",
+    "inactive": "Off",
+    "items": "Items",
+    "lastSuccess": "Last success",
+    "lastFailure": "Last failure",
+    "never": "Never",
+    "questions": "Questions",
+    "questionsDescription": "Questions chat could not answer, and answers people reported as wrong. No one's identity is kept.",
+    "showLabel": "Which items",
+    "show": {
+      "open": "To do",
+      "all": "All"
+    },
+    "unanswered": "Unanswered ({count})",
+    "reports": "Reported answers ({count})",
+    "nothingHere": "Nothing here.",
+    "assignTopic": "Correct topic",
+    "noTopic": "No topic yet",
+    "modelTopic": "model said {topic}",
+    "reasons": {
+      "low_confidence": "Not sure of the topic",
+      "no_match": "No answer matched",
+      "no_content": "Topic has no answers yet",
+      "service_down": "Model service was down"
+    },
+    "reportStatus": "Report status",
+    "reportStatuses": {
+      "open": "Open",
+      "fixed": "Fixed",
+      "dismissed": "Dismissed"
+    },
+    "audit": "Audit log",
+    "auditDescription": "Every change: who made it, when, and what it was before and after.",
+    "noActor": "System or loader",
+    "older": "Older entries"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "tagline": "What Ask MU keeps about you, and why.",
+    "signInNote": "Before you share anything, read",
+    "signInLink": "what Ask MU keeps and why",
+    "collect": {
+      "title": "What we keep",
+      "body": "Your name and email from your Google account. When you join: your role, and for students your Student ID, department and batch; for teachers your department. Office staff also get the name of their office, set by the admin. We also keep when you agreed to this notice."
+    },
+    "why": {
+      "title": "Why",
+      "body": "Your Class Rep, a teacher or the admin uses these details to check that you are who you say, before your account is approved. Your role then decides what you can do, such as adding a notice or reviewing answers."
+    },
+    "chat": {
+      "title": "Chat",
+      "body": "Answered questions are not stored. A question chat could not answer, or an answer you report as wrong, is kept without your name, email or address, with emails and long numbers masked, so the answers can be improved. These are deleted after one year."
+    },
+    "notCollected": {
+      "title": "What we do not keep",
+      "body": "No profile picture, phone number, location or password. Google's own sign-in record stays with the sign-in service and is not shown in the app."
+    },
+    "who": {
+      "title": "Who can see it",
+      "body": "You see your own details. The person who reviews your request sees them while it is open. The admin can see every account to manage roles. Changes to accounts and content are recorded with who made them."
+    },
+    "delete": {
+      "title": "Leaving",
+      "body": "You can delete your account at any time from Settings. Your details go with it. Answers you approved pass to another admin when there is one, so they stay public, and the record of changes no longer names you."
     }
   }
 }

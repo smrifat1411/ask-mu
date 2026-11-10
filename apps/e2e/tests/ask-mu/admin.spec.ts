@@ -1,0 +1,270 @@
+import { createClient } from '@supabase/supabase-js';
+
+import { Browser, expect, test } from '@playwright/test';
+
+import { AccountsPageObject } from './accounts.po';
+
+// Local Supabase only: the well-known development secret key
+const admin = createClient(
+  'http://127.0.0.1:54321',
+  'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
+);
+
+const TAG = `e2e-${Date.now()}`;
+const OFFICE = `${TAG} Office`;
+const SOURCE = 'https://metrouni.edu.bd/sites/university/test-page';
+
+const row = (key: string, office: string) => ({
+  key: `${TAG}-${key}`,
+  kind: 'service',
+  title_en: `${TAG} ${key}`,
+  title_bn: `${TAG} শিরোনাম ${key}`,
+  body_en: `English answer for ${key}.`,
+  body_bn: `বাংলা উত্তর ${key}।`,
+  office,
+  source_url: SOURCE,
+});
+
+async function signInAs(
+  browser: Browser,
+  values: Parameters<typeof AccountsPageObject.setProfile>[1],
+) {
+  const page = await (await browser.newContext()).newPage();
+  const account = new AccountsPageObject(page);
+  const email = account.auth.createRandomEmail();
+  const { user } = await account.auth.bootstrapUser({
+    email,
+    name: `${TAG} person`,
+  });
+
+  await AccountsPageObject.setProfile(user.id, values);
+  await account.auth.loginAsUser({ email });
+
+  return { page, email, id: user.id };
+}
+
+async function content(key: string) {
+  const { data } = await admin
+    .from('content')
+    .select('body_en, owner, last_reviewed_at, rejected_at, edited_at')
+    .eq('key', `${TAG}-${key}`)
+    .single();
+
+  return data!;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('Review queue and admin pages', () => {
+  test.beforeAll(async () => {
+    const { error } = await admin
+      .from('content')
+      .insert([
+        row('mine', OFFICE),
+        row('edit', OFFICE),
+        row('other', `${TAG} Elsewhere`),
+      ]);
+
+    expect(error).toBeNull();
+  });
+
+  test.afterAll(async () => {
+    await admin.from('content').delete().like('key', `${TAG}%`);
+    await admin.from('notices').delete().like('title', `${TAG}%`);
+    await admin.from('chat_unanswered').delete().like('message', `${TAG}%`);
+  });
+
+  test('office staff review their own office only', async ({ browser }) => {
+    const staff = await signInAs(browser, {
+      role: 'staff',
+      status: 'approved',
+      office: OFFICE,
+    });
+    // By key: in edit mode the title is in an input, so text cannot find the card
+    const card = (key: string) =>
+      staff.page.locator(
+        `[data-test="review-content"][data-key="${TAG}-${key}"]`,
+      );
+
+    await staff.page.goto('/home');
+    await staff.page.getByTestId('review-link').click();
+
+    await test.step('the queue holds this office and no other', async () => {
+      await expect(card('mine')).toBeVisible();
+      await expect(card('edit')).toBeVisible();
+      await expect(card('other')).toBeHidden();
+    });
+
+    await test.step('approving makes the reviewer the owner', async () => {
+      await card('mine').getByTestId('review-approve').click();
+      await expect(card('mine')).toBeHidden();
+      await expect
+        .poll(async () => (await content('mine')).owner)
+        .toBe(staff.id);
+    });
+
+    await test.step('an edit is saved as a draft', async () => {
+      await card('edit').getByTestId('review-edit').click();
+      await card('edit')
+        .getByTestId('review-body-en')
+        .fill('Edited in the app.');
+      await card('edit').getByTestId('review-save').click();
+      await expect
+        .poll(async () => (await content('edit')).body_en)
+        .toBe('Edited in the app.');
+      expect((await content('edit')).edited_at).not.toBeNull();
+      expect((await content('edit')).last_reviewed_at).toBeNull();
+    });
+
+    await test.step('a rejected row moves to the rejected list', async () => {
+      await card('edit').getByTestId('review-reject').click();
+      await expect(card('edit')).toBeHidden();
+      await staff.page.getByTestId('review-state-rejected').click();
+      await expect(card('edit')).toBeVisible();
+      await expect(card('edit')).toHaveAttribute('data-state', 'rejected');
+    });
+
+    const boss = await signInAs(browser, { role: 'admin', status: 'approved' });
+
+    await test.step('the audit log shows who approved', async () => {
+      await boss.page.goto('/home/admin/audit');
+      await expect(
+        boss.page
+          .getByTestId('audit-row')
+          .filter({ hasText: 'content.review' })
+          .filter({ hasText: `${TAG}-mine` })
+          .filter({ hasText: staff.email }),
+      ).toBeVisible();
+    });
+
+    await test.step('admin suspends the staff member', async () => {
+      await boss.page.goto(`/home/admin/users?q=${staff.email}`);
+      const user = boss.page.getByTestId('user-row');
+
+      await expect(user).toHaveCount(1);
+      await user.getByTestId('user-status').selectOption('suspended');
+      await user.getByTestId('user-save').click();
+      await expect(user.getByText('Suspended', { exact: true })).toBeVisible();
+    });
+
+    await test.step('a suspended person loses the queue on the next request', async () => {
+      await staff.page.goto('/home/review');
+      await expect(staff.page.getByText('Page not found')).toBeVisible();
+    });
+  });
+
+  test('a teacher verifies an Unverified notice of their department', async ({
+    browser,
+  }) => {
+    const { error } = await admin.from('notices').insert({
+      title: `${TAG} lab moved`,
+      category: 'class_change',
+      department: 'cse',
+      trust: 'unverified',
+    });
+
+    expect(error).toBeNull();
+
+    const teacher = await signInAs(browser, {
+      role: 'teacher',
+      status: 'approved',
+      department: 'cse',
+    });
+
+    await teacher.page.goto('/home/review');
+
+    const notice = teacher.page
+      .getByTestId('review-notice')
+      .filter({ hasText: `${TAG} lab moved` });
+
+    await notice.getByTestId('notice-verify').click();
+    await expect(notice).toBeHidden();
+
+    await expect
+      .poll(async () => {
+        const { data } = await admin
+          .from('notices')
+          .select('trust')
+          .eq('title', `${TAG} lab moved`)
+          .single();
+
+        return data?.trust;
+      })
+      .toBe('official');
+  });
+
+  test('admin sees sources and sorts unanswered questions', async ({
+    browser,
+  }) => {
+    const { data: question } = await admin
+      .from('chat_unanswered')
+      .insert({ message: `${TAG} hostel fee koto`, reason: 'no_match' })
+      .select('id')
+      .single();
+
+    const boss = await signInAs(browser, { role: 'admin', status: 'approved' });
+
+    await boss.page.goto('/home/admin/sources');
+    await expect(
+      boss.page
+        .getByTestId('source-row')
+        .filter({ hasText: 'MU Website Notices' }),
+    ).toBeVisible();
+
+    await boss.page.goto('/home/admin/questions');
+    await boss.page
+      .getByTestId('unanswered-row')
+      .filter({ hasText: `${TAG} hostel fee koto` })
+      .getByTestId('unanswered-topic')
+      .selectOption('fees');
+
+    await expect
+      .poll(async () => {
+        const { data } = await admin
+          .from('chat_unanswered')
+          .select('assigned_topic')
+          .eq('id', question!.id)
+          .single();
+
+        return data?.assigned_topic;
+      })
+      .toBe('fees');
+  });
+
+  test('only an admin reaches the admin pages', async ({ browser }) => {
+    const staff = await signInAs(browser, {
+      role: 'staff',
+      status: 'approved',
+      office: OFFICE,
+    });
+
+    for (const path of ['users', 'sources', 'questions', 'audit']) {
+      await staff.page.goto(`/home/admin/${path}`);
+      await expect(staff.page.getByText('Page not found')).toBeVisible();
+    }
+  });
+});
+
+test.describe('Privacy and headers', () => {
+  test('a guest can read what is kept, from the sign-in page', async ({
+    page,
+  }) => {
+    await page.goto('/auth/sign-in');
+    await page.getByTestId('sign-in-privacy').click();
+    await expect(page.getByTestId('privacy')).toBeVisible();
+  });
+
+  test('pages carry a nonce policy and the other security headers', async ({
+    page,
+  }) => {
+    const response = await page.goto('/notices');
+    const headers = response!.headers();
+
+    expect(headers['content-security-policy']).toMatch(
+      /script-src[^;]*'nonce-/,
+    );
+    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['referrer-policy']).toBeTruthy();
+  });
+});

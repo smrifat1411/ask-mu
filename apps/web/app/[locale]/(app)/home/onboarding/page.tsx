@@ -44,6 +44,7 @@ async function OnboardingPage() {
               department: profile.department ?? undefined,
               studentId: profile.student_id ?? '',
               batch: profile.batch ?? '',
+              consent: false,
             }}
           />
         </CardContent>

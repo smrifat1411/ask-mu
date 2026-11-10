@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
@@ -26,6 +28,8 @@ import {
   SelectValue,
 } from '@kit/ui/select';
 import { Trans } from '@kit/ui/trans';
+
+import pathsConfig from '~/config/paths.config';
 
 import {
   DEPARTMENTS,
@@ -204,6 +208,43 @@ export function OnboardingForm({
             />
           </>
         ) : null}
+
+        <FormField
+          name={'consent'}
+          render={({ field }) => (
+            <FormItem>
+              <div className={'flex items-start gap-3'}>
+                <FormControl>
+                  <input
+                    checked={field.value}
+                    className={'accent-primary mt-0.5 size-4 shrink-0'}
+                    data-test={'onboarding-consent'}
+                    name={field.name}
+                    ref={field.ref}
+                    type={'checkbox'}
+                    onBlur={field.onBlur}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                  />
+                </FormControl>
+
+                <FormLabel className={'leading-snug font-normal'}>
+                  <span>
+                    {t('onboarding.consent')}{' '}
+                    <Link
+                      className={'underline underline-offset-4'}
+                      href={pathsConfig.app.privacy}
+                      target={'_blank'}
+                    >
+                      {t('onboarding.privacyLink')}
+                    </Link>
+                  </span>
+                </FormLabel>
+              </div>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <Button
           type={'submit'}

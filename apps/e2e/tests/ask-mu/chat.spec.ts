@@ -324,7 +324,15 @@ test.describe('Ask MU chat', () => {
     expect(row.reason).toBe('low_confidence');
     expect(row.message).toBe(`${unsure} vbnm [number] ফোন [number] [email]`);
     expect(Object.keys(row).sort()).toEqual(
-      ['created_at', 'id', 'language', 'message', 'reason', 'topic'].sort(),
+      [
+        'assigned_topic',
+        'created_at',
+        'id',
+        'language',
+        'message',
+        'reason',
+        'topic',
+      ].sort(),
     );
 
     // The later message is saved by now, so the earlier one would be too
@@ -639,7 +647,7 @@ test.describe('Ask MU chat', () => {
 
     expect(data).toHaveLength(1);
     expect(Object.keys(data![0]).sort()).toEqual(
-      ['answer', 'content_key', 'created_at', 'id', 'message'].sort(),
+      ['answer', 'content_key', 'created_at', 'id', 'message', 'status'].sort(),
     );
     expect(data![0].message).toBe(
       'What are the undergraduate tuition fees? My ID is [number]',

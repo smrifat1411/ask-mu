@@ -10,7 +10,8 @@ test.describe('Middleware URL pattern routing', () => {
     test('is redirected to /home by /auth middleware', async ({ page }) => {
       await page.goto('/auth/sign-in');
 
-      await page.waitForURL('**/home', { timeout: 10_000 });
+      // /home itself sends a person who has not onboarded on to /home/onboarding
+      await page.waitForURL(/\/home(\/onboarding)?$/, { timeout: 10_000 });
       expect(page.url()).toContain('/home');
     });
   });

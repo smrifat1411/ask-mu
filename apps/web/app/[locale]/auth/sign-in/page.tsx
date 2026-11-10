@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { getTranslations } from 'next-intl/server';
 
 import { SignInMethodsContainer } from '@kit/auth/sign-in';
@@ -24,6 +26,7 @@ export const generateMetadata = async () => {
 
 async function SignInPage({ searchParams }: SignInPageProps) {
   const { next } = await searchParams;
+  const t = await getTranslations('askMu.privacy');
 
   const paths = {
     callback: pathsConfig.auth.callback,
@@ -43,6 +46,18 @@ async function SignInPage({ searchParams }: SignInPageProps) {
       </div>
 
       <SignInMethodsContainer paths={paths} providers={authConfig.providers} />
+
+      <p className={'text-muted-foreground text-center text-xs'}>
+        {t('signInNote')}{' '}
+        <Link
+          className={'underline underline-offset-4'}
+          data-test={'sign-in-privacy'}
+          href={pathsConfig.app.privacy}
+        >
+          {t('signInLink')}
+        </Link>
+        .
+      </p>
     </>
   );
 }

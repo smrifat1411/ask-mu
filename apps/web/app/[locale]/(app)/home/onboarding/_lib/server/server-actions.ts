@@ -21,6 +21,7 @@ export const submitOnboardingAction = authActionClient
         p_department: data.department,
         p_student_id: data.studentId,
         p_batch: data.batch,
+        p_consent: data.consent,
       },
     );
 

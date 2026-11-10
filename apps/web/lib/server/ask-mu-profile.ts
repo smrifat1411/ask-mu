@@ -79,16 +79,45 @@ export function canPostNotice(
   );
 }
 
+type Profile = Awaited<ReturnType<typeof loadAskMuProfile>>;
+
+export function isAdmin(profile: Profile) {
+  return profile.status === 'approved' && profile.role === 'admin';
+}
+
+/**
+ * Decides what to show only. ask_mu_can_review_content enforces the real rule.
+ */
+export function canReviewContent(profile: Profile) {
+  return (
+    isAdmin(profile) ||
+    (profile.status === 'approved' &&
+      profile.role === 'staff' &&
+      Boolean(profile.office))
+  );
+}
+
+/**
+ * Decides what to show only. ask_mu_can_verify_notice enforces the real rule.
+ */
+export function canVerifyNotices(profile: Profile) {
+  return (
+    profile.status === 'approved' &&
+    ['teacher', 'staff', 'admin'].includes(profile.role)
+  );
+}
+
 /**
  * The database raises ask_mu_* codes on purpose, and the client translates them.
  * Anything else stays on the server, so internal details never reach the page.
  */
-export function toActionError(error: { message: string }) {
+export function toActionError(error: { message: string; code?: string }) {
   if (error.message.startsWith('ask_mu_')) {
     return new Error(error.message);
   }
 
-  console.error(error);
+  // Not the details: Postgres puts the failing row there, which can hold a Student ID
+  console.error({ code: error.code, message: error.message });
 
   return new Error('ask_mu_unknown');
 }

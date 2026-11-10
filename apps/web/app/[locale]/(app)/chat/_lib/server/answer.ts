@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
 import pathsConfig from '~/config/paths.config';
 import { Database } from '~/lib/database.types';
+import { askModel } from '~/lib/server/model-service';
 
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
 import {
@@ -18,10 +19,6 @@ import {
 } from '../replies';
 import { maskPrivate } from './mask';
 
-const MODEL_URL = process.env.MODEL_URL ?? 'http://127.0.0.1:8100';
-
-// The service answers in milliseconds, so this only ever means it is in trouble
-const MODEL_TIMEOUT_MS = 2000;
 const DATABASE_TIMEOUT_MS = 3000;
 
 // From measure_content.py, on the score of the best row. The held-out path stays at least
@@ -82,21 +79,6 @@ type ContentRow =
 type Message = { text: string; language: Language; topic: string | null };
 
 type RoutedMessage = Message & { topic: string };
-
-async function askModel<T>(path: string, body: object) {
-  const response = await fetch(`${MODEL_URL}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Model service replied ${response.status}`);
-  }
-
-  return (await response.json()) as T;
-}
 
 const databaseTimeout = () => AbortSignal.timeout(DATABASE_TIMEOUT_MS);
 

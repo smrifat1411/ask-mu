@@ -1,7 +1,17 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { ChevronRight, Plus, Settings, UserCheck } from 'lucide-react';
+import {
+  Activity,
+  ChevronRight,
+  ClipboardCheck,
+  History,
+  MessageCircleQuestion,
+  Plus,
+  Settings,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { Trans } from '@kit/ui/trans';
@@ -10,6 +20,9 @@ import pathsConfig from '~/config/paths.config';
 import {
   canPostNotice,
   canReview,
+  canReviewContent,
+  canVerifyNotices,
+  isAdmin,
   loadAskMuProfile,
   loadPendingReviews,
 } from '~/lib/server/ask-mu-profile';
@@ -22,6 +35,17 @@ export const generateMetadata = async () => {
 
   return { title: t('account') };
 };
+
+const ADMIN_LINKS = [
+  { key: 'users', href: pathsConfig.app.adminUsers, Icon: Users },
+  { key: 'sources', href: pathsConfig.app.adminSources, Icon: Activity },
+  {
+    key: 'questions',
+    href: pathsConfig.app.adminQuestions,
+    Icon: MessageCircleQuestion,
+  },
+  { key: 'audit', href: pathsConfig.app.adminAudit, Icon: History },
+] as const;
 
 async function UserHomePage() {
   const profile = await loadAskMuProfile();
@@ -51,6 +75,32 @@ async function UserHomePage() {
             </ActionLink>
           </li>
         ) : null}
+
+        {canReviewContent(profile) || canVerifyNotices(profile) ? (
+          <li>
+            <ActionLink
+              data-test={'review-link'}
+              href={pathsConfig.app.review}
+              Icon={ClipboardCheck}
+            >
+              <Trans i18nKey={'askMu.review.title'} />
+            </ActionLink>
+          </li>
+        ) : null}
+
+        {isAdmin(profile)
+          ? ADMIN_LINKS.map(({ key, href, Icon }) => (
+              <li key={key}>
+                <ActionLink
+                  data-test={`admin-${key}-link`}
+                  href={href}
+                  Icon={Icon}
+                >
+                  <Trans i18nKey={`askMu.admin.${key}`} />
+                </ActionLink>
+              </li>
+            ))
+          : null}
 
         {canPostNotice(profile) ? (
           <li>
