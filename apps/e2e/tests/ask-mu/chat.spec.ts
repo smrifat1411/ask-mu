@@ -609,6 +609,26 @@ test.describe('Ask MU chat', () => {
     await expect(await ask(page, 'hi')).toContainText('too quickly');
   });
 
+  test('IPv6 addresses in one /64 share a limit', async ({ page }) => {
+    // A fresh /64 each run; the zeros are written three ways, all the same network
+    const network = `2001:db8:${(Date.now() % 65_000).toString(16)}`;
+    const forms = [`${network}:0::`, `${network}:0000:0:0:0:`, `${network}::`];
+
+    await page.goto('/chat');
+
+    for (let sent = 1; sent <= 30; sent += 1) {
+      await page.setExtraHTTPHeaders({
+        'x-forwarded-for': `${forms[sent % 3]}${sent.toString(16)}`,
+      });
+      await expect(await ask(page, 'hi')).toContainText('Hello! I’m Ask MU');
+    }
+
+    await page.setExtraHTTPHeaders({
+      'x-forwarded-for': `${network}:0:ffff::1`,
+    });
+    await expect(await ask(page, 'hi')).toContainText('too quickly');
+  });
+
   test('for a signed-in person the limit follows them, whatever the address', async ({
     page,
   }) => {

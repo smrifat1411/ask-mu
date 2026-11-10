@@ -41,7 +41,31 @@ async function senderKey() {
 
   const forwarded = (await headers()).get('x-forwarded-for') ?? '';
 
-  return `address:${forwarded.split(',').at(-1)?.trim().slice(0, 64)}`;
+  return `address:${networkOf(forwarded.split(',').at(-1)!.trim().slice(0, 64))}`;
+}
+
+/**
+ * An IPv6 provider gives one home or phone a whole /64, so the first four groups are
+ * the sender. Keyed on the full address, one person could step through addresses and
+ * never meet the limit. An IPv4 address, mapped into IPv6 or not, stays itself.
+ */
+function networkOf(address: string) {
+  if (address.includes('.') || !address.includes(':')) {
+    return address.slice(address.lastIndexOf(':') + 1);
+  }
+
+  const [head = '', tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const zeros = Array<string>(Math.max(0, 8 - left.length - right.length));
+
+  const groups =
+    tail === undefined ? left : [...left, ...zeros.fill('0'), ...right];
+
+  return `${groups
+    .slice(0, 4)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(':')}::/64`;
 }
 
 export const sendMessageAction = publicActionClient

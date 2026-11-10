@@ -5,6 +5,7 @@ has no login of its own, and only the Next.js app should reach it.
 Usage: uv run serve.py
 """
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -20,7 +21,8 @@ from knowledge import TOP, load_pages
 from predict import load
 from text import MAX_TEXT
 
-HOST = "127.0.0.1"
+# A container sets 0.0.0.0 on its private network; the port is never published
+HOST = os.environ.get("MODEL_HOST", "127.0.0.1")
 PORT = 8100
 MAX_TITLE = 300
 MAX_BODY = 8000
