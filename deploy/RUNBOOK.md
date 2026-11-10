@@ -30,7 +30,7 @@ Data lives in Docker volumes named `askmu_db-data`, `askmu_storage` (uploaded fi
 
 ## First install
 
-Needs: a Linux server with Docker and the Compose plugin, at least 4 GB of memory, ports 80 and 443 open, and a domain whose DNS A record points at the server.
+Needs: a Linux server with Docker and the Compose plugin, at least 4 GB of memory, ports 80 and 443 open (or Coolify's Traefik on them, below), and a domain whose DNS A record points at the server.
 
 1. Copy the repository to the server, and the trained models into `services/models/generated/` (they are not in Git; `services/models/.dockerignore` lists the files the service needs).
 2. Make the settings file and its secrets:
@@ -58,6 +58,14 @@ Needs: a Linux server with Docker and the Compose plugin, at least 4 GB of memor
 7. Check: `docker compose ps` shows every service `healthy` or `running`, and `docker compose run --rm monitor python monitor.py --once` prints `ok` four times.
 
 The `.env` file holds every secret. Keep a copy somewhere safe off the server: with a new one, everyone has to sign in again and the gateway keys change.
+
+## Behind Coolify (the current VPS)
+
+The VPS also runs other apps under Coolify, and Coolify's Traefik holds ports 80 and 443. `compose.vps.yml` puts Caddy behind it: Caddy publishes no port, joins the `coolify` network, and Traefik routes the domain to it and gets the certificate. Set `COMPOSE_FILE=docker-compose.yml:compose.vps.yml` in `.env` and every command here works unchanged.
+
+- Never stop, restart or edit a container, network or volume that is not `askmu_*` or `askmu-*`: the other apps are live.
+- The domain needs an A record only. An AAAA record would bring IPv6 clients through Docker's proxy, where the client address can be lost and many people would share one chat limit.
+- The model service is held to 2 CPUs so the other apps keep theirs.
 
 ## Alerts
 

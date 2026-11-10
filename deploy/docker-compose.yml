@@ -38,7 +38,7 @@ services:
     mem_limit: 128m
     ports: ['80:80', '443:443', '443:443/udp']
     environment:
-      DOMAIN: ${DOMAIN}
+      SITE_ADDRESS: ${DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

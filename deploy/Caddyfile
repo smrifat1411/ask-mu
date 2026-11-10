@@ -1,7 +1,19 @@
-# One site, one certificate: Let's Encrypt for a real name, Caddy's own CA for *.localhost.
-# Caddy replaces any X-Forwarded-For a client sends with the address it saw; the chat
-# rate limiter depends on that (see senderKey in the chat server actions).
-{$DOMAIN} {
+# One site, one set of routes. On its own (the laptop), Caddy holds the certificate:
+# Let's Encrypt for a real name, its own CA for *.localhost. Behind Coolify's Traefik
+# (the VPS, compose.vps.yml), Traefik holds it and Caddy listens on plain HTTP inside.
+#
+# The chat rate limiter keys on the last X-Forwarded-For entry (senderKey in the chat
+# server actions), so the app must receive exactly one: the client's own address.
+# Caddy writes it from {client_ip}: the address it saw, or behind Traefik, the rightmost
+# address Traefik did not add itself. A client cannot forge either.
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
+}
+
+{$SITE_ADDRESS} {
 	encode zstd gzip
 
 	@supabase path /auth/v1/* /rest/v1/* /storage/v1/*
@@ -10,7 +22,9 @@
 	}
 
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	header -Server

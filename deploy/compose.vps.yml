@@ -1,0 +1,44 @@
+# The VPS runs Coolify, whose Traefik owns ports 80 and 443 and gets the certificate.
+# This file puts Caddy behind it; everything else is the same stack as the laptop's.
+#   docker compose -f docker-compose.yml -f compose.vps.yml up -d --build
+# COMPOSE_FILE in .env saves typing both files (see .env.example).
+
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      SITE_ADDRESS: ':80'
+      # Requests reach Caddy only from Traefik, on Coolify's private network
+      TRUSTED_PROXIES: private_ranges
+    networks: !override
+      default: {}
+      coolify: {}
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.middlewares.askmu-https.redirectscheme.scheme: https
+      traefik.http.routers.askmu-http.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.askmu-http.entrypoints: http
+      traefik.http.routers.askmu-http.middlewares: askmu-https
+      traefik.http.routers.askmu.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.askmu.entrypoints: https
+      traefik.http.routers.askmu.tls: 'true'
+      traefik.http.routers.askmu.tls.certresolver: letsencrypt
+      traefik.http.services.askmu.loadbalancer.server.port: '80'
+
+  # Server-side calls to https://${DOMAIN} go out through Traefik, which has the
+  # certificate; the laptop's shortcut to Caddy would meet plain HTTP here
+  web:
+    extra_hosts: ['${DOMAIN}:host-gateway']
+
+  monitor:
+    extra_hosts: ['${DOMAIN}:host-gateway']
+
+  # Four CPUs shared with other live apps. On the laptop, 2 CPUs gave a chat p95 of
+  # 781 ms at 100 users; unbounded, the model service took 9.5 cores at 200.
+  models:
+    cpus: 2
+
+networks:
+  coolify:
+    external: true
