@@ -1,0 +1,53 @@
+# The laptop: no Coolify, so Caddy holds ports 80 and 443 itself, with its own CA for
+# *.localhost, and the app reaches Supabase through Caddy by the site's own name.
+# COMPOSE_FILE in .env (see .env.example) adds this file to every command.
+
+services:
+  caddy:
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      SITE_ADDRESS: ${DOMAIN}
+      TRUSTED_PROXIES: 127.0.0.1/32
+    networks:
+      default:
+        aliases: ['${DOMAIN}']
+
+  # Caddy keeps its own root certificate readable by root alone; this copies it where
+  # the app and the monitor (not root) can read it
+  local-ca:
+    image: caddy:2.10.2
+    restart: 'no'
+    depends_on:
+      caddy: { condition: service_started }
+    environment:
+      LOCAL_CA: ${LOCAL_CA:-}
+    volumes:
+      - caddy-data:/data:ro
+      - local-ca:/local-ca
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        [ -z "$$LOCAL_CA" ] && exit 0;
+        until [ -f /data/caddy/pki/authorities/local/root.crt ]; do sleep 1; done;
+        install -m 644 /data/caddy/pki/authorities/local/root.crt /local-ca/root.crt
+
+  web:
+    depends_on:
+      # Node reads an extra certificate once, at start, so it must exist by then
+      local-ca: { condition: service_completed_successfully }
+    extra_hosts: !reset []
+    volumes:
+      - local-ca:/local-ca:ro
+
+  monitor:
+    extra_hosts: !reset []
+    volumes:
+      - local-ca:/local-ca:ro
+
+  models:
+    volumes: !override
+      - ../services/models/generated:/app/generated:ro
+
+volumes:
+  local-ca:

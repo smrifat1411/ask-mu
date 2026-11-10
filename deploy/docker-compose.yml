@@ -1,6 +1,7 @@
-# Ask MU in production: one VPS, one command. See RUNBOOK.md.
-#   docker compose up -d --build
-# Only Caddy publishes ports (80, 443). Everything else talks on the private network.
+# Ask MU in production: one VPS under Coolify, deployed from GitHub. See RUNBOOK.md.
+# Coolify's Traefik holds ports 80 and 443 and sends the site's domain to Caddy; nothing
+# here publishes a port. On the laptop, compose.laptop.yml adds the ports and Caddy's own
+# certificate (COMPOSE_FILE in .env picks it up).
 # The Supabase parts follow the official self-host compose at the commit named in
 # supabase/README.md, trimmed to what the product uses. Their image tags are the ones
 # the Supabase CLI runs on the laptop, which every test passed against; move them
@@ -36,40 +37,14 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: 128m
-    ports: ['80:80', '443:443', '443:443/udp']
     environment:
-      SITE_ADDRESS: ${DOMAIN}
+      SITE_ADDRESS: ':80'
+      # Requests reach Caddy only from Traefik, on a private network
+      TRUSTED_PROXIES: private_ranges
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks:
-      default:
-        # The app reaches Supabase by the site's own name, so it uses the browser's URL
-        # (and the browser's cookie name) without leaving the server
-        aliases: ['${DOMAIN}']
-
-  # Laptop only. Caddy keeps its own root certificate readable by root alone; this copies
-  # it where the app and the monitor (not root) can read it. With LOCAL_CA empty, as on
-  # the VPS, it exits at once.
-  local-ca:
-    image: caddy:2.10.2
-    restart: 'no'
-    logging: *logging
-    depends_on:
-      caddy: { condition: service_started }
-    environment:
-      LOCAL_CA: ${LOCAL_CA:-}
-    volumes:
-      - caddy-data:/data:ro
-      - local-ca:/local-ca
-    entrypoint:
-      - sh
-      - -c
-      - >-
-        [ -z "$$LOCAL_CA" ] && exit 0;
-        until [ -f /data/caddy/pki/authorities/local/root.crt ]; do sleep 1; done;
-        install -m 644 /data/caddy/pki/authorities/local/root.crt /local-ca/root.crt
 
   web:
     build:
@@ -87,8 +62,9 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       models: { condition: service_healthy }
-      # Node reads an extra certificate once, at start, so it must exist by then
-      local-ca: { condition: service_completed_successfully }
+    # Server-side calls to https://${DOMAIN} go out through Traefik and its certificate,
+    # with the browser's URL (and so the browser's session cookie name)
+    extra_hosts: ['${DOMAIN}:host-gateway']
     environment:
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
       MODEL_URL: http://models:8100
@@ -96,8 +72,6 @@ services:
       # Node closes an idle connection after 5 s, Caddy reuses one for up to 2 minutes,
       # and a POST sent on a connection Node just closed fails. Node must wait longer.
       KEEP_ALIVE_TIMEOUT: '125000'
-    volumes:
-      - local-ca:/local-ca:ro
     healthcheck:
       test:
         [
@@ -116,6 +90,13 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: 1g
+    # Four CPUs on the VPS. On it, 2 gave a chat p95 of 550 ms at 100 users, and 3 did
+    # no better than 2 at 200, where the whole server was the limit.
+    cpus: 2
+    # The trained models are not in Git (two are over GitHub's 100 MB limit). They live
+    # on the server and are copied there when retrained; see RUNBOOK.md.
+    volumes:
+      - /srv/askmu/models:/app/generated:ro
 
   website:
     <<: *collector
@@ -147,8 +128,8 @@ services:
       ALERT_CHAT_ID: ${ALERT_CHAT_ID}
       HEARTBEAT_URL: ${HEARTBEAT_URL}
       EXTRA_CA_FILE: ${LOCAL_CA:-}
+    extra_hosts: ['${DOMAIN}:host-gateway']
     volumes:
-      - local-ca:/local-ca:ro
       - backups:/backups:ro
 
   backup:
@@ -212,9 +193,9 @@ services:
       ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC}
       SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC}
       SUPABASE_PUBLIC_URL: https://${DOMAIN}
-      # The gateway's dashboard route leads to studio, which does not run
-      DASHBOARD_USERNAME: unused
-      DASHBOARD_PASSWORD: ${JWT_SECRET}
+      # Studio, the database dashboard, behind the gateway's basic auth on its own domain
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-supabase}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
     entrypoint: ['/bin/sh', '/docker-entrypoint.sh']
 
   auth:
@@ -333,6 +314,68 @@ services:
     volumes:
       - storage:/var/lib/storage
 
+  # The database dashboard. Its domain goes to api-gw, which asks for the dashboard
+  # password before it lets a request through. Studio and meta are the pair the official
+  # self-host setup runs together; neither is on the app's path.
+  studio:
+    image: supabase/studio:2026.11.02-sha-a05e7ec
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    depends_on:
+      meta: { condition: service_started }
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "node -e \"fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\"",
+        ]
+      timeout: 10s
+      interval: 30s
+      retries: 3
+      start_period: 20s
+    environment:
+      HOSTNAME: 0.0.0.0
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_PORT: 5432
+      POSTGRES_HOST: db
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER_READ_WRITE: postgres
+      PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+      PGRST_DB_SCHEMAS: public,storage,graphql_public
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      DEFAULT_ORGANIZATION_NAME: Ask MU
+      DEFAULT_PROJECT_NAME: Ask MU
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_PUBLIC_URL: https://${DOMAIN}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      ENABLED_FEATURES_LOGS_ALL: 'false'
+      SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
+    volumes:
+      - studio-snippets:/app/snippets
+
+  meta:
+    image: supabase/postgres-meta:v0.100.0
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: 5432
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+
   db:
     image: public.ecr.aws/supabase/postgres:17.6.1.139
     restart: unless-stopped
@@ -377,4 +420,4 @@ volumes:
   backups:
   caddy-data:
   caddy-config:
-  local-ca:
+  studio-snippets:
