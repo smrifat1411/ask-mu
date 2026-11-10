@@ -9,7 +9,7 @@
 name: askmu
 
 # Memory caps: measured peaks at 200 users on the laptop were models 831 MiB, web 221,
-# storage 192, db 186, gateway 99, rest 95, the rest under 50 (1.78 GiB in all). Each cap
+# storage 192, db 186, gateway 99, rest 95, the rest under 50 (1,776 MiB in all). Each cap
 # leaves room above its peak; a service that reaches its cap restarts alone.
 
 # Docker keeps logs forever by default, and a full disk stops the database
