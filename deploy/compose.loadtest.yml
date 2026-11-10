@@ -1,0 +1,29 @@
+# A throwaway copy for the load test on the live server. Chat is only fully exercised
+# with approved rows, and rows are never approved in the live database, so the test runs
+# on a copy: its own database (restored from a backup, every row approved there), its own
+# model service, and a web build that calls its own gateway directly, so it needs no
+# proxy, no certificate and no Traefik route. Collectors, monitor and backup do not run.
+# Server-side calls skip Traefik, Caddy and TLS here, a few milliseconds the live site pays.
+#
+#   lt="docker compose -p askmu-loadtest -f docker-compose.yml -f compose.loadtest.yml"
+#   $lt build web && $lt up -d web     (only web: the other images are the live ones)
+#   ...restore a backup, approve every row, run k6 (load-test.js) on askmu-loadtest_default...
+#   $lt down -v && docker rmi askmu-web:loadtest
+
+services:
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_SITE_URL: https://askmu-loadtest.localhost
+        NEXT_PUBLIC_SUPABASE_URL: http://api-gw:8000
+    image: askmu-web:loadtest
+    depends_on: !override
+      migrate: { condition: service_completed_successfully }
+      models: { condition: service_healthy }
+      api-gw: { condition: service_healthy }
+    environment:
+      NODE_EXTRA_CA_CERTS: ''
+
+  # The same cap as the live service on this server
+  models:
+    cpus: 2
