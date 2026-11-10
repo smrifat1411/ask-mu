@@ -28,9 +28,10 @@ fetch("http://api-gw:8000/auth/v1/admin/users" + (id ? "/" + id : ""), {
   if (!r.ok) { console.error("auth refused:", r.status, await r.text()); process.exit(1); }
 });'
 
+# set-role.sql ships in the migrate image (/sql), so this works where only deploy/ is
 if [ -n "$role" ]; then
-  docker compose exec -T db psql -U postgres -v email="$email" -v role="$role" \
-    < ../apps/web/supabase/scripts/set-role.sql
+  docker compose run --rm -T --no-deps --entrypoint psql migrate -h db -U postgres \
+    -v email="$email" -v role="$role" -f /sql/set-role.sql
 fi
 
 if [ -n "$id" ]; then echo "New password for $email: $password"; else echo "Account $email, password: $password"; fi

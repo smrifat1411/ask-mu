@@ -1,3 +1,4 @@
 *
 !apps/web/supabase/migrations
+!apps/web/supabase/scripts
 !deploy/migrate.sh
