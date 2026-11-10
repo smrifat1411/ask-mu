@@ -1,11 +1,14 @@
 """Run with the local database up: uv run python -m unittest
 
 The database tests use the real schema as the real collector role, and roll back.
+CI runs without a database, so there (CI set, DATABASE_URL not) they skip; on the
+laptop they always run and fail loudly if the database is down.
 """
 
 import hashlib
 import http.client
 import io
+import os
 import unicodedata
 import unittest
 import urllib.error
@@ -166,6 +169,10 @@ class TelegramPosts(unittest.TestCase):
         self.assertEqual(n["trust"], "unverified")
 
 
+@unittest.skipIf(
+    os.environ.get("CI") and not os.environ.get("DATABASE_URL"),
+    "needs the database: CI runs without one",
+)
 class DatabaseTest(unittest.TestCase):
     def setUp(self):
         # No test may depend on a model service that happens to be running

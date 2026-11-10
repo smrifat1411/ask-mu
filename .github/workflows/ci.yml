@@ -1,0 +1,77 @@
+# CI on every push and pull request to main. Coolify deploys main on its own (its GitHub
+# App), so a red run here means: fix main before trusting what is live.
+# Tests that need the database or the trained models skip here; they run on the laptop
+# (database 360, collectors 161, models 276, e2e) before a release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DO_NOT_TRACK: 1
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          # The production image runs Node 22 (deploy/web.Dockerfile)
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Format
+        run: pnpm format
+      - name: Typecheck
+        run: pnpm turbo typecheck
+      - name: Build
+        run: pnpm --filter web build
+        env:
+          # Public build settings only; production passes its own (docker-compose.yaml)
+          NEXT_PUBLIC_SITE_URL: https://askmu.example.com
+          NEXT_PUBLIC_SUPABASE_URL: https://askmu.example.com
+          NEXT_PUBLIC_SUPABASE_PUBLIC_KEY: ci-placeholder
+      - name: Production audit
+        # Only what ships: dev-only advisories (build tools) do not reach the server
+        run: pnpm audit --prod
+
+  python:
+    name: ${{ matrix.service }} service
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [collectors, models]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          # The same uv as the production images
+          version: 0.11.26
+          enable-cache: true
+          cache-dependency-glob: services/${{ matrix.service }}/uv.lock
+      - name: Install
+        run: uv sync --locked
+      - name: Tests
+        run: uv run python -m unittest

@@ -360,7 +360,7 @@ services:
       test:
         [
           'CMD-SHELL',
-          "node -e \"fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\"",
+          'node -e "fetch(''http://localhost:3000/api/platform/profile'').then((r) => {if (r.status !== 200) throw new Error(r.status)})"',
         ]
       timeout: 10s
       interval: 30s
