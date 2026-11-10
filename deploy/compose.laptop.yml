@@ -45,9 +45,5 @@ services:
     volumes:
       - local-ca:/local-ca:ro
 
-  models:
-    volumes: !override
-      - ../services/models/generated:/app/generated:ro
-
 volumes:
   local-ca:

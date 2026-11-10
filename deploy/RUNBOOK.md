@@ -32,7 +32,7 @@ Data lives in Docker volumes named `askmu_db-data`, `askmu_storage` (uploaded fi
 
 Needs: a Linux server with Docker and the Compose plugin, at least 4 GB of memory, ports 80 and 443 open (or Coolify's Traefik on them, below), and a domain whose DNS A record points at the server.
 
-1. Copy the repository to the server, and the trained models into `services/models/generated/` (they are not in Git; `services/models/.dockerignore` lists the files the service needs).
+1. Copy the repository to the server. The trained models are not in it: the model image downloads them while it builds (New models, below), so `.env` needs `HF_TOKEN`.
 2. Make the settings file and its secrets:
    ```bash
    cp .env.example .env
@@ -107,6 +107,20 @@ docker compose up -d --build
 `migrate` applies any new migration before `web` and the collectors start. Watch `docker compose logs migrate`.
 
 **Roll back** (NFR-REC-04, within 30 minutes): `git checkout <previous tag>` and `docker compose up -d --build`. A release whose migration changed data needs a restore instead (below), so take a backup before any release with a migration: `docker compose exec backup sh /scripts/backup.sh now`.
+
+## New models
+
+The trained models live in the private Hugging Face repo `smrifat1411/ask-mu-models`, not in Git. The model image downloads the revision pinned as `MODELS_REVISION` in `services/models/Dockerfile`, with the read-only `HF_TOKEN` as a build secret. After a retrain on the laptop, from `services/models`, with the write token:
+
+```bash
+HF_TOKEN=$(cat ~/.config/askmu/hf-token) uvx --from huggingface_hub==2.4.0 hf upload \
+  smrifat1411/ask-mu-models generated . --commit-message "What changed" \
+  --include run.json --include '*.joblib' --include embedder/model.int8.onnx \
+  --include 'embedder/*.json' --include topics/model.int8.onnx \
+  --include 'topics/*.json' --include 'banglish/*'
+```
+
+Put the commit id it prints into `MODELS_REVISION`, commit, and push: CI runs, then Coolify builds the new image. Every revision stays on the Hub, so a rollback is the old id back in the Dockerfile.
 
 ## Backups
 

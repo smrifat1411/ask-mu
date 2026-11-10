@@ -1,18 +1,11 @@
-# Everything out, then only what the service loads back in: no training data, no
-# held-out copies, no full-precision weights
+# Everything out, then only the code the service runs back in. The trained models come
+# from the Hugging Face repo (see Dockerfile), never from this folder.
 *
 !pyproject.toml
 !uv.lock
 !*.py
 !try.html
 !knowledge_pages.jsonl
-!generated/run.json
-!generated/*.joblib
-!generated/embedder/model.int8.onnx
-!generated/embedder/*.json
-!generated/topics/model.int8.onnx
-!generated/topics/*.json
-!generated/banglish/*
 test_*.py
 train*.py
 finetune.py

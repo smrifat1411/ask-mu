@@ -85,7 +85,11 @@ services:
       start_period: 30s
 
   models:
-    build: ../services/models
+    # The image carries the trained models, downloaded at build time from the private
+    # Hugging Face repo pinned in its Dockerfile; HF_TOKEN is a read-only token
+    build:
+      context: ../services/models
+      secrets: [hf_token]
     image: askmu-models
     restart: unless-stopped
     logging: *logging
@@ -93,10 +97,6 @@ services:
     # Four CPUs on the VPS. On it, 2 gave a chat p95 of 550 ms at 100 users, and 3 did
     # no better than 2 at 200, where the whole server was the limit.
     cpus: 2
-    # The trained models are not in Git (two are over GitHub's 100 MB limit). They live
-    # on the server and are copied there when retrained; see RUNBOOK.md.
-    volumes:
-      - /srv/askmu/models:/app/generated:ro
 
   website:
     <<: *collector
@@ -412,6 +412,10 @@ services:
       - ./supabase/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
       - db-data:/var/lib/postgresql/data
       - db-config:/etc/postgresql-custom
+
+secrets:
+  hf_token:
+    environment: HF_TOKEN
 
 volumes:
   db-data:

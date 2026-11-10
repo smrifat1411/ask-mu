@@ -1,4 +1,19 @@
 # The model service: onnxruntime and scikit-learn only. Training stays on the laptop.
+
+# The trained models live in a private Hugging Face repo, not in Git (two files are over
+# GitHub's 100 MB limit). This stage downloads one pinned revision; a retrain uploads a
+# new one and changes MODELS_REVISION (RUNBOOK.md, New models). The token is a build
+# secret, so it is in no layer and no image setting, and an unchanged revision is a
+# cached layer: deploys without a model change download nothing.
+FROM python:3.13-slim AS models
+COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /uvx /bin/
+ARG MODELS_REPO=smrifat1411/ask-mu-models
+ARG MODELS_REVISION=7d6f7a89f21af63df399526ff84edf79ce5ee4ae
+RUN --mount=type=secret,id=hf_token,required=true \
+    HF_TOKEN="$(cat /run/secrets/hf_token)" \
+    uvx --from huggingface_hub==2.4.0 hf download "$MODELS_REPO" \
+      --revision "$MODELS_REVISION" --local-dir /models --exclude .gitattributes
+
 FROM python:3.13-slim
 COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /bin/uv
 
@@ -9,8 +24,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-# .dockerignore lets in only what serve.py loads
+# .dockerignore lets in only the code serve.py loads
 COPY . .
+COPY --from=models /models/ generated/
 RUN useradd --system --no-create-home app
 USER app
 
