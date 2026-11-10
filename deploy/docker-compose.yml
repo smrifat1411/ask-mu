@@ -1,0 +1,375 @@
+# Ask MU in production: one VPS, one command. See RUNBOOK.md.
+#   docker compose up -d --build
+# Only Caddy publishes ports (80, 443). Everything else talks on the private network.
+# The Supabase parts follow the official self-host compose at the commit named in
+# supabase/README.md, trimmed to what the product uses. Their image tags are the ones
+# the Supabase CLI runs on the laptop, which every test passed against; move them
+# together, with a test run, when the CLI moves.
+
+name: askmu
+
+# Memory caps: measured peaks at 200 users on the laptop were models 831 MiB, web 221,
+# storage 192, db 186, gateway 99, rest 95, the rest under 50 (1.78 GiB in all). Each cap
+# leaves room above its peak; a service that reaches its cap restarts alone.
+
+# Docker keeps logs forever by default, and a full disk stops the database
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '5' }
+
+x-collector: &collector
+  build: ../services/collectors
+  image: askmu-collectors
+  restart: unless-stopped
+  logging: *logging
+  mem_limit: 128m
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    models: { condition: service_healthy }
+  environment:
+    DATABASE_URL: postgresql://ask_mu_collector:${COLLECTOR_DB_PASSWORD}@db:5432/postgres
+    MODEL_URL: http://models:8100
+
+services:
+  caddy:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # The app reaches Supabase by the site's own name, so it uses the browser's URL
+        # (and the browser's cookie name) without leaving the server
+        aliases: ['${DOMAIN}']
+
+  # Laptop only. Caddy keeps its own root certificate readable by root alone; this copies
+  # it where the app and the monitor (not root) can read it. With LOCAL_CA empty, as on
+  # the VPS, it exits at once.
+  local-ca:
+    image: caddy:2.10.2
+    restart: 'no'
+    logging: *logging
+    depends_on:
+      caddy: { condition: service_started }
+    environment:
+      LOCAL_CA: ${LOCAL_CA:-}
+    volumes:
+      - caddy-data:/data:ro
+      - local-ca:/local-ca
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        [ -z "$$LOCAL_CA" ] && exit 0;
+        until [ -f /data/caddy/pki/authorities/local/root.crt ]; do sleep 1; done;
+        install -m 644 /data/caddy/pki/authorities/local/root.crt /local-ca/root.crt
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_SUPABASE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_SUPABASE_PUBLIC_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+    image: askmu-web
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 768m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      models: { condition: service_healthy }
+      # Node reads an extra certificate once, at start, so it must exist by then
+      local-ca: { condition: service_completed_successfully }
+    environment:
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      MODEL_URL: http://models:8100
+      NODE_EXTRA_CA_CERTS: ${LOCAL_CA:-}
+      # Node closes an idle connection after 5 s, Caddy reuses one for up to 2 minutes,
+      # and a POST sent on a connection Node just closed fails. Node must wait longer.
+      KEEP_ALIVE_TIMEOUT: '125000'
+    volumes:
+      - local-ca:/local-ca:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/healthcheck').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+
+  models:
+    build: ../services/models
+    image: askmu-models
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 1g
+
+  website:
+    <<: *collector
+    command: ['python', 'website.py', '--every', '900']
+
+  pages:
+    <<: *collector
+    # Also deletes chat logs older than a year (NFR-PRV-03)
+    command: ['python', 'pages.py', '--every', '86400']
+
+  telegram:
+    <<: *collector
+    profiles: ['telegram']
+    command: ['python', 'telegram.py']
+    environment:
+      DATABASE_URL: postgresql://ask_mu_collector:${COLLECTOR_DB_PASSWORD}@db:5432/postgres
+      MODEL_URL: http://models:8100
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+
+  monitor:
+    <<: *collector
+    depends_on: []
+    command: ['python', 'monitor.py']
+    environment:
+      SITE_URL: https://${DOMAIN}
+      PUBLIC_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+      MODEL_URL: http://models:8100
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      ALERT_CHAT_ID: ${ALERT_CHAT_ID}
+      HEARTBEAT_URL: ${HEARTBEAT_URL}
+      EXTRA_CA_FILE: ${LOCAL_CA:-}
+    volumes:
+      - local-ca:/local-ca:ro
+      - backups:/backups:ro
+
+  backup:
+    image: public.ecr.aws/supabase/postgres:17.6.1.139
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck: { disable: true }
+    entrypoint: ['sh', '/scripts/backup.sh']
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./restore.sh:/scripts/restore.sh:ro
+      - backups:/backups
+      - storage:/storage:ro
+
+  # One shot: applies new migrations, then exits. The app and collectors wait for it.
+  migrate:
+    image: public.ecr.aws/supabase/postgres:17.6.1.139
+    restart: 'no'
+    logging: *logging
+    depends_on:
+      db: { condition: service_healthy }
+      # Our migrations add to the auth and storage tables, so those must exist first
+      auth: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      COLLECTOR_DB_PASSWORD: ${COLLECTOR_DB_PASSWORD}
+    healthcheck: { disable: true }
+    entrypoint: ['sh', '/scripts/migrate.sh']
+    volumes:
+      - ./migrate.sh:/scripts/migrate.sh:ro
+      - ../apps/web/supabase/migrations:/migrations:ro
+
+  # ---- Supabase ------------------------------------------------------------------
+
+  api-gw:
+    image: envoyproxy/envoy:v1.39.6
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ./supabase/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./supabase/envoy/cds.yaml:/etc/envoy/cds.yaml:ro
+      - ./supabase/envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
+      - ./supabase/envoy/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC}
+      SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC}
+      SUPABASE_PUBLIC_URL: https://${DOMAIN}
+      # The gateway's dashboard route leads to studio, which does not run
+      DASHBOARD_USERNAME: unused
+      DASHBOARD_PASSWORD: ${JWT_SECRET}
+    entrypoint: ['/bin/sh', '/docker-entrypoint.sh']
+
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.191.0
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--no-verbose',
+          '--tries=1',
+          '--spider',
+          'http://localhost:9999/health',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${DOMAIN}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: https://${DOMAIN}
+      GOTRUE_URI_ALLOW_LIST: https://${DOMAIN}/auth/callback
+      GOTRUE_DISABLE_SIGNUP: 'false'
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
+      GOTRUE_JWT_ISSUER: https://${DOMAIN}/auth/v1
+      # NFR-SEC-03: Google only, so no password is ever stored and no mail is sent
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://${DOMAIN}/auth/v1/callback
+
+  rest:
+    image: public.ecr.aws/supabase/postgrest:v14.13
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'postgrest', '--ready']
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      # The same as supabase/config.toml, which the app was built against
+      PGRST_DB_SCHEMAS: public,storage,graphql_public
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${JWT_JWKS:-${JWT_SECRET}}
+      PGRST_DB_USE_LEGACY_GUCS: 'false'
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
+    command: ['postgrest']
+
+  storage:
+    image: public.ecr.aws/supabase/storage-api:v1.61.3
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 384m
+    depends_on:
+      db: { condition: service_healthy }
+      rest: { condition: service_started }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--no-verbose',
+          '--tries=1',
+          '--spider',
+          'http://storage:5000/status',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      STORAGE_PUBLIC_URL: https://${DOMAIN}
+      REQUEST_ALLOW_X_FORWARDED_PATH: 'true'
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: stub
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: stub
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
+    volumes:
+      - storage:/var/lib/storage
+
+  db:
+    image: public.ecr.aws/supabase/postgres:17.6.1.139
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 1g
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', 'localhost']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      # The first start builds the database and takes longer than the checks allow
+      start_period: 120s
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: ${JWT_EXPIRY}
+    command:
+      [
+        'postgres',
+        '-c',
+        'config_file=/etc/postgresql/postgresql.conf',
+        '-c',
+        'log_min_messages=fatal',
+      ]
+    volumes:
+      # Creates supabase_functions_admin, which roles.sql sets a password for
+      - ./supabase/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:ro
+      - ./supabase/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./supabase/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+
+volumes:
+  db-data:
+  db-config:
+  storage:
+  backups:
+  caddy-data:
+  caddy-config:
+  local-ca:

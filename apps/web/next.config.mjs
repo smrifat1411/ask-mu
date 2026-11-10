@@ -1,6 +1,8 @@
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import createNextIntlPlugin from 'next-intl/plugin';
 
+import { fileURLToPath } from 'node:url';
+
 // Create next-intl plugin with the request config path
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
@@ -21,6 +23,9 @@ const INTERNAL_PACKAGES = [
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  // The Docker image runs the traced server alone; `next start` locally keeps the default
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
+  outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   /** Enables hot reloading for local packages without a build step */
   transpilePackages: INTERNAL_PACKAGES,
   images: getImagesConfig(),

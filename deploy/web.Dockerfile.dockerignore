@@ -1,0 +1,10 @@
+# Local secrets and build output stay out; .env and .env.production are public by design
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.env.local
+**/.env.development
+**/.env.test
+services
+deploy

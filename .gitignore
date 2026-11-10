@@ -59,3 +59,7 @@ __pycache__/
 
 # model service output, rebuilt by generate.py and train.py
 services/models/generated/
+
+# Production secrets, written by deploy/supabase/utils (and their .old copies)
+deploy/.env
+deploy/*.old

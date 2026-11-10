@@ -1,0 +1,133 @@
+"""Monitor (NFR-OPS-01): checks Ask MU every 5 minutes and tells the admin on Telegram.
+
+    python monitor.py          every 5 minutes, until stopped
+    python monitor.py --once   one round, printed
+
+A check that fails two rounds in a row sends an alert, so the admin hears within 10
+minutes and one blip wakes nobody. Recovery sends one more message. When a heartbeat URL
+is set, it is pinged after every round; that outside service alerts when the pings stop,
+which covers the whole server going down.
+"""
+
+import argparse
+import json
+import os
+import ssl
+import time
+import urllib.request
+from pathlib import Path
+
+SITE_URL = os.environ.get("SITE_URL", "http://localhost:3100")
+PUBLIC_KEY = os.environ.get("PUBLIC_KEY", "")
+MODEL_URL = os.environ.get("MODEL_URL", "http://127.0.0.1:8100")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+ALERT_CHAT_ID = os.environ.get("ALERT_CHAT_ID", "")
+HEARTBEAT_URL = os.environ.get("HEARTBEAT_URL", "")
+# Laptop only: Caddy's own certificate authority, made at Caddy's first start
+EXTRA_CA_FILE = os.environ.get("EXTRA_CA_FILE", "")
+BACKUPS = Path(os.environ.get("BACKUPS", "/backups"))
+
+EVERY_SECONDS = 300
+FAILS_BEFORE_ALERT = 2
+# A daily backup, plus two hours for a slow one
+BACKUP_MAX_AGE = 26 * 3600
+
+
+def fetch(url, data=None, headers=None):
+    tls = ssl.create_default_context()
+    if EXTRA_CA_FILE and Path(EXTRA_CA_FILE).exists():
+        tls.load_verify_locations(EXTRA_CA_FILE)
+    request = urllib.request.Request(url, data=data, headers=headers or {})
+    with urllib.request.urlopen(request, timeout=20, context=tls) as response:
+        return json.loads(response.read() or b"null")
+
+
+def check_site():
+    """The public address, so Caddy, the certificate and the app are all in the path."""
+    if not fetch(f"{SITE_URL}/api/healthcheck")["services"]["database"]:
+        return "the app cannot read the database"
+
+
+def check_models():
+    fetch(f"{MODEL_URL}/health")
+
+
+def check_sources():
+    """A collector that keeps failing shows here as a source with no recent success."""
+    behind = fetch(
+        f"{SITE_URL}/rest/v1/rpc/ask_mu_sources_behind",
+        data=b"{}",
+        headers={"apikey": PUBLIC_KEY, "Content-Type": "application/json"},
+    )
+    if behind:
+        return "no recent success from " + ", ".join(
+            source["name"] for source in behind
+        )
+
+
+def check_backup():
+    newest = max((dump.stat().st_mtime for dump in BACKUPS.glob("*.dump")), default=0)
+    if time.time() - newest > BACKUP_MAX_AGE:
+        return "no backup in the last 26 hours"
+
+
+CHECKS = {
+    "site": check_site,
+    "model service": check_models,
+    "sources": check_sources,
+    "backups": check_backup,
+}
+
+
+def alert(text):
+    print(f"ALERT {text}", flush=True)
+    if not (TELEGRAM_BOT_TOKEN and ALERT_CHAT_ID):
+        return
+    try:
+        fetch(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+            data=json.dumps({"chat_id": ALERT_CHAT_ID, "text": text}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+    except Exception as error:
+        # The error names no token: urllib reports the status, not the address
+        print(f"Alert not sent: {type(error).__name__}: {error}", flush=True)
+
+
+def run_round(fails):
+    """One pass over every check. `fails` counts failed rounds in a row, per check."""
+    for name, check in CHECKS.items():
+        try:
+            problem = check()
+        except Exception as error:
+            problem = f"{type(error).__name__}: {error}"
+        if problem:
+            fails[name] = fails.get(name, 0) + 1
+            if fails[name] == FAILS_BEFORE_ALERT:
+                alert(f"Ask MU: {name} failing. {problem}")
+        else:
+            if fails.get(name, 0) >= FAILS_BEFORE_ALERT:
+                alert(f"Ask MU: {name} working again.")
+            fails[name] = 0
+        print(f"{name}: {problem or 'ok'}", flush=True)
+    if HEARTBEAT_URL:
+        try:
+            urllib.request.urlopen(HEARTBEAT_URL, timeout=10).close()
+        except Exception as error:
+            print(f"Heartbeat not sent: {type(error).__name__}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--once", action="store_true", help="one round, then stop")
+    args = parser.parse_args()
+    fails = {}
+    while True:
+        run_round(fails)
+        if args.once:
+            return
+        time.sleep(EVERY_SECONDS)
+
+
+if __name__ == "__main__":
+    main()

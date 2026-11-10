@@ -1,0 +1,17 @@
+# One site, one certificate: Let's Encrypt for a real name, Caddy's own CA for *.localhost.
+# Caddy replaces any X-Forwarded-For a client sends with the address it saw; the chat
+# rate limiter depends on that (see senderKey in the chat server actions).
+{$DOMAIN} {
+	encode zstd gzip
+
+	@supabase path /auth/v1/* /rest/v1/* /storage/v1/*
+	handle @supabase {
+		reverse_proxy api-gw:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header -Server
+}

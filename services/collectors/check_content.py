@@ -16,7 +16,9 @@ from collections import Counter
 from pathlib import Path
 
 CONTENT = Path(__file__).parent / "content"
-DEFAULT_RAW = Path(__file__).parents[3] / "data" / "raw" / "mu-website"
+# The workspace copy of the site, three folders up. A container has no such folder, and
+# pages.py imports this file there, so the path is joined rather than indexed.
+DEFAULT_RAW = Path(__file__).parent / ".." / ".." / ".." / "data" / "raw" / "mu-website"
 
 KINDS = {"admission", "service", "directory"}
 TOPICS = {

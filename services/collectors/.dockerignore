@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!*.py
+!content/
+test_*.py

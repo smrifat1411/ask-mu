@@ -1,0 +1,22 @@
+# Everything out, then only what the service loads back in: no training data, no
+# held-out copies, no full-precision weights
+*
+!pyproject.toml
+!uv.lock
+!*.py
+!try.html
+!knowledge_pages.jsonl
+!generated/run.json
+!generated/*.joblib
+!generated/embedder/model.int8.onnx
+!generated/embedder/*.json
+!generated/topics/model.int8.onnx
+!generated/topics/*.json
+!generated/banglish/*
+test_*.py
+train*.py
+finetune.py
+generate.py
+export.py
+compare_models.py
+measure_content.py
