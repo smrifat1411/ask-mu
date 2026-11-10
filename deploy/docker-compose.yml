@@ -79,6 +79,7 @@ services:
         NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
         NEXT_PUBLIC_SUPABASE_URL: https://${DOMAIN}
         NEXT_PUBLIC_SUPABASE_PUBLIC_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_AUTH_PASSWORD: ${AUTH_PASSWORD:-false}
     image: askmu-web
     restart: unless-stopped
     logging: *logging
@@ -252,8 +253,12 @@ services:
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
       GOTRUE_JWT_ISSUER: https://${DOMAIN}/auth/v1
-      # NFR-SEC-03: Google only, so no password is ever stored and no mail is sent
-      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'
+      # NFR-SEC-03 is Google only, so no password is stored. Until Google is set up, the
+      # owner allows email and password (AUTH_PASSWORD=true): only accounts made with
+      # add-user.sh can sign in, because no mail is ever sent and a self-made account
+      # stays unconfirmed. There is no sign-up page either.
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: ${AUTH_PASSWORD:-false}
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
       GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}

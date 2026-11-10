@@ -50,7 +50,9 @@ Needs: a Linux server with Docker and the Compose plugin, at least 4 GB of memor
    docker compose exec backup sh /scripts/backup.sh now
    ```
    Notices arrive by themselves within 15 minutes. Content rows start as drafts: nothing is public until an admin approves it.
-6. Sign in with Google once, then make yourself admin:
+6. Without Google yet (`AUTH_PASSWORD=true` in `.env`): in a terminal of your own, `sh add-user.sh you@example.com admin` makes your account, makes it admin and prints its password once. Other accounts: `sh add-user.sh their@email`, then approve them on `/home/admin/users`. The same command gives a forgotten password a new one; no mail is ever sent. Skip the rest of this step.
+
+   With Google: sign in with Google once, then make yourself admin:
    ```bash
    docker compose exec -T db psql -U postgres -v email=you@gmail.com -v role=admin < ../apps/web/supabase/scripts/set-role.sql
    ```
