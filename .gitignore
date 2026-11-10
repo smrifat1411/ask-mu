@@ -63,3 +63,10 @@ services/models/generated/
 # Production secrets, written by deploy/supabase/utils (and their .old copies)
 deploy/.env
 deploy/*.old
+
+# Local editor and tool files
+.claude/
+.gemini/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
