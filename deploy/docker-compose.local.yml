@@ -1,4 +1,5 @@
-# The laptop: no Coolify, so Caddy holds ports 80 and 443 itself, with its own CA for
+# The laptop: the production file plus only what differs here (Docker's "merge Compose
+# files" pattern). No Coolify, so Caddy holds ports 80 and 443 itself, with its own CA for
 # *.localhost, and the app reaches Supabase through Caddy by the site's own name.
 # COMPOSE_FILE in .env (see .env.example) adds this file to every command.
 
@@ -8,9 +9,13 @@ services:
     environment:
       SITE_ADDRESS: ${DOMAIN}
       TRUSTED_PROXIES: 127.0.0.1/32
-    networks:
+    networks: !override
       default:
         aliases: ['${DOMAIN}']
+
+  # Coolify's network does not exist here
+  api-gw:
+    networks: !override [default]
 
   # Caddy keeps its own root certificate readable by root alone; this copies it where
   # the app and the monitor (not root) can read it

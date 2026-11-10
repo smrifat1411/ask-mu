@@ -1,7 +1,11 @@
 # Ask MU in production: one VPS under Coolify, deployed from GitHub. See RUNBOOK.md.
-# Coolify's Traefik holds ports 80 and 443 and sends the site's domain to Caddy; nothing
-# here publishes a port. On the laptop, compose.laptop.yml adds the ports and Caddy's own
-# certificate (COMPOSE_FILE in .env picks it up).
+# Coolify runs this file as written ("Raw" compose deployment), so each service gets only
+# the variables its own environment lists; Coolify's normal mode would hand every
+# variable, every secret included, to every container. The Traefik labels below are
+# therefore ours: Coolify's Traefik holds ports 80 and 443 and sends the two domains to
+# Caddy and the gateway; nothing here publishes a port. On the laptop,
+# docker-compose.local.yml adds the ports and Caddy's own certificate (COMPOSE_FILE in
+# .env picks it up).
 # The Supabase parts follow the official self-host compose at the commit named in
 # supabase/README.md, trimmed to what the product uses. Their image tags are the ones
 # the Supabase CLI runs on the laptop, which every test passed against; move them
@@ -45,6 +49,21 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks: [default, coolify]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.middlewares.askmu-https.redirectscheme.scheme: https
+      traefik.http.middlewares.askmu-https.redirectscheme.permanent: 'true'
+      traefik.http.routers.askmu-http.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.askmu-http.entrypoints: http
+      traefik.http.routers.askmu-http.middlewares: askmu-https
+      traefik.http.routers.askmu.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.askmu.entrypoints: https
+      traefik.http.routers.askmu.tls: 'true'
+      traefik.http.routers.askmu.tls.certresolver: letsencrypt
+      traefik.http.routers.askmu.service: askmu
+      traefik.http.services.askmu.loadbalancer.server.port: '80'
 
   web:
     build:
@@ -196,6 +215,20 @@ services:
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-supabase}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
     entrypoint: ['/bin/sh', '/docker-entrypoint.sh']
+    # Studio's own domain comes straight here; the gateway asks for the dashboard login
+    networks: [default, coolify]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.routers.askmu-studio-http.rule: Host(`studio.${DOMAIN}`)
+      traefik.http.routers.askmu-studio-http.entrypoints: http
+      traefik.http.routers.askmu-studio-http.middlewares: askmu-https
+      traefik.http.routers.askmu-studio.rule: Host(`studio.${DOMAIN}`)
+      traefik.http.routers.askmu-studio.entrypoints: https
+      traefik.http.routers.askmu-studio.tls: 'true'
+      traefik.http.routers.askmu-studio.tls.certresolver: letsencrypt
+      traefik.http.routers.askmu-studio.service: askmu-studio
+      traefik.http.services.askmu-studio.loadbalancer.server.port: '8000'
 
   auth:
     image: public.ecr.aws/supabase/gotrue:v2.191.0
@@ -415,6 +448,11 @@ services:
 secrets:
   hf_token:
     environment: HF_TOKEN
+
+# Coolify's own network, where its Traefik finds Caddy and the gateway
+networks:
+  coolify:
+    external: true
 
 volumes:
   db-data:
