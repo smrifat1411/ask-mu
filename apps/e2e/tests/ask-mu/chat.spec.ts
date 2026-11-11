@@ -495,6 +495,25 @@ test.describe('Ask MU chat', () => {
     await expect.poll(() => unanswered(marker)).toHaveLength(1);
   });
 
+  test('a count question gets a count, not a card for a similar name', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    // "many" once found Manni's card
+    const english = await ask(page, 'teacher how many?');
+
+    await expect(english).toContainText(/The Directory lists \d+ teachers\./);
+    await expect(english.getByTestId('chat-answer')).toHaveCount(0);
+    await expect(
+      english.getByRole('link', { name: 'Directory' }),
+    ).toHaveAttribute('href', '/directory');
+
+    await expect(await ask(page, 'kotojon teacher ache total?')).toContainText(
+      /Directory-te mot \d+ jon teacher-er tottho ache\./,
+    );
+  });
+
   test('notices come from the Hub with links and dates', async ({ page }) => {
     await openChat(page);
 

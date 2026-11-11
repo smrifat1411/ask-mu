@@ -65,6 +65,12 @@ const ASKING_WORDS =
 // A tie means the message did not tell these people apart, so show them, up to this many
 const DIRECTORY_SHOWN = 3;
 
+// "How many teachers" asks for a count, which no row holds. Sent to name search, "many"
+// scored 0.375 against Manni and her card came back. Bare "koto" is left out: it also
+// asks for an email or a fee.
+const COUNT_WORDS =
+  /\b(?:how many|koto ?jon|koy ?jon|total)\b|কত ?জন|কয় ?জন|মোট/iu;
+
 type UnansweredReason =
   | 'low_confidence'
   | 'no_match'
@@ -228,6 +234,8 @@ async function searchContent(message: RoutedMessage) {
       p_vector: JSON.stringify(vector),
       p_topic: message.topic,
       p_limit: 1 + RELATED_SHOWN,
+      // A department the message names lifts the rows that name it (CSE, BBA, ...)
+      p_query: message.text,
     })
     .abortSignal(databaseTimeout());
 
@@ -288,6 +296,64 @@ async function searchDirectory(message: RoutedMessage) {
     message.language,
     tied.length > DIRECTORY_SHOWN ? [directory] : [],
   );
+}
+
+/**
+ * The approved teachers in the Directory, in the department the message names, or all.
+ * "Lists", because the Directory holds the university's public pages, not its staff
+ * records.
+ */
+async function countTeachers(message: RoutedMessage) {
+  const admin = getSupabaseServerAdminClient();
+  const labels = REPLIES[message.language];
+
+  const { data: named, error: namedError } = await admin
+    .rpc('ask_mu_departments_in', { p_text: message.text })
+    .abortSignal(databaseTimeout());
+
+  if (namedError) {
+    throw new Error(`Department lookup failed: ${namedError.code}`);
+  }
+
+  const department = named[0];
+
+  let query = admin
+    .from('content')
+    .select('key', { count: 'exact', head: true })
+    .eq('kind', 'directory')
+    .eq('topic', 'find_teacher')
+    .not('last_reviewed_at', 'is', null);
+
+  if (department) {
+    query = query.eq('office', department);
+  }
+
+  const { count, error } = await query.abortSignal(databaseTimeout());
+
+  if (error) {
+    throw new Error(`Teacher count failed: ${error.code}`);
+  }
+
+  if (!count) {
+    logUnanswered(message, 'no_match');
+
+    return withContact(message, labels.unsure, [
+      { href: pathsConfig.app.directory, label: labels.directory },
+    ]);
+  }
+
+  const number = new Intl.NumberFormat(
+    message.language === 'bangla' ? 'bn-BD' : 'en-GB',
+  ).format(count);
+
+  const text = (department ? labels.teacherCountIn : labels.teacherCount)
+    .replace('{count}', number)
+    .replace('{department}', department ?? '');
+
+  return {
+    ...emptyReply(message.language, text),
+    links: [{ href: pathsConfig.app.directory, label: labels.directory }],
+  };
 }
 
 type NoticeRow = {
@@ -386,6 +452,10 @@ async function route(message: RoutedMessage, confident: boolean) {
     logUnanswered(message, 'low_confidence');
 
     return withContact(message, labels.unsure);
+  }
+
+  if (topic === 'find_teacher' && COUNT_WORDS.test(message.text)) {
+    return countTeachers(message);
   }
 
   if (topic === 'find_teacher' || topic === 'find_office') {

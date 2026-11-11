@@ -3,7 +3,9 @@
 Rows are embedded as content.py embeds them, and scored as ask_mu_search_content scores
 them: the better of a row's two vectors, and with a topic, that topic's rows plus the rows
 with no topic. Only kinds admission and service are measured, because find_teacher and
-find_office go to directory search.
+find_office go to directory search. Left out: the search's 0.05 lift for a row that names
+the department a question names (ask_mu_search_departments), because 4 of the template
+lines name a department, and the lift stays inside the 0.54 to 0.62 range set below.
 
 Two embedders, because neither alone gives the full picture:
 - embedder-heldout never saw the validation templates, so its scores on them are honest.

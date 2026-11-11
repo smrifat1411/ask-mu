@@ -512,6 +512,14 @@ export type Database = {
         Returns: boolean
       }
       ask_mu_content_offices: { Args: never; Returns: string[] }
+      ask_mu_department_names: {
+        Args: never
+        Returns: {
+          names: string[]
+          office: string
+        }[]
+      }
+      ask_mu_departments_in: { Args: { p_text: string }; Returns: string[] }
       ask_mu_edit_content: {
         Args: {
           p_body_bn: string
@@ -601,7 +609,12 @@ export type Database = {
         Returns: undefined
       }
       ask_mu_search_content: {
-        Args: { p_limit?: number; p_topic?: string; p_vector: string }
+        Args: {
+          p_limit?: number
+          p_query?: string
+          p_topic?: string
+          p_vector: string
+        }
         Returns: {
           body_bn: string
           body_en: string
