@@ -28,7 +28,7 @@ Internet ──443──> Coolify's Traefik (certificate) ──> caddy ──/a
 | `monitor` | Checks everything every 5 minutes and sends alerts | yes |
 | `backup` | Daily backup at 03:00 Dhaka time | yes |
 | `migrate` | Applies database migrations, then exits. Its image also carries the operator SQL scripts in `/sql` | runs on every deploy |
-| `seed-admin` | Makes sure the first admin exists (`ADMIN_EMAIL`, `ADMIN_PASSWORD`), then exits. Nothing waits for it | runs on every deploy |
+| `seed` | With `RUN_SEEDS=true`, adds the seed data every environment gets (the first admin, see Seeded accounts), then exits. Never touches an account that exists; nothing waits for it | runs on every deploy |
 
 Data lives in Docker volumes named `askmu_db-data`, `askmu_storage` (uploaded files), `askmu_backups` and `askmu_caddy-data`. A redeploy keeps them. **`docker compose down -v` deletes them all, the database included. Never run it here.**
 
@@ -61,7 +61,7 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    sed -i.bak "s|^COLLECTOR_DB_PASSWORD=.*|COLLECTOR_DB_PASSWORD=$(openssl rand -hex 24)|" .env
    rm -f .env.bak .env.old
    ```
-   Then set `DOMAIN`, an empty `LOCAL_CA`, `HF_TOKEN` (a read-only Hugging Face token for the model repo), `AUTH_PASSWORD` or the Google settings, `ADMIN_EMAIL` and `ADMIN_PASSWORD` (the first admin; `openssl rand -base64 18` for the password), and the alert settings (below). Delete the `COMPOSE_FILE` line: it is the laptop's. Keep this file somewhere safe off the server: with new secrets, everyone has to sign in again and the gateway keys change.
+   Then set `DOMAIN`, an empty `LOCAL_CA`, `HF_TOKEN` (a read-only Hugging Face token for the model repo), `AUTH_PASSWORD` or the Google settings, `RUN_SEEDS=true` (the first admin, see Seeded accounts), and the alert settings (below). Delete the `COMPOSE_FILE` line: it is the laptop's. Keep this file somewhere safe off the server: with new secrets, everyone has to sign in again and the gateway keys change.
 2. Create the Coolify application with the settings in the table above, and paste the file into its Environment Variables (Developer view).
 3. Deploy (or push to `main`). The first build of `web` takes several minutes.
 4. On the server, load the knowledge base and take the first backup:
@@ -70,10 +70,20 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    docker compose exec backup sh /scripts/backup.sh now
    ```
    Notices arrive by themselves within 15 minutes. Content rows start as drafts: nothing is public until an admin approves it.
-5. The first admin needs no step: every deploy's `seed-admin` makes `ADMIN_EMAIL`'s account if it is missing, keeps its password equal to `ADMIN_PASSWORD`, and makes it an approved admin; when all of that already holds it writes nothing. Sign in with those two at `/auth/sign-in`. To change the admin password, change `ADMIN_PASSWORD` in Coolify and redeploy. With Google sign-in, leave `ADMIN_PASSWORD` empty: the role is given on the first deploy after the admin's first Google sign-in.
+5. The first admin needs no step: with `RUN_SEEDS=true` the deploy's `seed` job adds it from `apps/web/supabase/seed.production.sql` (Seeded accounts, below). Sign in at `/auth/sign-in` with the default password and change it.
 
    Other accounts, while sign-in is email and password: `sh add-user.sh their@email` over SSH in a terminal of your own (it prints the password once), then approve them on `/home/admin/users`. The same command gives a forgotten password a new one; no mail is ever sent. With Google, people sign in themselves and the admin approves them there.
 6. Check: `docker compose ps` shows every service `healthy` or `running` (and `migrate` exited 0), and `docker compose exec monitor python monitor.py --once` prints `ok` four times.
+
+## Seeded accounts
+
+`apps/web/supabase/seed.production.sql` holds the seed data every environment gets; `apps/web/supabase/seed.sql` holds local test users only and never reaches a server. The seed job runs the production file on each deploy while `RUN_SEEDS=true`. It adds what is missing and never touches an account that exists, so a password, role or approval changed later stays changed.
+
+| Email | Default password | Role |
+|---|---|---|
+| `smrifat1411@gmail.com` | `pDx1NwI4fSMvzC` | admin, approved |
+
+Change the default password after the first sign-in. Until the app has its own page for that (Batch 11), an admin's password is changed with `sh add-user.sh <email>` over SSH, which prints a new one once.
 
 ## Alerts
 

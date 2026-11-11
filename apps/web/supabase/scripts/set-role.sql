@@ -1,5 +1,5 @@
--- Set a user's role directly, and approve them. The deploy seeds the first admin with
--- it (deploy/seed-admin.sh); it also recovers an admin when none is left.
+-- Set a user's role directly, and approve them. Recovers an admin when none is left;
+-- the first admin comes from seed.production.sql.
 -- The account must exist, so its profile does. "INSERT 0 1" means done; "INSERT 0 0"
 -- means no such account, or the role and approval already held (nothing written).
 --

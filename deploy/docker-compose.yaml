@@ -186,10 +186,11 @@ services:
       COLLECTOR_DB_PASSWORD: ${COLLECTOR_DB_PASSWORD}
     healthcheck: { disable: true }
 
-  # One shot after migrate: the first admin, from ADMIN_EMAIL and ADMIN_PASSWORD
-  # (seed-admin.sh). Nothing waits for it, so a failure here never keeps the site down;
-  # it shows as exited 1 in Coolify and in docker compose ps.
-  seed-admin:
+  # One shot after migrate: the seed data every environment gets
+  # (apps/web/supabase/seed.production.sql: the first admin), only with RUN_SEEDS=true,
+  # as in the owner's other projects. It never touches an account that exists. Nothing
+  # waits for it, so a failure shows in Coolify without keeping the site down.
+  seed:
     build:
       context: ..
       dockerfile: deploy/migrate.Dockerfile
@@ -199,14 +200,16 @@ services:
     mem_limit: 128m
     depends_on:
       migrate: { condition: service_completed_successfully }
-      api-gw: { condition: service_healthy }
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      RUN_SEEDS: ${RUN_SEEDS:-false}
     healthcheck: { disable: true }
-    entrypoint: ['sh', '/scripts/seed-admin.sh']
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        if [ "$$RUN_SEEDS" != true ]; then echo "Skipping seeds (set RUN_SEEDS=true to run)"; exit 0; fi;
+        psql -h db -U postgres -d postgres --no-psqlrc -v ON_ERROR_STOP=1 -f /seed/seed.production.sql
 
   # ---- Supabase ------------------------------------------------------------------
 
