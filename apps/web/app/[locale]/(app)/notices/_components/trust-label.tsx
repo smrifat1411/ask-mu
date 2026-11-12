@@ -1,30 +1,31 @@
-import { BadgeCheck, CircleDashed } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 
 import { Trans } from '@kit/ui/trans';
-import { cn } from '@kit/ui/utils';
 
 import { Database } from '~/lib/database.types';
 
-// Official wears the university's colour. Unverified is dashed on purpose:
-// the difference must read without relying on colour alone.
+import { Seal } from '../../_components/seal';
+import { BADGE_OFFICIAL, BADGE_UNVERIFIED, ICON } from '../../_components/ui';
+
+// Official carries the red seal, Unverified the warning sign, and both say it in words:
+// the difference never rests on colour alone
 export function TrustLabel({
   trust,
 }: {
   trust: Database['public']['Enums']['ask_mu_trust'];
 }) {
-  const Icon = trust === 'official' ? BadgeCheck : CircleDashed;
+  const official = trust === 'official';
 
   return (
     <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
-        trust === 'official'
-          ? 'bg-secondary text-primary'
-          : 'border-unverified bg-unverified-surface text-unverified border border-dashed',
-      )}
+      className={official ? BADGE_OFFICIAL : BADGE_UNVERIFIED}
       data-test={`notice-trust-${trust}`}
     >
-      <Icon aria-hidden className={'size-3.5'} />
+      {official ? (
+        <Seal className={'size-3.5'} />
+      ) : (
+        <TriangleAlert {...ICON} className={'size-3.5'} />
+      )}
 
       <Trans i18nKey={`askMu.notices.trust.${trust}`} />
     </span>

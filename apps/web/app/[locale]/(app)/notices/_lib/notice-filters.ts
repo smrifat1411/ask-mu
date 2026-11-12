@@ -4,7 +4,20 @@ import { Constants } from '@kit/supabase/database';
 
 import pathsConfig from '~/config/paths.config';
 
+// The prototype's chip order: the kinds students look for most come first
+const CHIP_ORDER = ['exam', 'result', 'holiday', 'class_change', 'event'];
+
 export const NOTICE_CATEGORIES = Constants.public.Enums.ask_mu_notice_category;
+
+export const CATEGORY_CHIPS = [...NOTICE_CATEGORIES].sort(
+  (a, b) => rank(a) - rank(b),
+);
+
+function rank(category: string) {
+  const index = CHIP_ORDER.indexOf(category);
+
+  return index === -1 ? CHIP_ORDER.length : index;
+}
 export const DEPARTMENTS = Constants.public.Enums.ask_mu_department;
 
 export const PAGE_SIZE = 20;
@@ -56,6 +69,19 @@ export function noticesHref(
   return query
     ? `${pathsConfig.app.notices}?${query}`
     : pathsConfig.app.notices;
+}
+
+// The detail keeps the list's filters, so the laptop list beside it stays the same list
+export function noticeHref(id: string, filters: NoticeFilters) {
+  const [, query] = noticesHref(filters, { page: filters.page }).split('?');
+
+  return `${pathsConfig.app.notices}/${id}${query ? `?${query}` : ''}`;
+}
+
+export function hasSheetFilters(filters: NoticeFilters) {
+  return Boolean(
+    filters.department || filters.batch || filters.from || filters.to,
+  );
 }
 
 /**

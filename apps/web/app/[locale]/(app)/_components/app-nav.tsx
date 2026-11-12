@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+
 import { Bell, GraduationCap, MessageCircle, Search, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -38,10 +40,44 @@ const SECTIONS = [
   {
     key: 'account',
     href: pathsConfig.app.home,
-    paths: [pathsConfig.app.home, pathsConfig.app.privacy],
+    paths: [
+      pathsConfig.app.home,
+      pathsConfig.app.privacy,
+      pathsConfig.auth.signIn,
+    ],
     Icon: User,
   },
 ] as const;
+
+const SEEN = 'askmu.noticesSeen';
+
+/**
+ * The dot on Notices: a notice newer than this device's last visit to the Notice Hub.
+ * Kept in the browser, so it works for guests and needs no table. Blocked storage: no dot.
+ */
+function useNewNotices(newest: string | null, onNotices: boolean) {
+  const [unseen, setUnseen] = useState(false);
+
+  useEffect(() => {
+    if (!newest) {
+      return;
+    }
+
+    try {
+      if (onNotices) {
+        localStorage.setItem(SEEN, newest);
+      }
+
+      const seen = localStorage.getItem(SEEN);
+
+      setUnseen(!seen || Date.parse(newest) > Date.parse(seen));
+    } catch {
+      setUnseen(false);
+    }
+  }, [newest, onNotices]);
+
+  return unseen;
+}
 
 function useCurrent() {
   const pathname = usePathname();
@@ -52,9 +88,10 @@ function useCurrent() {
 }
 
 /** Five tabs at the foot of a phone; at md and up the same list becomes a left rail. */
-export function AppNav() {
+export function AppNav({ newestNotice }: { newestNotice: string | null }) {
   const t = useTranslations('askMu.nav');
   const current = useCurrent();
+  const newNotices = useNewNotices(newestNotice, current === 'notices');
 
   return (
     <nav
@@ -98,14 +135,27 @@ export function AppNav() {
           >
             <span
               className={cn(
-                'grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ease-out md:h-8 md:w-10',
+                'relative grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ease-out md:h-8 md:w-10',
                 active && 'bg-brand-soft text-brand',
               )}
             >
               <Icon aria-hidden className={'size-5'} strokeWidth={1.75} />
+
+              {key === 'notices' && newNotices ? (
+                <span
+                  className={
+                    'bg-stamp absolute top-[3px] left-[calc(50%+12px)] size-2 rounded-full md:top-0.5 md:left-[30px]'
+                  }
+                  data-test={'nav-new-notices'}
+                />
+              ) : null}
             </span>
 
             {t(key)}
+
+            {key === 'notices' && newNotices ? (
+              <span className={'sr-only'}>, {t('newNotices')}</span>
+            ) : null}
           </Link>
         );
       })}

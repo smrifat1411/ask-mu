@@ -12,7 +12,9 @@ const LIST_COLUMNS =
 
 const OUT_OF_RANGE = 'PGRST103';
 
-export async function loadNotices(filters: NoticeFilters) {
+// Cached per request: on a laptop the list and the notice beside it read the same page.
+// The key is the filters object, so pass the same one to both.
+export const loadNotices = cache(async (filters: NoticeFilters) => {
   const offset = (filters.page - 1) * PAGE_SIZE;
 
   let query = getSupabaseServerClient()
@@ -61,7 +63,7 @@ export async function loadNotices(filters: NoticeFilters) {
   }
 
   return { notices: data, total: count ?? 0 };
-}
+});
 
 export type NoticeListItem = Awaited<
   ReturnType<typeof loadNotices>
@@ -84,6 +86,23 @@ export const loadNotice = cache(async (id: string) => {
 
   return data;
 });
+
+// For the nav dot. Like the note below, it must never break the page around it.
+export async function loadNewestNoticeDate() {
+  const { data, error } = await getSupabaseServerClient()
+    .from('notices')
+    .select('published_at')
+    .not('published_at', 'is', null)
+    .order('published_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Could not load the newest notice date', error.message);
+  }
+
+  return data?.published_at ?? null;
+}
 
 // A note about the feed must never be the thing that breaks the feed (FR-NTC-12)
 export async function loadSourcesBehind() {
@@ -112,3 +131,5 @@ export async function loadNoticeSources(id: string) {
 
   return data;
 }
+
+export type NoticeDetail = NonNullable<Awaited<ReturnType<typeof loadNotice>>>;

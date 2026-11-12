@@ -12,11 +12,14 @@ import { cn } from '@kit/ui/utils';
 export function AppBar({
   title,
   backHref,
+  backBelowLaptop = false,
   band = false,
   children,
 }: React.PropsWithChildren<{
   title: React.ReactNode;
   backHref?: string;
+  /** For a screen whose laptop layout shows the level above beside it */
+  backBelowLaptop?: boolean;
   band?: boolean;
 }>) {
   const t = useTranslations('askMu.nav');
@@ -27,15 +30,17 @@ export function AppBar({
       className={cn(
         'sticky top-0 z-20 flex min-h-14 items-center gap-2 pr-2',
         backHref ? 'pl-2' : 'pl-4',
+        backBelowLaptop && 'lg:pl-4',
         band ? 'bg-brand-band text-on-band' : 'bg-surface text-ink',
       )}
     >
       {backHref ? (
         <Link
           aria-label={t('back')}
-          className={
-            'active:bg-brand-soft grid size-11 shrink-0 place-items-center rounded-full'
-          }
+          className={cn(
+            'active:bg-brand-soft grid size-11 shrink-0 place-items-center rounded-full',
+            backBelowLaptop && 'lg:hidden',
+          )}
           href={backHref}
         >
           <ArrowLeft aria-hidden className={'size-5'} strokeWidth={1.75} />

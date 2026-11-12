@@ -7,6 +7,8 @@ import { Trans } from '@kit/ui/trans';
 
 import pathsConfig from '~/config/paths.config';
 
+import { AppPage } from '../../../(app)/_components/app-page';
+
 interface AuthCallbackErrorPageProps {
   searchParams: Promise<{
     error: string;
@@ -17,7 +19,7 @@ async function AuthCallbackErrorPage(props: AuthCallbackErrorPageProps) {
   const { error } = await props.searchParams;
 
   return (
-    <div className={'flex flex-col space-y-4 py-4'}>
+    <AppPage title={<Trans i18nKey={'auth.signIn'} />}>
       <Alert className={alertExtras.warning}>
         <AlertTitle>
           <Trans i18nKey={'auth.authenticationErrorAlertHeading'} />
@@ -36,7 +38,7 @@ async function AuthCallbackErrorPage(props: AuthCallbackErrorPageProps) {
           </Link>
         }
       />
-    </div>
+    </AppPage>
   );
 }
 

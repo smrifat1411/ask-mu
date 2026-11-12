@@ -7,7 +7,6 @@ import pathsConfig from '~/config/paths.config';
 import { AdmissionTabs } from '../_components/admission-tabs';
 import { AppPage } from '../_components/app-page';
 import { ContentSections } from '../admission/_components/content-sections';
-import { parseContentParams } from '../admission/_lib/content-params';
 
 const TOPICS = [
   'academic_calendar',
@@ -37,8 +36,8 @@ async function ServicesPage({
     >
       <ContentSections
         kind={'service'}
-        params={parseContentParams(await searchParams)}
         path={pathsConfig.app.services}
+        topic={(await searchParams).topic?.toString()}
         topics={TOPICS}
       />
     </AppPage>

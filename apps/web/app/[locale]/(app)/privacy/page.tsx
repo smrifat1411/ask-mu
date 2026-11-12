@@ -1,5 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
+import pathsConfig from '~/config/paths.config';
+
 import { AppPage } from '../_components/app-page';
 
 export const generateMetadata = async () => {
@@ -22,12 +24,19 @@ async function PrivacyPage() {
   const t = await getTranslations('askMu.privacy');
 
   return (
-    <AppPage description={t('tagline')} title={t('title')}>
-      <div className={'flex flex-col gap-6'} data-test={'privacy'}>
+    <AppPage
+      backHref={pathsConfig.app.home}
+      description={t('tagline')}
+      title={t('title')}
+    >
+      <div className={'flex flex-col gap-3.5'} data-test={'privacy'}>
         {SECTIONS.map((section) => (
-          <section className={'flex flex-col gap-2'} key={section}>
-            <h2 className={'text-xl font-semibold'}>{t(`${section}.title`)}</h2>
-            <p className={'leading-relaxed'}>{t(`${section}.body`)}</p>
+          <section key={section}>
+            <h2 className={'mb-1 text-base leading-6 font-semibold'}>
+              {t(`${section}.title`)}
+            </h2>
+
+            <p className={'text-[15px] leading-6'}>{t(`${section}.body`)}</p>
           </section>
         ))}
       </div>

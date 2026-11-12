@@ -1,22 +1,40 @@
-import Link from 'next/link';
-
 import { Paperclip } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { Link } from '@kit/i18n/navigation';
 import { Skeleton } from '@kit/ui/skeleton';
-import { Trans } from '@kit/ui/trans';
-import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 
-import { NoticeFilters, PAGE_SIZE, noticesHref } from '../_lib/notice-filters';
+import {
+  EYEBROW,
+  EmptyState,
+  HINT,
+  ICON,
+  LINK,
+  QuietBadge,
+} from '../../_components/ui';
+import {
+  NoticeFilters,
+  PAGE_SIZE,
+  noticeHref,
+  noticesHref,
+} from '../_lib/notice-filters';
 import { NoticeListItem, loadNotices } from '../_lib/server/notices.loader';
+import { KeepInView } from './keep-in-view';
 import { TrustLabel } from './trust-label';
 
-const RECENT_DAYS = 7;
-const DAY_MS = 86_400_000;
-
-export async function NoticeFeed({ filters }: { filters: NoticeFilters }) {
+/**
+ * The list column. `openId` is the notice open beside it on a laptop: given on a notice's
+ * own page, and the first notice on the list page.
+ */
+export async function NoticeFeed({
+  filters,
+  openId,
+}: {
+  filters: NoticeFilters;
+  openId?: string;
+}) {
   const [{ notices, total }, format, t] = await Promise.all([
     loadNotices(filters),
     getFormatter(),
@@ -25,25 +43,16 @@ export async function NoticeFeed({ filters }: { filters: NoticeFilters }) {
 
   if (notices.length === 0) {
     return (
-      <div
-        className={'flex flex-col items-start gap-2 py-8'}
-        data-test={'notice-empty'}
-      >
-        <p className={'text-lg font-semibold'}>
-          <Trans i18nKey={'askMu.notices.empty'} />
-        </p>
-
-        <Link
-          className={'text-sm underline underline-offset-4'}
-          href={pathsConfig.app.notices}
-        >
-          <Trans i18nKey={'askMu.notices.clearAll'} />
+      <EmptyState data-test={'notice-empty'} title={t('empty')}>
+        <Link className={LINK} href={pathsConfig.app.notices}>
+          {t('clearAll')}
         </Link>
-      </div>
+      </EmptyState>
     );
   }
 
-  // Sorted newest first, so a month is always one unbroken run
+  // Real notices span years and the date block shows day and month only, so the month
+  // and year head each run. Sorted newest first, so a month is one unbroken run.
   const months = new Map<string, NoticeListItem[]>();
 
   for (const notice of notices) {
@@ -58,20 +67,30 @@ export async function NoticeFeed({ filters }: { filters: NoticeFilters }) {
   }
 
   const pages = Math.ceil(total / PAGE_SIZE);
+  const open = openId ?? notices[0]?.id;
 
   return (
-    <div className={'flex flex-col gap-6'}>
-      <p className={'text-muted-foreground text-sm'} data-test={'notice-count'}>
-        <Trans i18nKey={'askMu.notices.count'} values={{ count: total }} />
+    <>
+      <p className={HINT} data-test={'notice-count'}>
+        {t('count', { count: total })}
       </p>
 
       {[...months].map(([month, items]) => (
         <section className={'flex flex-col gap-2'} key={month}>
-          <h2 className={'text-sm font-semibold'}>{month}</h2>
+          <h2 className={EYEBROW} data-test={'notice-month'}>
+            {month}
+          </h2>
 
-          <ul className={'bg-card divide-y rounded-2xl'}>
+          <ul className={'flex flex-col gap-3'}>
             {items.map((notice) => (
-              <NoticeRow key={notice.id} notice={notice} />
+              <li key={notice.id}>
+                <NoticeCard
+                  current={notice.id === openId}
+                  filters={filters}
+                  notice={notice}
+                  open={notice.id === open}
+                />
+              </li>
             ))}
           </ul>
         </section>
@@ -80,20 +99,18 @@ export async function NoticeFeed({ filters }: { filters: NoticeFilters }) {
       {pages > 1 ? (
         <nav
           aria-label={t('pagination')}
-          className={'flex items-center justify-between gap-4 text-sm'}
+          className={'flex items-center justify-between gap-4'}
         >
           <PageLink
             filters={filters}
             label={'newer'}
             page={filters.page - 1}
             pages={pages}
+            text={t('newer')}
           />
 
-          <span className={'text-muted-foreground'}>
-            <Trans
-              i18nKey={'askMu.notices.pageOf'}
-              values={{ page: filters.page, pages }}
-            />
+          <span className={HINT}>
+            {t('pageOf', { page: filters.page, pages })}
           </span>
 
           <PageLink
@@ -101,90 +118,134 @@ export async function NoticeFeed({ filters }: { filters: NoticeFilters }) {
             label={'older'}
             page={filters.page + 1}
             pages={pages}
+            text={t('older')}
           />
         </nav>
       ) : null}
-    </div>
+    </>
   );
 }
 
-async function NoticeRow({ notice }: { notice: NoticeListItem }) {
-  const format = await getFormatter();
+async function NoticeCard({
+  notice,
+  filters,
+  open,
+  current,
+}: {
+  notice: NoticeListItem;
+  filters: NoticeFilters;
+  open: boolean;
+  current: boolean;
+}) {
+  const [format, t] = await Promise.all([
+    getFormatter(),
+    getTranslations('askMu.notices'),
+  ]);
+
   const date = notice.published_at ? new Date(notice.published_at) : null;
-  const recent = date && Date.now() - date.getTime() < RECENT_DAYS * DAY_MS;
 
   return (
-    <li>
-      <Link
+    <Link
+      aria-current={current ? 'page' : undefined}
+      className={
+        'border-line bg-surface-raised active:bg-brand-soft lg:data-open:border-brand grid grid-cols-[48px_1fr] gap-3 rounded-[14px] border px-4 py-3.5 lg:data-open:shadow-[inset_0_0_0_1px_var(--brand)]'
+      }
+      data-open={open ? '' : undefined}
+      data-test={'notice-row'}
+      href={noticeHref(notice.id, filters)}
+    >
+      {current ? <KeepInView /> : null}
+
+      <span
         className={
-          'hover:bg-accent group grid grid-cols-[2.75rem_1fr] gap-x-3 px-3 py-4 first:rounded-t-2xl last:rounded-b-2xl sm:gap-x-4 sm:px-4'
+          'border-line flex flex-col items-center border-r pt-0.5 pr-3'
         }
-        data-test={'notice-row'}
-        href={`${pathsConfig.app.notices}/${notice.id}`}
       >
         {date ? (
-          <time
-            className={'flex flex-col items-center'}
-            dateTime={date.toISOString()}
-          >
-            <span
-              className={cn(
-                'text-4xl leading-none font-bold font-stretch-condensed tabular-nums',
-                recent ? 'text-stamp' : 'text-primary',
-              )}
+          <>
+            <time className={'sr-only'} dateTime={date.toISOString()}>
+              {format.dateTime(date, { dateStyle: 'long' })}
+            </time>
+
+            <b
+              aria-hidden
+              className={
+                'text-stamp text-2xl leading-[26px] font-bold tabular-nums'
+              }
             >
               {format.dateTime(date, { day: '2-digit' })}
-            </span>
+            </b>
 
-            <span className={'text-muted-foreground mt-1 text-xs'}>
-              {format.dateTime(date, { weekday: 'short' })}
+            <span
+              aria-hidden
+              className={
+                'text-ink-muted text-[11px] leading-[14px] font-semibold tracking-[0.04em] uppercase'
+              }
+            >
+              {format.dateTime(date, { month: 'short' })}
             </span>
-          </time>
+          </>
         ) : (
-          <span />
+          <span className={'text-ink-muted text-[11px] leading-[14px]'}>
+            {t('undated')}
+          </span>
         )}
+      </span>
 
-        <div className={'flex min-w-0 flex-col gap-1.5'}>
-          <h3 className={'leading-snug font-semibold group-hover:underline'}>
-            {notice.title}
-          </h3>
+      <span className={'flex min-w-0 flex-col gap-1.5'}>
+        <h3 className={'text-base leading-6 font-semibold wrap-anywhere'}>
+          {notice.title}
+        </h3>
 
-          {notice.body ? (
-            <p className={'text-muted-foreground line-clamp-2 text-sm'}>
-              {notice.body}
-            </p>
+        <span
+          className={
+            'text-ink-muted flex flex-wrap items-center gap-1.5 text-xs leading-4 font-medium'
+          }
+        >
+          <TrustLabel trust={notice.trust} />
+
+          <QuietBadge>{t(`categories.${notice.category}`)}</QuietBadge>
+
+          {notice.attachment_url ? (
+            <>
+              <Paperclip {...ICON} className={'size-4'} />
+              <span className={'sr-only'}>{t('hasFile')}</span>
+            </>
           ) : null}
 
-          <div className={'flex flex-wrap items-center gap-2'}>
-            <TrustLabel trust={notice.trust} />
-
-            <span className={'text-muted-foreground text-xs'}>
-              <Trans i18nKey={`askMu.notices.categories.${notice.category}`} />
-            </span>
-
-            {notice.department ? (
-              <span className={'text-muted-foreground text-xs'}>
-                {notice.department.toUpperCase()}
-                {notice.batch ? ` ${notice.batch}` : ''}
-              </span>
-            ) : null}
-
-            {notice.attachment_url ? (
-              <span
-                className={
-                  'text-muted-foreground inline-flex items-center gap-1 text-xs'
-                }
-              >
-                <Paperclip aria-hidden className={'size-3'} />
-
-                <Trans i18nKey={'askMu.notices.hasFile'} />
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </Link>
-    </li>
+          <span>{audience(t, notice)}</span>
+        </span>
+      </span>
+    </Link>
   );
+}
+
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+
+/** Who a notice is for: "CSE, batch 58" on a card; the notice itself names the department. */
+export function audience(
+  t: Translate,
+  notice: Pick<NoticeListItem, 'department' | 'batch'>,
+  departmentName?: string,
+) {
+  const department = notice.department
+    ? (departmentName ?? notice.department.toUpperCase())
+    : null;
+
+  const batch = notice.batch ? Number(notice.batch) : null;
+
+  if (department && batch) {
+    return t('audience', { department, batch });
+  }
+
+  if (department) {
+    return department;
+  }
+
+  return batch ? t('audienceBatch', { batch }) : t('forEveryone');
 }
 
 function PageLink({
@@ -192,11 +253,13 @@ function PageLink({
   label,
   page,
   pages,
+  text,
 }: {
   filters: NoticeFilters;
   label: 'newer' | 'older';
   page: number;
   pages: number;
+  text: string;
 }) {
   if (page < 1 || page > pages) {
     return <span />;
@@ -204,32 +267,35 @@ function PageLink({
 
   return (
     <Link
-      className={'font-medium underline-offset-4 hover:underline'}
+      className={`${LINK} min-h-11 text-sm`}
       data-test={`notice-page-${label}`}
       href={noticesHref(filters, { page })}
     >
-      <Trans i18nKey={`askMu.notices.${label}`} />
+      {text}
     </Link>
   );
 }
 
 export function NoticeFeedSkeleton() {
   return (
-    <div className={'flex flex-col gap-2'}>
+    <div className={'flex flex-col gap-3'}>
       <Skeleton className={'h-4 w-24'} />
 
-      <div className={'bg-card flex flex-col gap-6 rounded-2xl p-4'}>
-        {[0, 1, 2, 3, 4].map((row) => (
-          <div className={'grid grid-cols-[2.75rem_1fr] gap-x-4'} key={row}>
-            <Skeleton className={'h-10 w-10'} />
+      {[0, 1, 2, 3].map((row) => (
+        <div
+          className={
+            'border-line bg-surface-raised grid grid-cols-[48px_1fr] gap-3 rounded-[14px] border px-4 py-3.5'
+          }
+          key={row}
+        >
+          <Skeleton className={'h-11 w-9'} />
 
-            <div className={'flex flex-col gap-2'}>
-              <Skeleton className={'h-4 w-4/5'} />
-              <Skeleton className={'h-3 w-full'} />
-            </div>
+          <div className={'flex flex-col gap-2'}>
+            <Skeleton className={'h-4 w-4/5'} />
+            <Skeleton className={'h-3 w-1/2'} />
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 }

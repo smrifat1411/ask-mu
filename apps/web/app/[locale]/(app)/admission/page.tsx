@@ -7,7 +7,6 @@ import pathsConfig from '~/config/paths.config';
 import { AdmissionTabs } from '../_components/admission-tabs';
 import { AppPage } from '../_components/app-page';
 import { ContentSections } from './_components/content-sections';
-import { parseContentParams } from './_lib/content-params';
 
 const TOPICS = [
   'programmes',
@@ -37,8 +36,8 @@ async function AdmissionPage({
     >
       <ContentSections
         kind={'admission'}
-        params={parseContentParams(await searchParams)}
         path={pathsConfig.app.admission}
+        topic={(await searchParams).topic?.toString()}
         topics={TOPICS}
       />
     </AppPage>

@@ -4,7 +4,6 @@ export const DIRECTORY_PAGE_SIZE = 30;
 
 // Links get shared and edited by hand, so a bad value is dropped, never an error
 const ContentParamsSchema = z.object({
-  lang: z.enum(['en', 'bn']).catch('en'),
   q: z
     .string()
     .trim()
@@ -17,7 +16,6 @@ const ContentParamsSchema = z.object({
 });
 
 export type ContentParams = z.output<typeof ContentParamsSchema>;
-export type ContentLanguage = ContentParams['lang'];
 
 export function parseContentParams(params: Record<string, unknown>) {
   return ContentParamsSchema.parse(params);
@@ -35,13 +33,26 @@ export function contentHref(
     query.set('q', next.q);
   }
 
-  if (next.lang === 'bn') {
-    query.set('lang', 'bn');
-  }
-
   if (next.page > 1) {
     query.set('page', String(next.page));
   }
 
   return query.size ? `${path}?${query}` : path;
+}
+
+/** Content follows the app's language. A row with no Bangla yet shows its English. */
+type Texts = Record<
+  'title_en' | 'title_bn' | 'body_en' | 'body_bn',
+  string | null
+>;
+
+export function localized(item: Texts, locale: string) {
+  const bn = locale === 'bn';
+
+  return {
+    title: (bn && item.title_bn) || item.title_en || '',
+    titleLang: bn && item.title_bn ? 'bn' : 'en',
+    body: (bn && item.body_bn) || item.body_en || '',
+    bodyLang: bn && item.body_bn ? 'bn' : 'en',
+  };
 }

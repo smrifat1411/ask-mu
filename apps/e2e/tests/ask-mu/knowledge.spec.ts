@@ -27,14 +27,6 @@ const row = (key: string, values: Record<string, unknown>) => ({
 const rowOf = (page: Page, key: string) =>
   page.getByTestId('content-row').filter({ hasText: `${TAG} ${key}` });
 
-async function open(page: Page, key: string) {
-  const details = rowOf(page, key);
-
-  await details.locator('summary').click();
-
-  return details;
-}
-
 // One at a time: the first test needs a moment with no approved row, and the rest add some
 test.describe.configure({ mode: 'serial' });
 
@@ -51,7 +43,6 @@ test.describe('Knowledge screens', () => {
       await page.goto(path);
 
       await expect(page.getByTestId('content-empty')).toBeVisible();
-      await expect(page.getByTestId('content-lang-bn')).toBeHidden();
     }
   });
 
@@ -152,15 +143,15 @@ test.describe('Knowledge screens', () => {
     test('an approved row shows its text, office, contact, source and date', async ({
       page,
     }) => {
+      // The first topic with rows opens by default, and each topic has its chip
       await page.goto('/admission');
+      await expect(page.getByTestId('chip-topic-fees')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
 
-      const fee = await open(page, 'fee');
+      const fee = rowOf(page, 'fee');
 
-      await expect(
-        page
-          .locator('section')
-          .filter({ has: page.getByRole('heading', { name: 'Fees' }) }),
-      ).toContainText(`${TAG} fee`);
       await expect(fee).toContainText('Form:');
       await expect(
         fee.getByRole('link', { name: `${SOURCE}/form` }),
@@ -187,17 +178,16 @@ test.describe('Knowledge screens', () => {
     test('a row of the other kind stays on its own screen', async ({
       page,
     }) => {
-      await page.goto('/services');
+      await page.goto('/services?topic=library');
 
       await expect(rowOf(page, 'service')).toBeVisible();
       await expect(rowOf(page, 'fee')).toHaveCount(0);
 
       await test.step('a row with no topic is not lost', async () => {
-        await expect(
-          page
-            .locator('section')
-            .filter({ has: page.getByRole('heading', { name: 'More' }) }),
-        ).toContainText(`${TAG} no-topic`);
+        await page.getByTestId('chip-topic-other').click();
+        await page.waitForURL(/topic=other/);
+        await expect(rowOf(page, 'no-topic')).toBeVisible();
+        await expect(rowOf(page, 'service')).toHaveCount(0);
       });
     });
 
@@ -219,7 +209,7 @@ test.describe('Knowledge screens', () => {
         await expect(rowOf(page, 'fee')).toBeVisible();
         await expect(rowOf(page, 'draft')).toHaveCount(0);
 
-        await page.goto('/services');
+        await page.goto('/services?topic=library');
         await expect(rowOf(page, 'service')).toBeVisible();
         await expect(rowOf(page, 'service-draft')).toHaveCount(0);
 
@@ -250,33 +240,22 @@ test.describe('Knowledge screens', () => {
       await check();
     });
 
-    test('?lang=bn shows the content in Bangla, and the switch keeps the place', async ({
-      page,
-    }) => {
-      await page.goto('/admission');
-      await page.getByTestId('content-lang-bn').click();
-      await page.waitForURL(/lang=bn/);
+    test('the Bangla app shows the content in Bangla', async ({ page }) => {
+      await page.goto('/bn/admission');
 
       const bangla = page
         .getByTestId('content-row')
         .filter({ hasText: 'শিরোনাম fee' });
 
-      await bangla.locator('summary').click();
-
       await expect(bangla).toContainText(`${TAG} শিরোনাম fee`);
       await expect(bangla.locator('p[lang=bn]')).toBeVisible();
-      await expect(page.locator('main h1')).toHaveText('Admission');
+      await expect(page.locator('main h1')).toHaveText('ভর্তি');
+      await expect(page.getByTestId('chip-topic-fees')).toHaveText('ফি');
 
-      await page.getByTestId('content-lang-en').click();
-      await page.waitForURL('**/admission');
-      await expect(rowOf(page, 'fee')).toBeVisible();
-
-      await page.goto('/services?lang=bn');
+      await page.goto('/bn/services?topic=library');
       await expect(page.locator('main')).toContainText(`${TAG} শিরোনাম service`);
 
-      await page.goto('/directory?q=Zubayerul');
-      await page.getByTestId('content-lang-bn').click();
-      await page.waitForURL(/q=Zubayerul.*lang=bn|lang=bn.*q=Zubayerul/);
+      await page.goto('/bn/directory?q=Zubayerul');
       await expect(page.getByTestId('directory-row')).toContainText(
         'জুবায়েরুল করিমউদ্দিন',
       );
@@ -306,6 +285,9 @@ test.describe('Knowledge screens', () => {
       await test.step('the row shows office, source and date', async () => {
         const entry = page.getByTestId('directory-row');
 
+        // A short result opens by itself; a person gets their initials
+        await expect(entry).toContainText('ZK');
+        await expect(entry).toContainText('Lecturer');
         await expect(entry).toContainText(`${TAG} Office`);
         await expect(entry.getByTestId('content-source')).toHaveAttribute(
           'href',
@@ -318,11 +300,10 @@ test.describe('Knowledge screens', () => {
       });
 
       await test.step('Bangla stays on through a search', async () => {
-        await page.goto('/directory?lang=bn');
+        await page.goto('/bn/directory');
         await page.getByTestId('directory-search').fill('Zubayerul');
         await page.getByTestId('directory-search').press('Enter');
-        await page.waitForURL(/q=Zubayerul/);
-        await expect(page).toHaveURL(/lang=bn/);
+        await page.waitForURL(/\/bn\/directory\?q=Zubayerul/);
       });
 
       await test.step('no match says so', async () => {
@@ -355,7 +336,7 @@ test.describe('Knowledge screens', () => {
     });
 
     test('a broken link never breaks a screen', async ({ page }) => {
-      await page.goto('/admission?lang=fr&page=abc');
+      await page.goto('/admission?topic=nope&page=abc');
       await expect(rowOf(page, 'fee')).toBeVisible();
 
       await page.goto('/directory?q=%00&lang=en&lang=bn&page=abc');
@@ -373,7 +354,7 @@ test.describe('Knowledge screens', () => {
     }) => {
       await page.setViewportSize({ width: 360, height: 740 });
 
-      for (const path of ['/admission', '/services?lang=bn', '/directory']) {
+      for (const path of ['/admission', '/bn/services', '/directory']) {
         await page.goto(path);
 
         for (const summary of await page.locator('summary').all()) {
@@ -388,12 +369,18 @@ test.describe('Knowledge screens', () => {
       const labels = await page.evaluate(() => {
         return [
           ...document.querySelectorAll(
-            'nav[aria-label="Main"] a[data-test^="nav-"]',
+            // The Bangla page set the language cookie, so these are the longer Bangla labels
+            'nav a[data-test^="nav-"]',
           ),
         ].map((link) => {
           const label = document.createRange();
 
-          label.selectNodeContents(link.lastChild!);
+          // The visible label is the link's text node; the new-notices note is hidden text
+          label.selectNodeContents(
+            [...link.childNodes].find(
+              (node) => node.nodeType === Node.TEXT_NODE,
+            )!,
+          );
 
           return {
             cell: link.getBoundingClientRect().width,

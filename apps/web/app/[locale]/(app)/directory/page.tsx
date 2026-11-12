@@ -31,7 +31,7 @@ async function DirectoryPage({
       <DirectorySearch params={params} />
 
       {params.q ? (
-        <DirectoryResults params={params} query={params.q} />
+        <DirectoryResults query={params.q} />
       ) : (
         <DirectoryList params={params} />
       )}

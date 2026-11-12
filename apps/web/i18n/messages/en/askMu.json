@@ -98,7 +98,8 @@
     "skipToContent": "Skip to content",
     "continueAsGuest": "Continue without an account",
     "back": "Back",
-    "language": "Language"
+    "language": "Language",
+    "newNotices": "new notices"
   },
   "chat": {
     "title": "Chat",
@@ -130,7 +131,6 @@
     "searchPlaceholder": "Search notices",
     "categoryLabel": "Filter by category",
     "allCategories": "All",
-    "moreFilters": "Department, batch and date",
     "department": "Department",
     "allDepartments": "All departments",
     "batch": "Batch",
@@ -148,7 +148,6 @@
     "newer": "Newer",
     "older": "Older",
     "pageOf": "Page {page} of {pages}",
-    "back": "All notices",
     "openOriginal": "Open the original",
     "openFile": "Open the file",
     "sources": "Where this notice appeared",
@@ -172,15 +171,19 @@
       "official": "Official",
       "unverified": "Unverified",
       "unverifiedHint": "Nobody with authority has checked this notice yet. Confirm it with the source before you act on it."
-    }
+    },
+    "filters": "Filters",
+    "filtersOn": "Filters, some on",
+    "close": "Close",
+    "audience": "{department}, batch {batch, number}",
+    "audienceBatch": "Batch {batch, number}",
+    "file": "{type, select, other {File} PDF {PDF file} JPG {Photo} JPEG {Photo} PNG {Photo} DOCX {Word file} DOC {Word file}}"
   },
   "knowledge": {
-    "language": "Content language",
     "languages": {
       "en": "English",
       "bn": "বাংলা"
     },
-    "office": "Office",
     "contact": "Contact",
     "source": "Source page",
     "reviewed": "Last reviewed {date}",
@@ -203,7 +206,8 @@
       "library": "Library",
       "career": "Career support",
       "other": "More"
-    }
+    },
+    "topicsLabel": "Topics"
   },
   "admission": {
     "title": "Admission",
@@ -383,8 +387,7 @@
   "privacy": {
     "title": "Privacy",
     "tagline": "What Ask MU keeps about you, and why.",
-    "signInNote": "Before you share anything, read",
-    "signInLink": "what Ask MU keeps and why",
+    "signInNote": "Before you share anything, read what Ask MU keeps and why.",
     "collect": {
       "title": "What we keep",
       "body": "Your name and email from your Google account. When you join: your role, and for students your Student ID, department and batch; for teachers your department. Office staff also get the name of their office, set by the admin. We also keep when you agreed to this notice."
@@ -409,5 +412,9 @@
       "title": "Leaving",
       "body": "You can delete your account at any time from Settings. Your details go with it. Answers you approved pass to another admin when there is one, so they stay public, and the record of changes no longer names you."
     }
+  },
+  "signIn": {
+    "title": "Sign in to Ask MU",
+    "text": "Sign in to add notices, approve classmates or review answers. Chat and notices work without an account."
   }
 }

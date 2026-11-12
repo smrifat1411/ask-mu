@@ -1,203 +1,205 @@
 import Form from 'next/form';
-import Link from 'next/link';
 
-import { ChevronDown, Search } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 
-import { Button } from '@kit/ui/button';
-import { Input } from '@kit/ui/input';
-import { NativeSelect, NativeSelectOption } from '@kit/ui/native-select';
-import { Trans } from '@kit/ui/trans';
-import { cn } from '@kit/ui/utils';
+import { Link, getPathname } from '@kit/i18n/navigation';
 
 import pathsConfig from '~/config/paths.config';
 
 import {
+  BUTTON_GHOST,
+  BUTTON_PRIMARY,
+  ChipNav,
+  INPUT,
+  LABEL,
+  SearchField,
+} from '../../_components/ui';
+import {
+  CATEGORY_CHIPS,
   DEPARTMENTS,
-  NOTICE_CATEGORIES,
   NoticeFilters as Filters,
+  hasSheetFilters,
   noticesHref,
 } from '../_lib/notice-filters';
+import { FilterSheet } from './filter-sheet';
 
 /**
- * The URL holds all filter state, so a filtered view can be shared and the back
- * button works. A plain GET form needs no client state, and it works before
- * JavaScript loads on a slow phone. The key resets the fields when the URL changes.
+ * The URL holds all filter state, so a filtered view can be shared and the back button
+ * works. Plain GET forms need no client state, and the search works before JavaScript
+ * loads on a slow phone. Each form carries the other filters as hidden fields.
  */
-export async function NoticeFilters({ filters }: { filters: Filters }) {
-  const t = await getTranslations('askMu');
-  const hasDetails = Boolean(
-    filters.department || filters.batch || filters.from || filters.to,
-  );
+export async function NoticeSearch({ filters }: { filters: Filters }) {
+  const [t, action] = await Promise.all([
+    getTranslations('askMu.notices'),
+    formAction(),
+  ]);
 
   return (
-    <div className={'flex flex-col gap-3'}>
-      <Form
-        action={pathsConfig.app.notices}
-        className={'flex flex-col gap-3'}
-        data-test={'notice-filters'}
-        key={JSON.stringify(filters)}
-        role={'search'}
-      >
-        {filters.category ? (
-          <input name={'category'} type={'hidden'} value={filters.category} />
-        ) : null}
+    <>
+      <Form action={action} key={filters.q} role={'search'}>
+        <Hidden
+          filters={filters}
+          names={['category', 'department', 'batch', 'from', 'to']}
+        />
 
-        <div className={'relative'}>
-          <Input
-            aria-label={t('notices.searchPlaceholder')}
-            className={
-              'bg-card dark:bg-card text-card-foreground h-11 rounded-xl pr-11 pl-3.5 text-base'
-            }
-            data-test={'notice-search'}
-            defaultValue={filters.q}
-            maxLength={200}
-            name={'q'}
-            placeholder={t('notices.searchPlaceholder')}
-            type={'search'}
-          />
-
-          <Button
-            aria-label={t('notices.search')}
-            className={'text-card-foreground absolute top-1.5 right-1.5'}
-            size={'icon'}
-            type={'submit'}
-            variant={'ghost'}
-          >
-            <Search aria-hidden className={'size-4'} />
-          </Button>
-        </div>
-
-        <details className={'group'} open={hasDetails}>
-          <summary
-            className={
-              'text-on-band-muted hover:text-on-band inline-flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden'
-            }
-            data-test={'notice-more-filters'}
-          >
-            <Trans i18nKey={'askMu.notices.moreFilters'} />
-
-            <ChevronDown
-              aria-hidden
-              className={'size-4 transition-transform group-open:rotate-180'}
-            />
-          </summary>
-
-          <div
-            className={
-              'bg-card text-card-foreground mt-2 grid grid-cols-2 gap-3 rounded-xl p-4'
-            }
-          >
-            <label
-              className={'col-span-2 flex flex-col gap-1 text-sm sm:col-span-1'}
-            >
-              <Trans i18nKey={'askMu.notices.department'} />
-
-              <NativeSelect
-                className={'w-full'}
-                data-test={'notice-department'}
-                defaultValue={filters.department ?? ''}
-                name={'department'}
-              >
-                <NativeSelectOption value={''}>
-                  {t('notices.allDepartments')}
-                </NativeSelectOption>
-
-                {DEPARTMENTS.map((department) => (
-                  <NativeSelectOption key={department} value={department}>
-                    {t(`departments.${department}`)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-
-            <label
-              className={'col-span-2 flex flex-col gap-1 text-sm sm:col-span-1'}
-            >
-              <Trans i18nKey={'askMu.notices.batch'} />
-
-              <Input
-                data-test={'notice-batch'}
-                defaultValue={filters.batch}
-                inputMode={'numeric'}
-                maxLength={3}
-                name={'batch'}
-                pattern={'[0-9]*'}
-                placeholder={t('notices.batchPlaceholder')}
-              />
-            </label>
-
-            <label className={'flex flex-col gap-1 text-sm'}>
-              <Trans i18nKey={'askMu.notices.from'} />
-
-              <Input
-                data-test={'notice-from'}
-                defaultValue={filters.from}
-                name={'from'}
-                type={'date'}
-              />
-            </label>
-
-            <label className={'flex flex-col gap-1 text-sm'}>
-              <Trans i18nKey={'askMu.notices.to'} />
-
-              <Input
-                data-test={'notice-to'}
-                defaultValue={filters.to}
-                name={'to'}
-                type={'date'}
-              />
-            </label>
-
-            <div className={'col-span-2 flex items-center gap-3'}>
-              <Button data-test={'notice-apply'} type={'submit'}>
-                <Trans i18nKey={'askMu.notices.apply'} />
-              </Button>
-
-              {hasDetails ? (
-                <Link
-                  className={'text-sm underline-offset-4 hover:underline'}
-                  href={noticesHref({
-                    ...filters,
-                    department: undefined,
-                    batch: undefined,
-                    from: undefined,
-                    to: undefined,
-                  })}
-                >
-                  <Trans i18nKey={'askMu.notices.clear'} />
-                </Link>
-              ) : null}
-            </div>
-          </div>
-        </details>
+        <SearchField
+          data-test={'notice-search'}
+          defaultValue={filters.q}
+          label={t('searchPlaceholder')}
+          name={'q'}
+        />
       </Form>
 
-      <nav
-        aria-label={t('notices.categoryLabel')}
-        className={
-          '-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 md:flex-wrap'
-        }
-      >
-        {[undefined, ...NOTICE_CATEGORIES].map((category) => (
-          <Link
-            aria-current={filters.category === category ? 'page' : undefined}
-            className={cn(
-              'shrink-0 rounded-full px-3 py-1 text-sm font-medium transition-colors',
-              filters.category === category
-                ? 'text-brand-band bg-white'
-                : 'text-on-band bg-white/10 hover:bg-white/20',
-            )}
-            data-test={`notice-category-${category ?? 'all'}`}
-            href={noticesHref(filters, { category })}
-            key={category ?? 'all'}
-          >
-            {category
-              ? t(`notices.categories.${category}`)
-              : t('notices.allCategories')}
-          </Link>
-        ))}
-      </nav>
-    </div>
+      <ChipNav
+        chips={[undefined, ...CATEGORY_CHIPS].map((category) => ({
+          key: `category-${category ?? 'all'}`,
+          href: noticesHref(filters, { category }),
+          label: category ? t(`categories.${category}`) : t('allCategories'),
+          current: filters.category === category,
+        }))}
+        label={t('categoryLabel')}
+      />
+    </>
   );
+}
+
+export async function NoticeFilterSheet({
+  filters,
+  className,
+}: {
+  filters: Filters;
+  className?: string;
+}) {
+  const [t, departments, action] = await Promise.all([
+    getTranslations('askMu.notices'),
+    getTranslations('askMu.departments'),
+    formAction(),
+  ]);
+
+  const active = hasSheetFilters(filters);
+
+  return (
+    <FilterSheet
+      active={active}
+      className={className}
+      closeLabel={t('close')}
+      key={JSON.stringify(filters)}
+      label={active ? t('filtersOn') : t('filters')}
+      title={t('filters')}
+    >
+      <Form
+        action={action}
+        className={'flex flex-col gap-3.5'}
+        data-test={'notice-filters'}
+      >
+        <Hidden filters={filters} names={['q', 'category']} />
+
+        <label className={'flex flex-col gap-1.5'}>
+          <span className={LABEL}>{t('department')}</span>
+
+          <select
+            className={INPUT}
+            data-test={'notice-department'}
+            defaultValue={filters.department ?? ''}
+            name={'department'}
+          >
+            <option value={''}>{t('allDepartments')}</option>
+
+            {DEPARTMENTS.map((department) => (
+              <option key={department} value={department}>
+                {departments(department)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className={'flex flex-col gap-1.5'}>
+          <span className={LABEL}>{t('batch')}</span>
+
+          <input
+            className={INPUT}
+            data-test={'notice-batch'}
+            defaultValue={filters.batch}
+            inputMode={'numeric'}
+            maxLength={3}
+            name={'batch'}
+            pattern={'[0-9]*'}
+            placeholder={t('batchPlaceholder')}
+          />
+        </label>
+
+        <div className={'grid grid-cols-2 gap-3'}>
+          <label className={'flex min-w-0 flex-col gap-1.5'}>
+            <span className={LABEL}>{t('from')}</span>
+
+            <input
+              className={INPUT}
+              data-test={'notice-from'}
+              defaultValue={filters.from}
+              name={'from'}
+              type={'date'}
+            />
+          </label>
+
+          <label className={'flex min-w-0 flex-col gap-1.5'}>
+            <span className={LABEL}>{t('to')}</span>
+
+            <input
+              className={INPUT}
+              data-test={'notice-to'}
+              defaultValue={filters.to}
+              name={'to'}
+              type={'date'}
+            />
+          </label>
+        </div>
+
+        <button
+          className={BUTTON_PRIMARY}
+          data-test={'notice-apply'}
+          type={'submit'}
+        >
+          {t('apply')}
+        </button>
+
+        {active ? (
+          <Link
+            className={BUTTON_GHOST}
+            data-test={'notice-clear'}
+            href={noticesHref({
+              ...filters,
+              department: undefined,
+              batch: undefined,
+              from: undefined,
+              to: undefined,
+            })}
+          >
+            {t('clear')}
+          </Link>
+        ) : null}
+      </Form>
+    </FilterSheet>
+  );
+}
+
+function Hidden({
+  filters,
+  names,
+}: {
+  filters: Filters;
+  names: (keyof Omit<Filters, 'page'>)[];
+}) {
+  return names.map((name) =>
+    filters[name] ? (
+      <input key={name} name={name} type={'hidden'} value={filters[name]} />
+    ) : null,
+  );
+}
+
+// A plain form action skips locale routing, so it carries the locale itself
+async function formAction() {
+  return getPathname({
+    href: pathsConfig.app.notices,
+    locale: await getLocale(),
+  });
 }

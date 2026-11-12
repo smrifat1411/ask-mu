@@ -1,224 +1,213 @@
-import Link from 'next/link';
+import { Building2, ExternalLink } from 'lucide-react';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
-import { ChevronDown, ExternalLink, TriangleAlert } from 'lucide-react';
-import { getFormatter, getTranslations } from 'next-intl/server';
-
-import { Trans } from '@kit/ui/trans';
 import { cn } from '@kit/ui/utils';
 
 import { LinkedText } from '../../_components/linked-text';
+import { Seal } from '../../_components/seal';
 import {
-  ContentLanguage,
-  ContentParams,
-  contentHref,
-} from '../_lib/content-params';
+  CARD,
+  ChipNav,
+  EmptyState,
+  ICON,
+  LINK,
+  WarnBanner,
+} from '../../_components/ui';
+import { localized } from '../_lib/content-params';
 import { ContentItem, loadContent } from '../_lib/server/content.loader';
 
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
 
 /**
- * Approved rows of one kind, in the order of `topics`. A row with no topic, or a topic
- * not listed, goes in a last group, so a new topic can never hide a row.
- * Rows open on tap, because every answer in full is a very long page on a phone.
- * A flagged row starts open, so its warning is always seen (FR-KNW-06).
+ * Approved rows of one kind, one topic at a time: a chip per topic, in the order of
+ * `topics`, the first open by default. Rows with no topic, or a topic not listed, share a
+ * last chip, so a new topic can never hide a row. Each row is an answer card.
  */
 export async function ContentSections({
   kind,
-  params,
   path,
+  topic,
   topics,
 }: {
   kind: 'admission' | 'service';
-  params: ContentParams;
   path: string;
+  topic?: string;
   topics: string[];
 }) {
-  const items = await loadContent(kind);
+  const [items, locale, t] = await Promise.all([
+    loadContent(kind),
+    getLocale(),
+    getTranslations('askMu.knowledge'),
+  ]);
 
   if (items.length === 0) {
     return <ContentEmpty />;
   }
 
-  const groups = [...topics, null]
-    .map((topic) => ({
-      topic,
+  const groups = [...topics, 'other']
+    .map((key) => ({
+      key,
       rows: items.filter((item) =>
-        topic ? item.topic === topic : !topics.includes(item.topic ?? ''),
+        key === 'other'
+          ? !topics.includes(item.topic ?? '')
+          : item.topic === key,
       ),
     }))
     .filter(({ rows }) => rows.length > 0);
 
+  const open = groups.find(({ key }) => key === topic) ?? groups[0]!;
+
   return (
     <>
-      <LanguageSwitch params={params} path={path} />
+      <ChipNav
+        chips={groups.map((group, index) => ({
+          key: `topic-${group.key}`,
+          href: index === 0 ? path : `${path}?topic=${group.key}`,
+          label: t(`topics.${group.key}`),
+          current: group === open,
+        }))}
+        label={t('topicsLabel')}
+      />
 
-      {groups.map(({ topic, rows }) => (
-        <section className={'flex flex-col gap-2'} key={topic ?? 'other'}>
-          <h2 className={'text-sm font-semibold'}>
-            <Trans i18nKey={`askMu.knowledge.topics.${topic ?? 'other'}`} />
-          </h2>
-
-          <ul className={'bg-card divide-y overflow-hidden rounded-2xl'}>
-            {rows.map((item) => (
-              <li key={item.key}>
-                <ContentRow item={item} lang={params.lang} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {open.rows.map((item) => (
+        <ContentCard item={item} key={item.key} locale={locale} />
       ))}
     </>
   );
 }
 
-function ContentRow({
-  item,
-  lang,
-}: {
-  item: ContentItem;
-  lang: ContentLanguage;
-}) {
+function ContentCard({ item, locale }: { item: ContentItem; locale: string }) {
+  const { title, titleLang, body, bodyLang } = localized(item, locale);
+
   return (
-    <details
-      className={'group'}
-      data-test={'content-row'}
-      open={item.needs_review}
-    >
-      <summary
-        className={
-          'hover:bg-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden'
-        }
-      >
-        <h3 className={'leading-snug font-semibold'} lang={lang}>
-          {lang === 'bn' ? item.title_bn : item.title_en}
-        </h3>
+    <article className={CARD} data-test={'content-row'}>
+      <div className={'flex flex-col gap-2 p-4'}>
+        <h2
+          className={'text-lg leading-[26px] font-semibold text-balance'}
+          lang={titleLang}
+        >
+          {title}
+        </h2>
 
-        <ChevronDown
-          aria-hidden
-          className={
-            'text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180'
-          }
-        />
-      </summary>
-
-      <div className={'flex flex-col gap-3 px-4 pb-4'}>
         <ContentWarning item={item} />
 
-        <ContentText
-          lang={lang}
-          text={lang === 'bn' ? item.body_bn : item.body_en}
-        />
+        <ContentText lang={bodyLang} text={body} />
+      </div>
 
-        <dl
+      {item.office || item.contact ? (
+        <div
           className={
-            'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'
+            'bg-surface-sunken flex items-center gap-3 px-4 py-3 text-sm leading-[22px]'
           }
         >
-          {item.office ? (
-            <>
-              <dt className={'text-muted-foreground'}>
-                <Trans i18nKey={'askMu.knowledge.office'} />
-              </dt>
+          <Building2 {...ICON} className={'size-5 shrink-0'} />
 
-              <dd data-test={'content-office'}>{item.office}</dd>
-            </>
-          ) : null}
+          <div className={'min-w-0 wrap-anywhere'}>
+            {item.office ? (
+              <b className={'block font-semibold'} data-test={'content-office'}>
+                {item.office}
+              </b>
+            ) : null}
 
-          {item.contact ? (
-            <>
-              <dt className={'text-muted-foreground'}>
-                <Trans i18nKey={'askMu.knowledge.contact'} />
-              </dt>
-
-              <dd className={'wrap-anywhere'} data-test={'content-contact'}>
+            {item.contact ? (
+              <span data-test={'content-contact'}>
                 <LinkedText text={item.contact} />
-              </dd>
-            </>
-          ) : null}
-        </dl>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
-        <ContentSource item={item} />
-      </div>
-    </details>
+      <ContentSource
+        className={'border-line justify-between border-t px-4 py-2'}
+        item={item}
+      />
+    </article>
   );
 }
 
 export function ContentText({
   lang,
   text,
+  className,
 }: {
-  lang: ContentLanguage;
-  text: string | null;
+  lang: string;
+  text: string;
+  className?: string;
 }) {
   return (
     <p
-      className={'leading-relaxed wrap-anywhere whitespace-pre-line'}
+      className={cn(
+        'leading-[26px] wrap-anywhere whitespace-pre-line',
+        className,
+      )}
       lang={lang}
     >
-      <LinkedText text={text ?? ''} />
+      <LinkedText text={text} />
     </p>
   );
 }
 
-export function ContentWarning({ item }: { item: ContentItem }) {
+export async function ContentWarning({ item }: { item: ContentItem }) {
   if (!item.needs_review) {
     return null;
   }
 
-  return (
-    <p
-      className={
-        'border-unverified bg-unverified-surface text-unverified flex gap-2 rounded-xl border border-dashed p-3 text-sm'
-      }
-      data-test={'content-warning'}
-    >
-      <TriangleAlert aria-hidden className={'mt-0.5 size-4 shrink-0'} />
+  const t = await getTranslations('askMu.knowledge');
 
-      <span>
-        <Trans i18nKey={'askMu.knowledge.changed'} />{' '}
-        <a
-          className={'font-medium underline underline-offset-4'}
-          href={item.source_url ?? undefined}
-          rel={'noopener noreferrer'}
-          target={'_blank'}
-        >
-          <Trans i18nKey={'askMu.knowledge.checkSource'} />
-        </a>
-      </span>
-    </p>
+  return (
+    <WarnBanner data-test={'content-warning'}>
+      {t('changed')}{' '}
+      <a
+        className={'font-semibold underline underline-offset-4'}
+        href={item.source_url ?? undefined}
+        rel={'noopener noreferrer'}
+        target={'_blank'}
+      >
+        {t('checkSource')}
+      </a>
+    </WarnBanner>
   );
 }
 
-export async function ContentSource({ item }: { item: ContentItem }) {
+/** The source page and the reviewed date, with the red seal: the card's footer. */
+export async function ContentSource({
+  item,
+  className,
+}: {
+  item: ContentItem;
+  className?: string;
+}) {
   const [format, t] = await Promise.all([
     getFormatter(),
     getTranslations('askMu.knowledge'),
   ]);
 
   return (
-    <p
-      className={
-        'text-muted-foreground flex flex-wrap items-center gap-x-4 text-sm'
-      }
+    <div
+      className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', className)}
     >
       {item.source_url ? (
         <a
-          className={
-            'hover:text-foreground inline-flex min-h-11 items-center gap-1 underline underline-offset-4'
-          }
+          className={LINK}
           data-test={'content-source'}
           href={item.source_url}
           rel={'noopener noreferrer'}
           target={'_blank'}
         >
-          <ExternalLink aria-hidden className={'size-3.5'} />
-
+          <ExternalLink {...ICON} className={'size-4'} />
           {t('source')}
         </a>
       ) : null}
 
       {item.last_reviewed_at ? (
-        <span data-test={'content-reviewed'}>
+        <span
+          className={
+            'text-ink-muted inline-flex items-center gap-1.5 text-xs leading-4 font-medium'
+          }
+          data-test={'content-reviewed'}
+        >
+          <Seal />
           {t('reviewed', {
             date: format.dateTime(new Date(item.last_reviewed_at), {
               dateStyle: 'medium',
@@ -226,71 +215,28 @@ export async function ContentSource({ item }: { item: ContentItem }) {
           })}
         </span>
       ) : null}
-    </p>
+    </div>
   );
 }
 
-export async function LanguageSwitch({
-  params,
-  path,
-}: {
-  params: ContentParams;
-  path: string;
-}) {
+export async function ContentEmpty() {
   const t = await getTranslations('askMu.knowledge');
 
   return (
-    <nav
-      aria-label={t('language')}
-      className={'bg-secondary flex w-fit gap-1 rounded-xl p-1'}
-    >
-      {(['en', 'bn'] as const).map((lang) => (
-        <Link
-          aria-current={params.lang === lang ? 'true' : undefined}
-          className={cn(
-            'flex h-11 items-center rounded-lg px-4 text-sm font-medium transition-colors',
-            params.lang === lang
-              ? 'bg-card text-primary'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-          data-test={`content-lang-${lang}`}
-          href={contentHref(path, params, { lang })}
-          key={lang}
-          lang={lang}
-        >
-          {t(`languages.${lang}`)}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-export function ContentEmpty() {
-  return (
-    <div
-      className={'flex flex-col items-start gap-2 py-8'}
+    <EmptyState
       data-test={'content-empty'}
+      text={t('emptyHint')}
+      title={t('empty')}
     >
-      <p className={'text-lg font-semibold'}>
-        <Trans i18nKey={'askMu.knowledge.empty'} />
-      </p>
-
-      <p className={'text-muted-foreground'}>
-        <Trans i18nKey={'askMu.knowledge.emptyHint'} />
-      </p>
-
       <a
-        className={
-          'inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4'
-        }
+        className={LINK}
         href={UNIVERSITY_CONTACT}
         rel={'noopener noreferrer'}
         target={'_blank'}
       >
-        <ExternalLink aria-hidden className={'size-3.5'} />
-
-        <Trans i18nKey={'askMu.knowledge.universityContact'} />
+        <ExternalLink {...ICON} className={'size-4'} />
+        {t('universityContact')}
       </a>
-    </div>
+    </EmptyState>
   );
 }

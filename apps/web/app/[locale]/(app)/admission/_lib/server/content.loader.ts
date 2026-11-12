@@ -23,11 +23,9 @@ function approved(kind: Database['public']['Enums']['ask_mu_content_kind']) {
 }
 
 export async function loadContent(kind: 'admission' | 'service') {
-  // Office first, so the rows of one office sit together inside a topic. No office
-  // means a general row, which reads better before the office-specific ones.
-  const { data, error } = await approved(kind)
-    .order('office', { nullsFirst: true })
-    .order('title_en');
+  // The order the rows were written in, which content.py keeps by loading them one by
+  // one: within a topic the overview comes first and the exceptions last
+  const { data, error } = await approved(kind).order('created_at').order('key');
 
   if (error) {
     throw error;

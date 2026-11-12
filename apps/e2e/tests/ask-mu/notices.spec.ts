@@ -91,7 +91,7 @@ test.describe('Notice Hub', () => {
     });
 
     await test.step('a category keeps the search', async () => {
-      await page.getByTestId('notice-category-exam').click();
+      await page.getByTestId('chip-category-exam').click();
       await page.waitForURL(/category=exam/);
       await expect(page).toHaveURL(/q=routine/);
     });
@@ -117,7 +117,9 @@ test.describe('Notice Hub', () => {
       await page.goto('/notices?from=2026-10-01&to=2026-10-31');
 
       expect(await total(page)).toBeGreaterThan(0);
-      await expect(page.locator('main h2')).toHaveText(['October 2026']);
+      await expect(page.getByTestId('notice-month')).toHaveText([
+        'October 2026',
+      ]);
     });
   });
 
@@ -168,12 +170,14 @@ test.describe('Notice Hub', () => {
     await page.getByTestId('notice-row').first().click();
     await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
 
-    await expect(page.getByTestId('notice-title')).toBeVisible();
-    await expect(page.getByTestId('notice-trust-official')).toBeVisible();
-    await expect(page.getByTestId('notice-sources')).toContainText(
+    const notice = page.locator('article');
+
+    await expect(notice.getByTestId('notice-title')).toBeVisible();
+    await expect(notice.getByTestId('notice-trust-official')).toBeVisible();
+    await expect(notice.getByTestId('notice-sources')).toContainText(
       'MU Website Notices',
     );
-    await expect(page.getByTestId('notice-original')).toHaveAttribute(
+    await expect(notice.getByTestId('notice-original')).toHaveAttribute(
       'href',
       /^https:\/\/metrouni\.edu\.bd/,
     );
@@ -194,8 +198,9 @@ test.describe('Notice Hub', () => {
       batch: '58',
     });
 
-    await page.goto('/notices');
-    await page.getByTestId('notice-add').click();
+    // Role tools open from Account
+    await page.goto('/home');
+    await page.getByTestId('add-notice-link').click();
     await page.waitForURL('**/home/notices/new');
 
     await test.step('a Class Rep cannot post as official', async () => {
@@ -239,13 +244,18 @@ test.describe('Notice Hub', () => {
     await page.getByTestId('notice-form-submit').click();
     await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
 
+    // On a laptop the list sits beside the notice and carries the same badge
+    const notice = page.locator('article');
+
     await test.step('it is labelled and warned as Unverified', async () => {
-      await expect(page.getByTestId('notice-trust-unverified')).toBeVisible();
-      await expect(page.getByTestId('notice-unverified-warning')).toBeVisible();
-      await expect(page.getByTestId('notice-sources')).toContainText(
+      await expect(notice.getByTestId('notice-trust-unverified')).toBeVisible();
+      await expect(
+        notice.getByTestId('notice-unverified-warning'),
+      ).toBeVisible();
+      await expect(notice.getByTestId('notice-sources')).toContainText(
         'WhatsApp',
       );
-      await expect(page.getByTestId('notice-added-by')).toContainText(
+      await expect(notice.getByTestId('notice-added-by')).toContainText(
         'Class Rep',
       );
     });
@@ -286,9 +296,11 @@ test.describe('Notice Hub', () => {
     await page.getByTestId('notice-form-submit').click();
     await page.waitForURL(/\/notices\/[0-9a-f-]{36}/);
 
-    await expect(page.getByTestId('notice-trust-official')).toBeVisible();
-    await expect(page.getByTestId('notice-unverified-warning')).toBeHidden();
-    await expect(page.getByTestId('notice-audience')).toContainText(
+    const notice = page.locator('article');
+
+    await expect(notice.getByTestId('notice-trust-official')).toBeVisible();
+    await expect(notice.getByTestId('notice-unverified-warning')).toBeHidden();
+    await expect(notice.getByTestId('notice-audience')).toContainText(
       'Computer Science',
     );
   });
@@ -296,12 +308,125 @@ test.describe('Notice Hub', () => {
   test('a student cannot add a notice', async ({ page }) => {
     await signInAs(page, { status: 'approved' });
 
-    await page.goto('/notices');
-    await expect(page.getByTestId('notice-row').first()).toBeVisible();
-    await expect(page.getByTestId('notice-add')).toBeHidden();
+    await page.goto('/home');
+    await expect(page.getByTestId('nav-account')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByTestId('add-notice-link')).toBeHidden();
 
     await page.goto('/home/notices/new');
     await expect(page.getByText('Page not found')).toBeVisible();
+  });
+
+  test('the filter sheet narrows the list, and its filters can be cleared', async ({
+    page,
+  }) => {
+    await page.goto('/notices?q=exam');
+
+    const all = await total(page);
+
+    await page.getByTestId('notice-filters-open').click();
+
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+
+    await expect(sheet).toBeVisible();
+    await sheet.getByTestId('notice-from').fill('2026-10-01');
+    await sheet.getByTestId('notice-to').fill('2026-10-31');
+    await sheet.getByTestId('notice-apply').click();
+    await page.waitForURL(/from=2026-10-01/);
+
+    // The search stays, the sheet closes, and the button says filters are on
+    await expect(page).toHaveURL(/q=exam/);
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => total(page)).toBeLessThan(all);
+    await expect(page.getByTestId('notice-filters-open')).toHaveAccessibleName(
+      'Filters, some on',
+    );
+
+    await page.getByTestId('notice-filters-open').click();
+    await sheet.getByTestId('notice-clear').click();
+    await page.waitForURL((url) => !url.search.includes('from='));
+    await expect(page).toHaveURL(/q=exam/);
+    await expect.poll(() => total(page)).toBe(all);
+
+    await test.step('Escape closes the sheet', async () => {
+      await page.getByTestId('notice-filters-open').click();
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    });
+  });
+
+  test('a laptop shows the list and a notice side by side', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/notices?category=exam');
+
+    const notice = page.locator('article');
+    const rows = page.getByTestId('notice-row');
+
+    // The first notice opens beside the list
+    await expect(notice.getByTestId('notice-title')).toHaveText(
+      (await rows.first().locator('h3').innerText()).trim(),
+    );
+
+    const second = (await rows.nth(1).locator('h3').innerText()).trim();
+
+    await rows.nth(1).click();
+    await page.waitForURL(/\/notices\/[0-9a-f-]{36}\?category=exam/);
+
+    await expect(notice.getByTestId('notice-title')).toHaveText(second);
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('chip-category-exam')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    await test.step('a phone shows the notice alone, with a way back', async () => {
+      await page.setViewportSize({ width: 360, height: 740 });
+
+      await expect(rows.first()).toBeHidden();
+      await expect(notice.getByTestId('notice-title')).toHaveText(second);
+
+      await page.getByRole('link', { name: 'Back' }).click();
+      await page.waitForURL(/\/notices\?category=exam$/);
+      await expect(rows.first()).toBeVisible();
+    });
+  });
+
+  test('the Notices tab shows a dot until the Notice Hub is opened', async ({
+    page,
+  }) => {
+    const dot = page.getByTestId('nav-new-notices');
+
+    await page.goto('/chat');
+    await expect(dot).toBeVisible();
+    await expect(page.getByTestId('nav-notices')).toContainText('new notices');
+
+    await page.getByTestId('nav-notices').click();
+    await page.waitForURL('**/notices');
+    await expect(dot).toBeHidden();
+
+    await page.goto('/chat');
+    await expect(page.getByTestId('nav-chat')).toBeVisible();
+    await expect(dot).toBeHidden();
+  });
+
+  test('the Notice Hub reads in Bangla', async ({ page }) => {
+    await page.goto('/bn/notices?from=2026-10-01&to=2026-10-31');
+
+    await expect(page.locator('main h1')).toHaveText('নোটিশ');
+    await expect(page.getByTestId('notice-count')).toContainText('টি নোটিশ');
+    await expect(page.getByTestId('notice-month')).toHaveText(['অক্টোবর ২০২৬']);
+    await expect(page.getByTestId('chip-category-exam')).toHaveText('পরীক্ষা');
+    await expect(page.locator('body')).not.toContainText('askMu.');
+
+    // The search keeps the language
+    await page.getByTestId('notice-search').fill('exam');
+    await page.getByTestId('notice-search').press('Enter');
+    await page.waitForURL(/\/bn\/notices\?.*q=exam/);
   });
 
   test('a guest is sent to sign in before adding a notice', async ({

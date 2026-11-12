@@ -1,23 +1,30 @@
-import Link from 'next/link';
+import { Building2, ChevronDown } from 'lucide-react';
+import { getLocale, getTranslations } from 'next-intl/server';
 
-import { getTranslations } from 'next-intl/server';
-
-import { Trans } from '@kit/ui/trans';
+import { Link } from '@kit/i18n/navigation';
+import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 
+import {
+  EYEBROW,
+  EmptyState,
+  HINT,
+  ICON,
+  LINK,
+  LIST,
+} from '../../_components/ui';
 import {
   ContentEmpty,
   ContentSource,
   ContentText,
   ContentWarning,
-  LanguageSwitch,
 } from '../../admission/_components/content-sections';
 import {
-  ContentLanguage,
   ContentParams,
   DIRECTORY_PAGE_SIZE,
   contentHref,
+  localized,
 } from '../../admission/_lib/content-params';
 import {
   ContentItem,
@@ -27,45 +34,34 @@ import {
 
 const PATH = pathsConfig.app.directory;
 
-export async function DirectoryResults({
-  params,
-  query,
-}: {
-  params: ContentParams;
-  query: string;
-}) {
-  const entries = await searchDirectory(query);
+export async function DirectoryResults({ query }: { query: string }) {
+  const [entries, t] = await Promise.all([
+    searchDirectory(query),
+    getTranslations('askMu.directory'),
+  ]);
 
   if (entries.length === 0) {
-    return <NoMatch lang={params.lang} />;
+    return <NoMatch />;
   }
 
   return (
     <>
-      <LanguageSwitch params={params} path={PATH} />
-
-      <p
-        className={'text-muted-foreground text-sm'}
-        data-test={'directory-count'}
-      >
-        <Trans
-          i18nKey={'askMu.directory.matches'}
-          values={{ count: entries.length }}
-        />
+      <p className={HINT} data-test={'directory-count'}>
+        {t('matches', { count: entries.length })}
       </p>
 
-      <ul className={'bg-card divide-y rounded-2xl'}>
+      <ul className={LIST}>
         {entries.map((entry) => (
           <DirectoryRow
             entry={entry}
             key={entry.key}
-            lang={params.lang}
+            open={entries.length <= 3}
             showOffice
           />
         ))}
       </ul>
 
-      <ShowAll lang={params.lang} />
+      <ShowAll />
     </>
   );
 }
@@ -74,7 +70,7 @@ export async function DirectoryList({ params }: { params: ContentParams }) {
   const { entries, total } = await loadDirectory(params.page);
 
   if (entries.length === 0) {
-    return params.page > 1 ? <NoMatch lang={params.lang} /> : <ContentEmpty />;
+    return params.page > 1 ? <NoMatch /> : <ContentEmpty />;
   }
 
   // Sorted by office, so an office is always one unbroken run
@@ -89,24 +85,17 @@ export async function DirectoryList({ params }: { params: ContentParams }) {
 
   return (
     <>
-      <LanguageSwitch params={params} path={PATH} />
-
-      <p
-        className={'text-muted-foreground text-sm'}
-        data-test={'directory-count'}
-      >
-        <Trans i18nKey={'askMu.directory.count'} values={{ count: total }} />
+      <p className={HINT} data-test={'directory-count'}>
+        {t('directory.count', { count: total })}
       </p>
 
       {[...offices].map(([office, rows]) => (
         <section className={'flex flex-col gap-2'} key={office}>
-          <h2 className={'text-sm font-semibold'}>
-            {office ?? t('knowledge.topics.other')}
-          </h2>
+          <h2 className={EYEBROW}>{office ?? t('knowledge.topics.other')}</h2>
 
-          <ul className={'bg-card divide-y rounded-2xl'}>
+          <ul className={LIST}>
             {rows.map((entry) => (
-              <DirectoryRow entry={entry} key={entry.key} lang={params.lang} />
+              <DirectoryRow entry={entry} key={entry.key} />
             ))}
           </ul>
         </section>
@@ -115,24 +104,26 @@ export async function DirectoryList({ params }: { params: ContentParams }) {
       {pages > 1 ? (
         <nav
           aria-label={t('notices.pagination')}
-          className={'flex items-center justify-between gap-4 text-sm'}
+          className={'flex items-center justify-between gap-4'}
         >
           <PageLink
             label={'previous'}
             page={params.page - 1}
-            params={params}
             pages={pages}
+            params={params}
+            text={t('directory.previous')}
           />
 
-          <span className={'text-muted-foreground'}>
+          <span className={HINT}>
             {t('notices.pageOf', { page: params.page, pages })}
           </span>
 
           <PageLink
             label={'next'}
             page={params.page + 1}
-            params={params}
             pages={pages}
+            params={params}
+            text={t('directory.next')}
           />
         </nav>
       ) : null}
@@ -140,68 +131,128 @@ export async function DirectoryList({ params }: { params: ContentParams }) {
   );
 }
 
-// A body opens with the name and office again, which the row already shows
-function DirectoryRow({
+// A row reads like the prototype: initials, name and the first detail (the designation for
+// a teacher). It opens on tap for the rest: email, extension, source and reviewed date.
+// A changed source page or a short search result starts open.
+async function DirectoryRow({
   entry,
-  lang,
+  open = false,
   showOffice = false,
 }: {
   entry: ContentItem;
-  lang: ContentLanguage;
+  open?: boolean;
   showOffice?: boolean;
 }) {
-  const body = (lang === 'bn' ? entry.body_bn : entry.body_en) ?? '';
+  const locale = await getLocale();
+  const { title, titleLang, body, bodyLang } = localized(entry, locale);
+
+  // The body opens with the name and office again, which the row already shows
+  const details = body.split('\n').slice(1);
+  const first = details[0]?.replace(/^[^:]{1,30}:\s*/, '');
+
+  const sub = [first, showOffice ? entry.office : null]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <li
-      className={'flex flex-col gap-1 px-4 pt-3 pb-1'}
+      className={'border-line border-t first:border-t-0'}
       data-test={'directory-row'}
     >
-      <h3 className={'leading-snug font-semibold'} lang={lang}>
-        {lang === 'bn' ? entry.title_bn : entry.title_en}
-      </h3>
+      <details className={'group'} open={open || entry.needs_review}>
+        <summary
+          className={
+            'active:bg-brand-soft flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden'
+          }
+        >
+          <span
+            aria-hidden
+            className={
+              'bg-surface-sunken text-ink grid size-11 shrink-0 place-items-center rounded-full text-base leading-5 font-bold'
+            }
+          >
+            {/\bcontact\b/i.test(entry.title_en ?? '') ? (
+              <Building2 {...ICON} className={'size-5'} />
+            ) : (
+              initials(entry.title_en ?? '')
+            )}
+          </span>
 
-      {showOffice ? (
-        <p className={'text-muted-foreground text-sm'}>{entry.office}</p>
-      ) : null}
+          <div className={'min-w-0 flex-1'}>
+            <h3
+              className={'text-[15px] leading-[22px] font-semibold'}
+              lang={titleLang}
+            >
+              {title}
+            </h3>
 
-      <ContentWarning item={entry} />
+            {sub ? (
+              <span className={cn(HINT, 'block wrap-anywhere')} lang={bodyLang}>
+                {sub}
+              </span>
+            ) : null}
+          </div>
 
-      <ContentText lang={lang} text={body.slice(body.indexOf('\n') + 1)} />
+          <ChevronDown
+            {...ICON}
+            className={
+              'text-ink-muted size-4 shrink-0 transition-transform group-open:rotate-180'
+            }
+          />
+        </summary>
 
-      <ContentSource item={entry} />
+        <div className={'flex flex-col gap-1 pr-4 pb-3 pl-[72px]'}>
+          <ContentWarning item={entry} />
+
+          <ContentText
+            className={'text-sm leading-[22px]'}
+            lang={bodyLang}
+            text={details.join('\n')}
+          />
+
+          <ContentSource item={entry} />
+        </div>
+      </details>
     </li>
   );
 }
 
-function NoMatch({ lang }: { lang: ContentLanguage }) {
+const HONORIFICS =
+  /^(prof(essor)?|dr|md|mohammad|mohammed|mr|mrs|ms|engr|late|ph\.?d)\.?$/i;
+
+function initials(name: string) {
+  const words = name
+    .replace(/\bPh\.?\s?D\.?$/i, '')
+    .split(/\s+/)
+    .filter((word) => word && !HONORIFICS.test(word));
+
+  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined]
+    .map((word) => word?.match(/\p{L}/u)?.[0] ?? '')
+    .join('');
+
+  return letters.toUpperCase();
+}
+
+async function NoMatch() {
+  const t = await getTranslations('askMu.directory');
+
   return (
-    <div
-      className={'flex flex-col items-start gap-1 py-4'}
+    <EmptyState
       data-test={'directory-no-match'}
+      text={t('noMatchHint')}
+      title={t('noMatch')}
     >
-      <p className={'text-lg font-semibold'}>
-        <Trans i18nKey={'askMu.directory.noMatch'} />
-      </p>
-
-      <p className={'text-muted-foreground'}>
-        <Trans i18nKey={'askMu.directory.noMatchHint'} />
-      </p>
-
-      <ShowAll lang={lang} />
-    </div>
+      <ShowAll />
+    </EmptyState>
   );
 }
 
-function ShowAll({ lang }: { lang: ContentLanguage }) {
+async function ShowAll() {
+  const t = await getTranslations('askMu.directory');
+
   return (
-    <Link
-      className={
-        'inline-flex min-h-11 w-fit items-center text-sm underline underline-offset-4'
-      }
-      href={contentHref(PATH, { lang, page: 1 })}
-    >
-      <Trans i18nKey={'askMu.directory.showAll'} />
+    <Link className={cn(LINK, 'min-h-11 text-sm')} href={PATH}>
+      {t('showAll')}
     </Link>
   );
 }
@@ -211,11 +262,13 @@ function PageLink({
   page,
   pages,
   params,
+  text,
 }: {
   label: 'previous' | 'next';
   page: number;
   pages: number;
   params: ContentParams;
+  text: string;
 }) {
   if (page < 1 || page > pages) {
     return <span />;
@@ -223,13 +276,11 @@ function PageLink({
 
   return (
     <Link
-      className={
-        'inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
-      }
+      className={cn(LINK, 'min-h-11 text-sm')}
       data-test={`directory-page-${label}`}
       href={contentHref(PATH, params, { page })}
     >
-      <Trans i18nKey={`askMu.directory.${label}`} />
+      {text}
     </Link>
   );
 }
