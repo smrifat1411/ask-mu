@@ -18,10 +18,6 @@
 
 	@supabase path /auth/v1/* /rest/v1/* /storage/v1/*
 	handle @supabase {
-		# Accounts come from Google or from add-user.sh, never from the sign-up API: a
-		# self-made password account stays unconfirmed (no mail is sent) but still gets an
-		# app account row. The app has no sign-up page, and Google sign-in does not use it.
-		respond /auth/v1/signup 403
 		reverse_proxy api-gw:8000
 	}
 

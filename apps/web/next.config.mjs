@@ -23,6 +23,8 @@ const INTERNAL_PACKAGES = [
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  // No "X-Powered-By: Next.js": it only tells an attacker what to try
+  poweredByHeader: false,
   // The Docker image runs the traced server alone; `next start` locally keeps the default
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),

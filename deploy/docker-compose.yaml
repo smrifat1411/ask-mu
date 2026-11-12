@@ -64,6 +64,19 @@ services:
       - 'traefik.http.routers.askmu.tls.certresolver=letsencrypt'
       - 'traefik.http.routers.askmu.service=askmu'
       - 'traefik.http.services.askmu.loadbalancer.server.port=80'
+      # Password guessing: 30 sign-ins a minute per address, on both domains (the auth
+      # service limits nothing, because it cannot see who is asking). Only the password
+      # grant: the app refreshes everyone's sessions from one address, and that must
+      # never be refused.
+      - 'traefik.http.routers.askmu-signin.rule=(Host(`${DOMAIN}`) || Host(`studio.${DOMAIN}`)) && Path(`/auth/v1/token`) && Query(`grant_type`, `password`)'
+      - 'traefik.http.routers.askmu-signin.entrypoints=https'
+      - 'traefik.http.routers.askmu-signin.tls=true'
+      - 'traefik.http.routers.askmu-signin.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.askmu-signin.service=askmu'
+      - 'traefik.http.routers.askmu-signin.middlewares=askmu-signin-limit'
+      - 'traefik.http.middlewares.askmu-signin-limit.ratelimit.average=30'
+      - 'traefik.http.middlewares.askmu-signin-limit.ratelimit.period=1m'
+      - 'traefik.http.middlewares.askmu-signin-limit.ratelimit.burst=30'
 
   web:
     build:
@@ -283,7 +296,12 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
       GOTRUE_SITE_URL: https://${DOMAIN}
       GOTRUE_URI_ALLOW_LIST: https://${DOMAIN}/auth/callback
-      GOTRUE_DISABLE_SIGNUP: 'false'
+      # Accounts come from an admin (Users page, the auth admin API, which this does not
+      # block) or the seed. Without it the sign-up and one-time-code endpoints made an
+      # account for anyone, and the studio domain reaches the gateway without Caddy.
+      # Google sign-in makes new accounts through sign-up, so turning Google on means
+      # 'false' here and the email provider off (AUTH_PASSWORD=false, NFR-SEC-03).
+      GOTRUE_DISABLE_SIGNUP: 'true'
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -292,10 +310,12 @@ services:
       GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
       GOTRUE_JWT_ISSUER: https://${DOMAIN}/auth/v1
       # NFR-SEC-03 is Google only, so no password is stored. Until Google is set up, the
-      # owner allows email and password (AUTH_PASSWORD=true): only accounts made with
-      # add-user.sh can sign in, because no mail is ever sent and a self-made account
-      # stays unconfirmed. There is no sign-up page either.
+      # owner allows email and password (AUTH_PASSWORD=true), for accounts an admin makes.
       GOTRUE_EXTERNAL_EMAIL_ENABLED: ${AUTH_PASSWORD:-false}
+      # The same floor as the Settings form, and the current password even when the API
+      # is called directly, so a stolen session cannot set a new password
+      GOTRUE_PASSWORD_MIN_LENGTH: '8'
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: 'true'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'

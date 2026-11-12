@@ -72,7 +72,7 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    Notices arrive by themselves within 15 minutes. Content rows start as drafts: nothing is public until an admin approves it.
 5. The first admin needs no step: with `RUN_SEEDS=true` the deploy's `seed` job adds it from `apps/web/supabase/seed.production.sql` (Seeded accounts, below). Sign in at `/auth/sign-in` with the default password and change it.
 
-   Other accounts, while sign-in is email and password: an admin adds them on `/home/admin/users` (**Add a user**), which shows the first password once, and gives a forgotten password a new one there too; no mail is ever sent. With Google, people sign in themselves and the admin approves them there. `add-user.sh` is only the last resort, when no admin can sign in (Seeded accounts).
+   Other accounts, while sign-in is email and password: an admin adds them on `/home/admin/users` (**Add a user**), which shows the first password once, and gives a forgotten password a new one there too; no mail is ever sent. With Google, people sign in themselves and the admin approves them there: turning Google on also means `GOTRUE_DISABLE_SIGNUP: 'false'` in `docker-compose.yaml` (a Google first sign-in is a sign-up) and `AUTH_PASSWORD=false`, so no one can make a password account for themselves. `add-user.sh` is only the last resort, when no admin can sign in (Seeded accounts).
 6. Check: `docker compose ps` shows every service `healthy` or `running` (and `migrate` exited 0), and `docker compose exec monitor python monitor.py --once` prints `ok` four times.
 
 ## Seeded accounts
@@ -194,6 +194,13 @@ The server has 16 GB, shared with Coolify. Each service has a memory cap in `doc
 - Each container gets only the variables its `environment:` lists in `docker-compose.yaml` (raw mode). `HF_TOKEN` reaches only the model image's build, as a build secret.
 - Rotating the database password or JWT secret logs everyone out: make new values as in First install, save them in Coolify, and redeploy.
 - The collectors log in as `ask_mu_collector`, which can reach notices and sources only. `migrate` sets its password from `COLLECTOR_DB_PASSWORD` on every run.
+
+## Sign-in limits
+
+- No one can make an account for themselves: the auth service refuses sign-up and one-time codes (`GOTRUE_DISABLE_SIGNUP`); an admin's **Add a user** still works.
+- Password sign-in: 30 a minute per address, on the site and the studio domain, by Traefik (`askmu-signin` labels on `caddy`). The 31st gets 429 until the minute passes. A university network behind one address shares that.
+- Chat: 30 messages a minute per person or address, in the app.
+- A new password: 8 characters at least, and the current one, also when the API is called directly.
 
 ## Logs
 

@@ -11,9 +11,10 @@ import authConfig from '~/config/auth.config';
 import { ChangePasswordSchema } from '../password.schema';
 
 /**
- * The kit's "Update password", with the current password asked first. The sign-in service
- * can require it only where its settings allow (hosted Supabase, not the local CLI), so
- * the app checks it the same way everywhere: a sign-in on a client that keeps no session.
+ * The kit's "Update password", with the current password asked first. Production's sign-in
+ * service requires it too (for a direct API call with a stolen session), but the local CLI
+ * cannot be set to, so the app checks it the same way everywhere: a sign-in on a client
+ * that keeps no session.
  */
 export const changePasswordAction = authActionClient
   .inputSchema(ChangePasswordSchema)
@@ -50,6 +51,7 @@ export const changePasswordAction = authActionClient
 
     const { error } = await getSupabaseServerClient().auth.updateUser({
       password: data.password,
+      current_password: data.current,
     });
 
     if (error) {
