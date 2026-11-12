@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
+  ExternalLink,
   RefreshCw,
   SendHorizontal,
   TriangleAlert,
@@ -87,11 +88,23 @@ function useOnline() {
   );
 }
 
+// In the widget the app's own pages open in a new tab: only the chat may sit inside
+// another site, and the person stays on the page they came from
+function openOutside(event: React.MouseEvent) {
+  const link = (event.target as Element).closest('a');
+
+  if (link && link.target !== '_blank') {
+    event.preventDefault();
+    window.open(link.href, '_blank', 'noopener');
+  }
+}
+
 /**
  * History lives in this component only, so it goes when the page does. Answered messages
- * are stored nowhere.
+ * are stored nowhere. `embedded` is the widget's copy (/embed): no tab bar below it, and
+ * no account, because a browser keeps the sign-in cookie out of another site's iframe.
  */
-export function Chat() {
+export function Chat({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations('askMu.chat');
   const nav = useTranslations('askMu.nav');
   const online = useOnline();
@@ -196,21 +209,31 @@ export function Chat() {
 
   return (
     <div
-      className={
-        'flex h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] flex-col md:h-dvh'
-      }
+      className={cn(
+        'flex flex-col',
+        embedded
+          ? 'h-dvh'
+          : 'h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] md:h-dvh',
+      )}
+      onClickCapture={embedded ? openOutside : undefined}
     >
       <AppBar band title={'Ask MU'}>
         <LanguageSwitch />
 
         <Link
-          aria-label={nav('account')}
+          aria-label={embedded ? t('openFull') : nav('account')}
           className={
             'active:bg-brand-soft/20 grid size-11 shrink-0 place-items-center rounded-full'
           }
-          href={pathsConfig.app.home}
+          data-test={embedded ? 'chat-open-full' : undefined}
+          href={embedded ? pathsConfig.app.chat : pathsConfig.app.home}
+          target={embedded ? '_blank' : undefined}
         >
-          <User aria-hidden className={'size-5'} strokeWidth={1.75} />
+          {embedded ? (
+            <ExternalLink aria-hidden className={'size-5'} strokeWidth={1.75} />
+          ) : (
+            <User aria-hidden className={'size-5'} strokeWidth={1.75} />
+          )}
         </Link>
       </AppBar>
 

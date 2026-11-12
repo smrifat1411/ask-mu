@@ -202,6 +202,21 @@ The server has 16 GB, shared with Coolify. Each service has a memory cap in `doc
 - Chat: 30 messages a minute per person or address, in the app.
 - A new password: 8 characters at least, and the current one, also when the API is called directly.
 
+## Ask MU on another website
+
+The chat widget: a Doel button at the bottom right of another site that opens the chat in a panel. The site's IT adds one line before `</body>`:
+
+```html
+<script src="https://<Ask MU's domain>/assets/widget.js" defer></script>
+```
+
+- **Language:** it follows the page's `<html lang>`; `data-lang="bn"` on the tag makes it Bangla anyway. People can switch inside the panel.
+- **Which sites may show it:** `EMBED_ORIGINS` on `web` in `docker-compose.yaml`, full origins separated by spaces (today `https://metrouni.edu.bd https://www.metrouni.edu.bd`). A site not listed gets the button, but the browser refuses to show the chat inside it. Change the list in Git and deploy; it is read when the server starts.
+- **What the site's IT may need:** nothing while the site sends no Content-Security-Policy (metrouni.edu.bd sent none on 2026-11-13). If it adds one: `script-src` and `frame-src` must include Ask MU's domain. A `Cross-Origin-Embedder-Policy: require-corp` on the site would block the panel.
+- **What it is:** the button and its styles live in a shadow root, so the site's CSS does not reach them; the chat is an iframe of `/embed` on Ask MU's domain, so the site cannot read the conversation and Ask MU cannot read the site. Nothing of the chat loads until the button is pressed.
+- **Guests only:** a browser does not send Ask MU's sign-in cookie inside another site, so the panel is the guest chat. Its open-in-a-new-tab button and every link to a page of the app (Directory, Notices, Admission) open the full app in a new tab.
+- **Limits:** the chat limit is per address, and a campus network behind one address shares it (30 a minute).
+
 ## Logs
 
 `docker compose logs --tail 200 <service>` on the server, or the Logs tab in Coolify. Each service keeps at most 5 files of 10 MB. No log line carries a chat message or personal data (NFR-OPS-02, NFR-PRV-03).

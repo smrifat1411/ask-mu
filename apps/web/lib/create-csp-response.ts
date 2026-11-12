@@ -36,8 +36,10 @@ const UPGRADE_INSECURE_REQUESTS = process.env.NODE_ENV === 'production';
 /**
  * @name createCspResponse
  * @description Create a middleware with enhanced headers applied (if applied).
+ * `frameAncestors` lists the other sites allowed to show this page in an iframe; empty
+ * (every page but the widget's chat) means none.
  */
-export async function createCspResponse() {
+export async function createCspResponse(frameAncestors: string[] = []) {
   const {
     createMiddleware,
     withVercelToolbar,
@@ -68,9 +70,15 @@ export async function createCspResponse() {
           ...IMG_SRC_ORIGINS,
         ],
         upgradeInsecureRequests: UPGRADE_INSECURE_REQUESTS,
+        ...(frameAncestors.length > 0 && {
+          frameAncestors: frameAncestors as never[],
+        }),
       },
     },
     crossOriginEmbedderPolicy: CROSS_ORIGIN_EMBEDDER_POLICY,
+    // X-Frame-Options has no list of sites, and with it a browser could refuse the frame
+    // that frame-ancestors allows
+    xFrameOptions: frameAncestors.length === 0,
   };
 
   const middleware = createMiddleware(

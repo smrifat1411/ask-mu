@@ -11,6 +11,12 @@ import pathsConfig from '~/config/paths.config';
 
 const NEXT_ACTION_HEADER = 'next-action';
 
+// The sites that may show the widget's chat (/embed) in an iframe, space separated, read
+// when the server starts (deploy/RUNBOOK.md). No other page may be framed by anyone.
+const EMBED_ORIGINS = (process.env.EMBED_ORIGINS ?? '')
+  .split(/\s+/)
+  .filter(Boolean);
+
 export const config = {
   matcher: [
     '/((?!_next/static|_next/image|images|locales|assets|sitemap.xml|robots.txt|api/*).*)',
@@ -20,6 +26,13 @@ export const config = {
 // create i18n middleware once at module scope
 const handleI18nRouting = createNextIntlMiddleware(routing);
 
+// In another site's iframe the browser keeps the language cookie back, so a guess from the
+// browser's languages would overrule the widget's choice and its EN switch. The address decides.
+const handleEmbedI18nRouting = createNextIntlMiddleware({
+  ...routing,
+  localeDetection: false,
+});
+
 const getUser = (request: NextRequest, response: NextResponse) => {
   const supabase = createMiddlewareClient(request, response);
 
@@ -27,7 +40,8 @@ const getUser = (request: NextRequest, response: NextResponse) => {
 };
 
 export default async function proxy(request: NextRequest) {
-  const secureHeaders = await createSecureHeaders();
+  const embed = getNormalizedPathname(request.nextUrl.pathname) === '/embed';
+  const secureHeaders = await createSecureHeaders(embed ? EMBED_ORIGINS : []);
 
   // Next.js finds the nonce in the request's policy and puts it on its own scripts, and
   // the layout reads x-nonce. next-intl copies the request headers when it forwards, so
@@ -43,7 +57,9 @@ export default async function proxy(request: NextRequest) {
   }
 
   // run next-intl middleware first to get the i18n-aware response
-  const response = handleI18nRouting(request);
+  const response = (embed ? handleEmbedI18nRouting : handleI18nRouting)(
+    request,
+  );
 
   // the browser gets every security header on the i18n response
   for (const [key, value] of secureHeaders?.entries() ?? []) {
@@ -187,13 +203,13 @@ function setRequestId(request: Request) {
  * Content Security Policy with a nonce, plus the other security headers (NFR-SEC-07).
  * On unless ENABLE_STRICT_CSP=false, so a missing setting can never turn them off.
  */
-async function createSecureHeaders() {
+async function createSecureHeaders(frameAncestors: string[]) {
   if (process.env.ENABLE_STRICT_CSP === 'false') {
     return null;
   }
 
   const { createCspResponse } = await import('./lib/create-csp-response');
-  const cspResponse = await createCspResponse();
+  const cspResponse = await createCspResponse(frameAncestors);
 
   return cspResponse?.headers ?? null;
 }
