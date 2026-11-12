@@ -7,7 +7,7 @@
 | Purpose | Cold-start training for the Question and Language models |
 | Source | `templates.txt`, 803 hand-written templates, rendered by `generate.py` |
 | Size | 12,388 rows: 9,423 train, 1,645 validation, 1,320 final-fit only |
-| Labels | 30 topics and 3 language styles, set by the template, so no row is labelled by hand |
+| Labels | 32 topics and 3 language styles, set by the template, so no row is labelled by hand |
 | Version | `dataset_sha256` in `generated/run.json`. The same templates and seed give the same data |
 | Personal data | None. Names, rooms and IDs are placeholders used only in training |
 

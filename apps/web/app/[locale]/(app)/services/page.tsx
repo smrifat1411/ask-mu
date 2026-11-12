@@ -15,6 +15,8 @@ const TOPICS = [
   'one_stop',
   'library',
   'career',
+  'about_university',
+  'clubs',
 ];
 
 export const generateMetadata = async () => {

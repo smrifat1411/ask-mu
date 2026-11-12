@@ -37,6 +37,8 @@ TOPICS = (
     "one_stop",
     "library",
     "career",
+    "about_university",
+    "clubs",
     "find_teacher",
     "find_office",
     "greeting",

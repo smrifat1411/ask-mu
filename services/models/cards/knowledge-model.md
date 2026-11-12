@@ -14,6 +14,17 @@
 | Chat threshold | 0.60 on the best score, to be measured again on real questions. Below it, the chat says it is unsure |
 | Settings | `train_knowledge.py`, `measure_content.py`. Results in `generated/knowledge-report.json` and `generated/content-report.json` |
 
+## Batch 15 retrain (2026-11-12, counts toward no target)
+
+91 stand-in pages (35 new: university, IQAC, research, leadership, committees, two schools, 14 clubs) and 163 measured rows (61 new, all drafts). The validation questions changed with the templates, so the held-out numbers below and the older tables measure different questions.
+
+- **The same rows and the same questions, deployed models against new** (`standin_questions.csv` through the chat's path, 60 questions whose topic has rows): reach search 53 to 57, answered at 0.60 46 to 51, right topic 43 to 49.
+- **Held-out, this run:** top 3 with the true topic's filter 95.1% (Banglish 89.8%, Bangla 100%, English 98.9%); `clubs` 100%, `about_university` 81.8%, `academic_calendar` 83.9%. Misses sit in two Banglish templates: "when was MU founded" and the new "is the university open tomorrow", which landed in validation, so the held-out embedder never saw it and misses it.
+- **The held-out path at 0.60 is right 95.6% (498 of 521),** and needs 0.85 to stay 99% right; on the earlier split it was 99.3% at 0.60. The wrong answers come from old rows with no topic (`service-id-card`, `service-degree-requirements`) and `steps-undergraduate`. The shipped embedder's lift on trained wording grew from 0.085 to 0.117 near 0.5 to 0.7. 0.60 stays until real questions exist.
+- **Three cheap Banglish fixes did not help, measured on the earlier split:** a third Banglish vector per row (Banglish top 3 81.1% to 79.9%); Banglish questions turned into Bangla script with the Dakshina lexicon (right answers at 0.60 236 to 266 of 344, but nonsense over 0.60 257 to 468 of 1733); Dakshina spellings as augmentation, rejected on sight ("test" as "teesta", "cost" as "coast").
+- **Known, not new:** "mess er khoroch koto" is answered with `fees-payment-methods` by both the deployed (0.649) and the new (0.710) models, because the question model reads any "X er khoroch koto" as fees.
+- **A new embedder needs new vectors on the server:** `content.py --reembed` (RUNBOOK, New models).
+
 ## Real content (counts toward no target)
 
 102 rows: 41 admission and 61 service, 34 of them with no topic. 684 held-out questions in the 12 topics that have rows: 344 Banglish, 197 Bangla, 143 English. A hit means a row of the right topic is in the top 3. Rows are embedded as the loader embeds them and scored as `ask_mu_search_content` scores them. Neither embedder ever saw a content row.

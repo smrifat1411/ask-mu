@@ -66,6 +66,22 @@ RELEVANT = {
     "find_teacher": FACULTY,
     "find_office": OFFICES,
     "academic_calendar": ["policies-regulations/academic-calendar-autumn-term-2026"],
+    "about_university": [
+        page["slug"]
+        for page in map(json.loads, PAGES.read_text("utf-8").splitlines())
+        if page["slug"].split("/")[0]
+        in ("university", "iqac", "research", "leadership-and-management", "leadership-2")
+        and page["slug"] != "university/contact"
+    ]
+    + [
+        "school-of-science-technology/school-of-science-technology",
+        "school-of-business-economics/school-of-business-economics",
+    ],
+    "clubs": [
+        page["slug"]
+        for page in map(json.loads, PAGES.read_text("utf-8").splitlines())
+        if page["slug"].startswith("club-organisations/")
+    ],
 }
 # Trained without these, to see if the model handles content it has never been shown.
 # Batch 7 adds and edits pages, so a model that only memorised today's pages is useless.

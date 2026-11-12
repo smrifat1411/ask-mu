@@ -1,6 +1,7 @@
 """Load the content files into the database (T4.1).
 
     uv run content.py
+    uv run content.py --reembed   after a new embedder: new vectors for every row
 
 Safe to repeat: rows match by key, and a row that did not change is not touched. Changed
 text goes back to draft, because the person approved the old text. The database does that
@@ -9,7 +10,8 @@ a row. A key missing from the files is left alone, and so is a row edited in the
 edit wins, and the run reports it as kept.
 
 A row with no vector is not searchable, and the next run fills it, so a model outage
-never stops loading.
+never stops loading. Vectors from another embedder do not match the questions' vectors,
+so a new embedder needs --reembed; it overwrites in place, so no row is ever unsearchable.
 """
 
 import sys
@@ -70,13 +72,13 @@ def load(conn, rows) -> Counter:
     return counts
 
 
-def fill_vectors(conn) -> Counter:
+def fill_vectors(conn, every=False) -> Counter:
     counts = Counter()
     for language in ("en", "bn"):
+        missing = "" if every else f"embedding_{language} is null and "
         rows = conn.execute(
             f"select key, title_{language}, body_{language} from public.content "
-            f"where embedding_{language} is null "
-            f"and title_{language} is not null and body_{language} is not null"
+            f"where {missing}title_{language} is not null and body_{language} is not null"
         ).fetchall()
         for key, title, body in rows:
             # One failure means the service is down or hung, and a hung one costs the full
@@ -95,13 +97,13 @@ def fill_vectors(conn) -> Counter:
     return counts
 
 
-def run(conn, rows) -> Counter:
-    return load(conn, rows) + fill_vectors(conn)
+def run(conn, rows, every=False) -> Counter:
+    return load(conn, rows) + fill_vectors(conn, every)
 
 
 def main():
     with connect() as conn:
-        counts = run(conn, load_rows())
+        counts = run(conn, load_rows(), every=sys.argv[1:] == ["--reembed"])
     print(f"content: {dict(counts)}")
     sys.exit(1 if counts["refused"] else 0)
 

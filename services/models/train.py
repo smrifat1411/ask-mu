@@ -54,6 +54,11 @@ KEYWORDS = [
     ("certificate", "certificate sonod testimonial সার্টিফিকেট সনদ"),
     ("one_stop", "one_stop onestop id_card ওয়ান_স্টপ আইডি_কার্ড"),
     ("library", "library লাইব্রেরি"),
+    ("clubs", "club ক্লাব bncc rover"),
+    (
+        "about_university",
+        "history itihash ইতিহাস convocation সমাবর্তন vision mission ভিশন মিশন ragging iqac",
+    ),
     ("career", "career internship job chakri cv resume ক্যারিয়ার ইন্টার্নশিপ চাকরি"),
     ("latest_notice", "latest_notice new_notice notun_notice নতুন_নোটিশ সর্বশেষ"),
     ("notice_search", "notice ghoshona নোটিশ নোটিস ঘোষণা"),

@@ -135,6 +135,14 @@ HF_TOKEN=$(cat ~/.config/askmu/hf-token) uvx --from huggingface_hub==2.4.0 hf up
 
 Put the commit id it prints into `MODELS_REVISION`, commit, and push: CI runs, then Coolify builds the new image. Every revision stays on the Hub, so a rollback is the old id back in the Dockerfile.
 
+If the embedder changed (`embedder/model.int8.onnx`), the stored content vectors came from the old one and no longer match the questions. Once the new image is running, give every row new vectors (in place, so search never goes empty), which also loads any new rows as drafts:
+
+```bash
+docker compose run --rm website python content.py --reembed
+```
+
+A rollback to an older embedder needs the same command after it.
+
 ## Backups
 
 - Daily at 03:00 Dhaka time into the `askmu_backups` volume, 14 days kept: `<time>.dump` (all data in `public`, `auth`, `storage`) and `<time>.files.tar.gz` (uploaded files).

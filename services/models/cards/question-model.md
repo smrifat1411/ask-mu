@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| Task | Assign one of 30 topics to a message of up to 500 characters |
+| Task | Assign one of 32 topics to a message of up to 500 characters |
 | Output | Topic, confidence, and whether confidence reaches the threshold |
 | Method | The average of two models: a fine-tuned MuRIL network and TF-IDF over character n-grams (2 to 5) with Logistic Regression, C=100 |
 | Network | `google/muril-base-cased`, embedding table frozen, 6 epochs, lr 1e-4, batch 32, served as one int8 ONNX file of 239 MB |
@@ -52,6 +52,17 @@ Held-out templates of the saved dataset, split 13.
 | int8, which serves | 91.7% | 92.7% | 94.2% | 87.2% | 83.3% | 95.0% | 97.3% |
 
 **This run flatters the model.** The same settings on the same split scored 88.3% in the comparison above, so training randomness alone moves this by 3 to 4 points. Quote the 3-split mean, not this.
+
+## Batch 15 retrain (2026-11-12, counts toward no target)
+
+Two topics added (`about_university`, `clubs`), "is the university open tomorrow" templates for `academic_calendar`, and three Banglish spellings ("khola" as "khula", from a real question from Sylhet). New templates move every random draw, so the held-out split is a different one and its numbers do not compare with the table above.
+
+| int8, held-out split of this run | Overall | Banglish | Bangla | English | Coverage | Answered correctly | Out of scope declined | Threshold |
+|---|---|---|---|---|---|---|---|---|
+| Before (table above) | 91.7% | 92.7% | 94.2% | 87.2% | 83.3% | 95.0% | 97.3% | 0.567 |
+| After | 92.3% | 91.9% | 96.0% | 89.2% | 88.1% | 95.0% | 97.3% | 0.51 |
+
+The fixed stand-in set is the fair comparison: overall 94.4% to 93.9% (Banglish 90.8% to 89.4%, one question), answered 79.6% to 85.4%, of which correct 99.2% to 95.0%, out of scope declined 20 to 19 of 20. The lower threshold answers more and is right less often, at the 95% it is set for. The 7 wrong answers are near the threshold between class topics; none involves a new topic. A message holding a student ID now scores about 0.51 for `exam_seat`, on the line.
 
 ## The TF-IDF half on its own
 

@@ -197,6 +197,8 @@ banglish: [university|varsity|campus] [kobe|koto din] bondho [thakbe|]
 banglish: semester break [kobe|kokhon|koto din]
 banglish: {month} mashe chuti ache [naki|ki]
 banglish: [course registration|registration] er shomoy [kobe|kokhon]
+banglish: [kal|kalke|agamikal|porshu] [ki|] [university|varsity|versity|campus] [khola|khula|bondho|bondo] [thakbe|]
+banglish: [shukrobar|shonibar|{day}] [ki|] [university|varsity|campus] [khola|open|bondho] [naki|]
 bangla: একাডেমিক ক্যালেন্ডার [দাও|দেখাও|কোথায়]
 bangla: [এই|] সেমিস্টার [কবে|কত তারিখ] [শেষ|শুরু] হবে
 bangla: [পরের|পরবর্তী] সেমিস্টার কবে শুরু
@@ -205,6 +207,7 @@ bangla: সামনে [ছুটি|বন্ধ] আছে [কি|নাক�
 bangla: [ভার্সিটি|ইউনিভার্সিটি|ক্যাম্পাস] [কবে|কত দিন] বন্ধ থাকবে
 bangla: সেমিস্টার ব্রেক কবে
 bangla: {month} মাসে ছুটি আছে নাকি
+bangla: [কাল|কালকে|আগামীকাল] [কি|] [ভার্সিটি|ইউনিভার্সিটি|ক্যাম্পাস] [খোলা|বন্ধ] [থাকবে|]
 english: [show me|give me|where is] the academic calendar
 english: when does [this|the] semester [end|start|finish]
 english: when does [next|the next] semester [begin|start]
@@ -213,6 +216,7 @@ english: [is there|are there] [a|any] [holiday|holidays] [coming up|soon|this mo
 english: how long is the semester break
 english: is the university closed [next week|tomorrow|in {month}]
 english: when is course registration
+english: is the [university|campus] open [tomorrow|on {day}|on the holiday]
 
 == next_bus
 banglish: [porer|next|er porer] bus [kokhon|koytay|koyta y]
@@ -638,6 +642,59 @@ english: when is the [job fair|career fair]
 english: are there any [internship|job] openings
 english: how is the job placement for {dept}
 english: do you have [mock interviews|career counseling]
+
+== about_university
+banglish: [metropolitan university|mu|ei university|ei varsity] [kobe|koto shale|kon shale] [protishthito|shuru] [hoise|hoyechilo|hoy]
+banglish: [university|varsity|mu] er [history|itihash|itihas] [bolo|ki|janao]
+banglish: [university|mu] er [vision|mission|lokkho] [ki|koi|bolo]
+banglish: [university|mu] [ugc|sorkar] [approved|onumodito] [naki|ki]
+banglish: [convocation|samabartan] [kobe|hoise koyta|kobe hobe]
+banglish: [university|mu] er [founder|protishthata|chairman] ke
+banglish: [ragging|jouno hoyrani|harassment] er [complain|obhijog] [kar kache|kothay] [korbo|dibo]
+banglish: [iqac|research cell|journal] [ki|ache naki|somporke bolo]
+banglish: {dept} department er [vision|mission|dean|school] [ki|ke|koi]
+bangla: [মেট্রোপলিটন ইউনিভার্সিটি|এই বিশ্ববিদ্যালয়] [কবে|কত সালে] প্রতিষ্ঠিত [হয়েছে|হয়]
+bangla: [বিশ্ববিদ্যালয়ের|ইউনিভার্সিটির] [ইতিহাস|পরিচিতি] [বলো|জানাও]
+bangla: [বিশ্ববিদ্যালয়ের|ইউনিভার্সিটির] [ভিশন|মিশন|লক্ষ্য] কী
+bangla: [ইউনিভার্সিটি|বিশ্ববিদ্যালয়] কি ইউজিসি অনুমোদিত
+bangla: [সমাবর্তন|কনভোকেশন] [কবে|কয়টা হয়েছে]
+bangla: [বিশ্ববিদ্যালয়ের|ইউনিভার্সিটির] [প্রতিষ্ঠাতা|চেয়ারম্যান] কে
+bangla: [র‍্যাগিং|যৌন হয়রানির] অভিযোগ [কার কাছে|কোথায়] করব
+bangla: [আইকিউএসি|রিসার্চ সেল|জার্নাল] [কী|সম্পর্কে বলো]
+english: when was [metropolitan university|the university|mu] [founded|established]
+english: tell me [about|the history of] [the university|metropolitan university]
+english: what is the [vision|mission] of the university
+english: is the university [ugc approved|accredited|recognised]
+english: when [was|is] the [last|next] convocation
+english: who [founded|is the chairman of] the university
+english: [who|where] do I report [ragging|sexual harassment]
+english: what does the [iqac|research cell] do
+
+== clubs
+banglish: [university|varsity|mu] te [ki ki|kon kon] club [ache|ase]
+banglish: [robotics|debating|cultural|sports|photography] club e [join|member] [korbo|hobo] [kibhabe|kemne]
+banglish: [robotics|debating|cultural|karate|cycling] club er [president|advisor|gs] ke
+banglish: [bncc|rover scout|rover scouts] e [join korte chai|kibhabe jabo]
+banglish: [club|songothon] gula [koi|ki ki|kon gula]
+banglish: [model un|mun|hult prize] [club|] [ache naki|ki]
+banglish: [khela|gaan|natok|photo tola] er [club|group] ache [ki|naki]
+banglish: {dept} er [club|forum] [ache|ki]
+bangla: [বিশ্ববিদ্যালয়ে|ইউনিভার্সিটিতে] [কী কী|কোন কোন] ক্লাব আছে
+bangla: [রোবোটিক্স|ডিবেটিং|কালচারাল|স্পোর্টস] ক্লাবে [যোগ দেব|জয়েন করব] কীভাবে
+bangla: [রোবোটিক্স|ডিবেটিং|কালচারাল] ক্লাবের [সভাপতি|উপদেষ্টা] কে
+bangla: [বিএনসিসি|রোভার স্কাউট] এ [কীভাবে যোগ দেব|যোগ দিতে চাই]
+bangla: [ক্লাব|সংগঠন] গুলো [কী কী|কোনগুলো]
+bangla: [খেলাধুলার|গানের|ছবি তোলার] ক্লাব আছে [কি|নাকি]
+bangla: [মডেল ইউএন|হাল্ট প্রাইজ] ক্লাব আছে [কি|নাকি]
+bangla: {dept} এর [ক্লাব|ফোরাম] আছে [কি|নাকি]
+english: what clubs [are there|does the university have]
+english: how do I join the [robotics|debating|cultural|sports|photography] club
+english: who is the [president|advisor] of the [robotics|debating|cultural] club
+english: [is there|does the university have] [a|an] [bncc|rover scout|model un|hult prize] [unit|club|team]
+english: list [the|all] [clubs|student organisations]
+english: [is there|are there] [a|any] [sports|music|photography] club
+english: [can I join|how to join] a club as a [first year|new] student
+english: does {dept} have [a|its own] [club|forum]
 
 == find_teacher
 banglish: {teacher} er [number|phone number|email|mail|contact] [ta|] [dao|koto|ki]

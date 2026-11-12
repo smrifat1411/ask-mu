@@ -273,6 +273,10 @@ BANGLISH_SPELLINGS = {
     "koytay": ["koitay", "kotay", "koyt"],
     "kon": ["kun", "kn"],
     "er": ["r", "ar"],
+    # Seen in a real question from Sylhet, where "khola" (open) is said "khula"
+    "khola": ["khula"],
+    "bondho": ["bondo", "bndho"],
+    "kalke": ["kalk", "kaalke"],
 }
 BANGLA_SPELLINGS = {
     "কী": ["কি"],

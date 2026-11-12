@@ -254,6 +254,16 @@ const Q = {
     'library membership?',
   ],
   career: ['Career services?', 'ক্যারিয়ার সেবা কী?', 'career service ki?'],
+  history: [
+    'When was the university founded?',
+    'বিশ্ববিদ্যালয় কবে প্রতিষ্ঠিত হয়?',
+    'university er history bolo',
+  ],
+  clubs: [
+    'What clubs are there?',
+    'বিশ্ববিদ্যালয়ে কী কী ক্লাব আছে?',
+    'varsity te ki ki club ache?',
+  ],
   notices: [
     'Show the latest notices',
     'সর্বশেষ নোটিশ দেখাও',
@@ -293,6 +303,8 @@ export const NEXT: Record<string, Next> = {
   one_stop: next('transcript', 'certificate'),
   library: next('oneStop', 'career'),
   career: next('library', 'oneStop'),
+  about_university: next('clubs', 'career'),
+  clubs: next('history', 'career'),
   academic_calendar: next('notices', 'deadline'),
   latest_notice: next('holidays', 'deadline'),
   notice_search: next('holidays', 'deadline'),

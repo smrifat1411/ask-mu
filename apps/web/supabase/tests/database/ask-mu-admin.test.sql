@@ -217,11 +217,14 @@ select throws_ok(
 
 select tests.authenticate_as('aadmin');
 select lives_ok(
+  $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'clubs') $$,
+  'a topic added in Batch 15 is accepted');
+select lives_ok(
   $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'fees') $$,
   'admin assigns a topic');
 select throws_ok(
   $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'hostel') $$,
-  'ask_mu_invalid_input', 'a topic outside the 30 is refused');
+  'ask_mu_invalid_input', 'a topic outside the 32 is refused');
 select lives_ok(
   $$ select public.ask_mu_set_report_status('00000000-0000-0000-0000-00000000c001', 'fixed') $$,
   'admin closes a report');

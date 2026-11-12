@@ -34,6 +34,8 @@ TOPICS = {
     "one_stop",
     "library",
     "career",
+    "about_university",
+    "clubs",
     "find_teacher",
     "find_office",
     None,  # shown on a page and found by search, but no question topic leads to it

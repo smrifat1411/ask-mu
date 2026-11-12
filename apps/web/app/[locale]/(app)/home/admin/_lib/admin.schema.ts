@@ -24,7 +24,7 @@ export const SetPasswordSchema = z.object({
   accountId: z.uuid(),
 });
 
-// The 30 topics of the AI spec, the same list as the database check
+// The 32 topics of the AI spec, the same list as the database check
 export const TOPICS = [
   'routine_today',
   'next_class',
@@ -50,6 +50,8 @@ export const TOPICS = [
   'one_stop',
   'library',
   'career',
+  'about_university',
+  'clubs',
   'find_teacher',
   'find_office',
   'greeting',

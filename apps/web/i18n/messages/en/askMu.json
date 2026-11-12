@@ -222,6 +222,8 @@
       "one_stop": "One Stop Service",
       "library": "Library",
       "career": "Career support",
+      "about_university": "About the university",
+      "clubs": "Clubs and organisations",
       "other": "More"
     },
     "topicsLabel": "Topics"
@@ -296,6 +298,8 @@
     "one_stop": "One Stop Service",
     "library": "Library",
     "career": "Career support",
+    "about_university": "About the university",
+    "clubs": "Clubs and organisations",
     "find_teacher": "Find a teacher",
     "find_office": "Find an office",
     "greeting": "Greeting",

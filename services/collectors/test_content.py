@@ -269,6 +269,13 @@ class Vectors(ContentTest):
         self.assertEqual(content.fill_vectors(self.conn), {})
         self.embed.assert_not_called()
 
+    def test_reembed_sends_filled_rows_again(self):
+        content.load(self.conn, lines(row()))
+        self.filled()
+        self.embed.reset_mock()
+        self.embed.return_value = {"vector": VECTOR}
+        self.assertEqual(content.fill_vectors(self.conn, every=True), {"embedded": 2})
+
     def test_a_model_outage_does_not_stop_loading(self):
         counts = content.run(self.conn, lines(row(), row("loader-test-other")))
         self.assertEqual(counts, {"new": 2, "waiting": 4})
