@@ -8,7 +8,7 @@
 FROM python:3.13-slim AS models
 COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /uvx /bin/
 ARG MODELS_REPO=smrifat1411/ask-mu-models
-ARG MODELS_REVISION=7d6f7a89f21af63df399526ff84edf79ce5ee4ae
+ARG MODELS_REVISION=9367b32c40bac7125b62eb475bb904bc5858e71f
 RUN --mount=type=secret,id=hf_token,required=true \
     HF_TOKEN="$(cat /run/secrets/hf_token)" \
     uvx --from huggingface_hub==2.4.0 hf download "$MODELS_REPO" \
