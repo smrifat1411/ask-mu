@@ -33,6 +33,39 @@
 
   --animate-rise: rise 200ms cubic-bezier(0.2, 0, 0, 1) both;
   --animate-bounce-dot: bounce-dot 1.2s cubic-bezier(0.2, 0, 0, 1) infinite;
+  /* Chat motion (Batch 14): transform and opacity only, the design system's 320 ms "slow" */
+  --animate-rise-slow: rise 320ms cubic-bezier(0.2, 0, 0, 1) both;
+  --animate-send: send 320ms cubic-bezier(0.2, 0, 0, 1) both;
+  --animate-pop: pop 320ms cubic-bezier(0.2, 0, 0, 1) both;
+  --animate-word: word 260ms cubic-bezier(0.2, 0, 0, 1) both;
+  --animate-drop: drop 320ms cubic-bezier(0.2, 0, 0, 1) both;
+
+  @keyframes send {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  @keyframes word {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-100%);
+    }
+  }
 
   @keyframes rise {
     from {
@@ -85,12 +118,65 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
+/*
+ * Moving into a page from a chat answer, and back out of it (Link transitionTypes). Page
+ * changes with no type, the bar's tabs among them, swap at once.
+ */
+::view-transition-old(.nav-forward) {
+  --slide-offset: -24px;
+  animation:
+    200ms var(--ease-in) both fade reverse,
+    200ms var(--ease-in) both slide reverse;
+}
+
+::view-transition-new(.nav-forward) {
+  --slide-offset: 24px;
+  animation:
+    320ms var(--ease-out) both fade,
+    320ms var(--ease-out) both slide;
+}
+
+::view-transition-old(.nav-back) {
+  --slide-offset: 24px;
+  animation:
+    200ms var(--ease-in) both fade reverse,
+    200ms var(--ease-in) both slide reverse;
+}
+
+::view-transition-new(.nav-back) {
+  --slide-offset: -24px;
+  animation:
+    320ms var(--ease-out) both fade,
+    320ms var(--ease-out) both slide;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: var(--slide-offset);
+  }
+}
+
+/* Still under reduced motion. The delays go too, or a staggered item would wait unseen. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0s !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

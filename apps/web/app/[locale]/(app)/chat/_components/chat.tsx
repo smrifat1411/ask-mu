@@ -15,7 +15,7 @@ import { useAction } from 'next-safe-action/hooks';
 import { Link } from '@kit/i18n/navigation';
 import { cn } from '@kit/ui/utils';
 
-import { DoelLottie } from '~/components/doel';
+import { DoelLottie, preloadDoel } from '~/components/doel';
 import pathsConfig from '~/config/paths.config';
 
 import { AppBar } from '../../_components/app-bar';
@@ -34,6 +34,9 @@ import { PendingReply, Reply } from './reply';
 
 // The limit stays out of the way until it matters
 const SHOW_COUNT_FROM = 400;
+
+// Doel thinks at least this long, so a fast reply does not flash the animation and vanish
+const MIN_THINK_MS = 700;
 
 // Real topics in all three language styles, so the first screen shows each one works
 const EXAMPLES = [
@@ -95,9 +98,26 @@ export function Chat() {
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
+  const [waiting, setWaiting] = useState(false);
 
   const input = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLLIElement>(null);
+  const sentAt = useRef(0);
+
+  // The renderer and the thinking animation load while the person reads the welcome
+  useEffect(() => preloadDoel(['think', 'idle', 'empty']), []);
+
+  function afterThinking(update: () => void) {
+    const left = MIN_THINK_MS - (performance.now() - sentAt.current);
+
+    setTimeout(
+      () => {
+        update();
+        setWaiting(false);
+      },
+      Math.max(0, left),
+    );
+  }
 
   const lastReply = entries.findLast(
     (entry) => entry.from === 'assistant',
@@ -105,38 +125,42 @@ export function Chat() {
   const lastEntry = entries.at(-1);
   const failedLast = lastEntry?.from === 'person' && lastEntry.failed;
 
-  const { execute, isPending } = useAction(sendMessageAction, {
-    onSuccess: ({ data, input: { text } }) => {
-      if (data) {
-        setEntries((list) => [
-          ...list,
-          { from: 'assistant', question: text, reply: data },
-        ]);
-      }
+  const { execute } = useAction(sendMessageAction, {
+    onSuccess: ({ data, input: { text } }) =>
+      afterThinking(() => {
+        if (data) {
+          setEntries((list) => [
+            ...list,
+            { from: 'assistant', question: text, reply: data },
+          ]);
+        }
 
-      if (data?.refused) {
-        setDraft(text);
-      }
-    },
+        if (data?.refused) {
+          setDraft(text);
+        }
+      }),
     // The message stays where it was sent, marked, with a way to send it again
-    onError: () => {
-      setEntries((list) =>
-        list.map((entry, index) =>
-          index === list.length - 1 && entry.from === 'person'
-            ? { ...entry, failed: true }
-            : entry,
+    onError: () =>
+      afterThinking(() =>
+        setEntries((list) =>
+          list.map((entry, index) =>
+            index === list.length - 1 && entry.from === 'person'
+              ? { ...entry, failed: true }
+              : entry,
+          ),
         ),
-      );
-    },
+      ),
   });
 
   function send(text: string) {
     const message = text.trim();
 
-    if (!message || isPending) {
+    if (!message || waiting) {
       return;
     }
 
+    sentAt.current = performance.now();
+    setWaiting(true);
     setEntries((list) => [...list, { from: 'person', text: message }]);
     setDraft('');
     execute({ text: message, language: lastReply?.language });
@@ -160,10 +184,11 @@ export function Chat() {
     ]);
   }
 
-  // The start of the newest entry, because a long answer must be read from its top
+  // The start of the newest entry, because a long answer must be read from its top. The
+  // list scrolls smoothly unless the person asked for less motion (motion-safe).
   useEffect(() => {
     latest.current?.scrollIntoView({ block: 'start' });
-  }, [entries.length, isPending]);
+  }, [entries.length, waiting]);
 
   const count = messageLength(draft);
   const failedStyle =
@@ -192,7 +217,7 @@ export function Chat() {
       {online ? null : (
         <p
           className={
-            'bg-ink text-surface flex items-center gap-2 px-4 py-2 text-[13px] leading-[18px] font-semibold'
+            'bg-ink text-surface animate-drop flex items-center gap-2 px-4 py-2 text-[13px] leading-[18px] font-semibold'
           }
           data-test={'chat-offline'}
           role={'status'}
@@ -204,7 +229,9 @@ export function Chat() {
 
       <div
         aria-label={t('history')}
-        className={'flex-1 overflow-y-auto overscroll-contain'}
+        className={
+          'flex-1 overflow-y-auto overscroll-contain motion-safe:scroll-smooth'
+        }
         role={'region'}
         tabIndex={0}
       >
@@ -224,7 +251,7 @@ export function Chat() {
                   className={'scroll-mt-4'}
                   key={index}
                   ref={
-                    index === entries.length - 1 && !isPending
+                    index === entries.length - 1 && !waiting
                       ? latest
                       : undefined
                   }
@@ -246,9 +273,9 @@ export function Chat() {
                 </li>
               ))}
 
-              {isPending ? (
+              {waiting ? (
                 <li className={'scroll-mt-4'} ref={latest}>
-                  <PendingReply label={t('pending')} />
+                  <PendingReply label={t('pending')} slowLabel={t('slow')} />
                 </li>
               ) : null}
             </ol>
@@ -263,12 +290,12 @@ export function Chat() {
         lang={
           failedStyle
             ? LANGUAGE_TAGS[failedStyle]
-            : lastReply && !isPending
+            : lastReply && !waiting
               ? LANGUAGE_TAGS[lastReply.language]
               : undefined
         }
       >
-        {isPending
+        {waiting
           ? t('pending')
           : failedStyle
             ? REPLIES[failedStyle].offline
@@ -287,6 +314,15 @@ export function Chat() {
           input.current?.focus();
         }}
       >
+        {lastEntry?.from === 'assistant' && !waiting ? (
+          <NextQuestions
+            key={entries.length}
+            label={t('next')}
+            onPick={send}
+            reply={lastEntry.reply}
+          />
+        ) : null}
+
         <div
           className={
             'border-line bg-surface-raised shadow-elev-2 focus-within:border-ring flex items-end gap-2 rounded-[22px] border py-1.5 pr-1.5 pl-4 focus-within:shadow-[0_0_0_1px_var(--ring),var(--elev-2)]'
@@ -324,11 +360,15 @@ export function Chat() {
 
           <button
             aria-label={t('send')}
-            className={
-              'bg-brand text-on-brand disabled:bg-surface-sunken disabled:text-ink-muted grid size-11 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed'
-            }
+            className={cn(
+              'bg-brand text-on-brand disabled:bg-surface-sunken disabled:text-ink-muted relative grid size-11 shrink-0 place-items-center rounded-full transition-[transform,background-color] duration-[120ms] active:scale-[.94] disabled:cursor-not-allowed',
+              // Grows in when there is something to send, spins while the reply comes
+              waiting
+                ? 'after:border-t-brand after:absolute after:inset-0.5 after:animate-spin after:rounded-full after:border-2 after:border-transparent'
+                : 'disabled:scale-90',
+            )}
             data-test={'chat-send'}
-            disabled={isPending || !draft.trim()}
+            disabled={waiting || !draft.trim()}
             type={'submit'}
           >
             <SendHorizontal
@@ -357,6 +397,7 @@ export function Chat() {
 
 function Welcome({ onPick }: { onPick: (text: string) => void }) {
   const t = useTranslations('askMu.chat');
+  const [greetings, setGreetings] = useState(0);
 
   return (
     <>
@@ -365,13 +406,22 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
           'bg-brand-band text-on-band flex flex-col items-center gap-2.5 rounded-b-[28px] px-6 pt-1 pb-7 text-center'
         }
       >
-        <span
+        <button
+          aria-label={t('doel')}
           className={
-            'bg-mascot-plate grid aspect-square w-[120px] place-items-center rounded-full'
+            'bg-mascot-plate grid aspect-square w-[120px] place-items-center rounded-full transition-transform duration-[120ms] active:scale-[.94]'
           }
+          data-test={'chat-doel'}
+          onClick={() => setGreetings((count) => count + 1)}
+          type={'button'}
         >
-          <DoelLottie className={'size-[104px]'} mood={'greet'} />
-        </span>
+          <DoelLottie
+            className={'size-[104px]'}
+            key={greetings}
+            mood={'greet'}
+            then={'idle'}
+          />
+        </button>
 
         <h1
           className={
@@ -400,12 +450,14 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
         </h2>
 
         <ul className={'flex flex-wrap gap-2'}>
-          {EXAMPLES.map(({ key, lang }) => (
-            <li className={'max-w-full'} key={key}>
+          {EXAMPLES.map(({ key, lang }, index) => (
+            <li
+              className={'animate-rise-slow max-w-full'}
+              key={key}
+              style={{ animationDelay: `${150 + index * 50}ms` }}
+            >
               <button
-                className={
-                  'border-line bg-surface-raised active:bg-brand-soft inline-flex min-h-9 max-w-full items-center rounded-full border px-3.5 text-left text-sm leading-5 font-medium transition-colors duration-[120ms]'
-                }
+                className={CHIP}
                 data-test={'chat-example'}
                 lang={lang}
                 onClick={() => onPick(t(`example.${key}`))}
@@ -421,6 +473,50 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
+const CHIP =
+  'border-line bg-surface-raised active:bg-brand-soft inline-flex min-h-9 max-w-full items-center rounded-full border px-3.5 text-left text-sm leading-5 font-medium transition-[transform,background-color] duration-[120ms] active:scale-[.97]';
+
+/** Two questions to ask next, from the topic just answered, in its language style. */
+function NextQuestions({
+  reply,
+  label,
+  onPick,
+}: {
+  reply: ChatReply;
+  label: string;
+  onPick: (text: string) => void;
+}) {
+  if (reply.next.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul
+      aria-label={label}
+      className={'flex [scrollbar-width:none] gap-2 overflow-x-auto pb-2'}
+      data-test={'chat-next'}
+      lang={LANGUAGE_TAGS[reply.language]}
+    >
+      {reply.next.map((question, index) => (
+        <li
+          className={'animate-rise-slow shrink-0'}
+          key={question}
+          style={{ animationDelay: `${450 + index * 70}ms` }}
+        >
+          <button
+            className={CHIP}
+            data-test={'chat-next-question'}
+            onClick={() => onPick(question)}
+            type={'button'}
+          >
+            {question}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PersonMessage({
   entry,
   style,
@@ -433,10 +529,10 @@ function PersonMessage({
   onRetry: () => void;
 }) {
   return (
-    <div className={'animate-rise flex flex-col items-end gap-2'}>
+    <div className={'flex flex-col items-end gap-2'}>
       <p
         className={
-          'bg-brand text-on-brand max-w-[85%] rounded-[22px] rounded-br-[6px] px-3.5 py-2.5 leading-[26px] wrap-anywhere whitespace-pre-line'
+          'bg-brand text-on-brand animate-send max-w-[85%] origin-bottom-right rounded-[22px] rounded-br-[6px] px-3.5 py-2.5 leading-[26px] wrap-anywhere whitespace-pre-line'
         }
         data-test={'chat-person'}
       >

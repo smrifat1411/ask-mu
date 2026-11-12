@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+
 import {
   Bell,
   Building2,
@@ -36,24 +38,33 @@ const CARD =
   'border-line bg-surface-raised shadow-elev-1 overflow-hidden rounded-[14px] border';
 
 const LINK =
-  'text-brand inline-flex min-h-9 items-center gap-1 text-[13px] leading-[18px] font-semibold';
+  'text-brand inline-flex min-h-9 items-center gap-1 text-[13px] leading-[18px] font-semibold transition-transform duration-[120ms] active:scale-[.94]';
+
+// Press feedback for a row or card that opens something
+const PRESS = 'transition-transform duration-[120ms] active:scale-[.97]';
+
+// Into a page from an answer: the page slides in (see shadcn-ui.css, view transitions)
+const FORWARD = ['nav-forward'];
 
 const BUBBLE =
   'bg-surface-raised shadow-elev-1 self-start rounded-[22px] rounded-bl-[6px] px-3.5 py-2.5 leading-[26px] wrap-anywhere';
 
 const ICON = { 'aria-hidden': true, strokeWidth: 1.75 } as const;
 
-/** Doel beside every reply: still, or the thinking loop while one is on its way. */
-function Avatar({ thinking = false }: { thinking?: boolean }) {
+/**
+ * Doel beside every reply, beside its first line: still, the thinking loop while one is on
+ * its way, or a shrug once when it is not sure.
+ */
+function Avatar({ mood }: { mood?: 'think' | 'empty' }) {
   return (
     <span
       aria-hidden
       className={
-        'bg-mascot-plate grid size-7 shrink-0 place-items-center overflow-hidden rounded-full'
+        'bg-mascot-plate animate-pop grid size-7 shrink-0 place-items-center overflow-hidden rounded-full'
       }
     >
-      {thinking ? (
-        <DoelLottie className={'size-7'} mood={'think'} />
+      {mood ? (
+        <DoelLottie className={'size-7'} mood={mood} />
       ) : (
         <DoelMark className={'size-[26px]'} />
       )}
@@ -61,19 +72,26 @@ function Avatar({ thinking = false }: { thinking?: boolean }) {
   );
 }
 
+/** A reply's parts rise in one after another, each from the motion tokens' 320 ms. */
+const STAGGER =
+  '[&>*]:animate-rise-slow [&>*:nth-child(2)]:[animation-delay:90ms] [&>*:nth-child(3)]:[animation-delay:180ms] [&>*:nth-child(n+4)]:[animation-delay:270ms]';
+
 function BotMessage({
-  thinking,
+  mood,
   children,
   ...props
 }: React.PropsWithChildren<
-  { thinking?: boolean } & React.ComponentProps<'div'>
+  { mood?: 'think' | 'empty' } & React.ComponentProps<'div'>
 >) {
   return (
-    <div className={'animate-rise flex items-end gap-2'} {...props}>
-      <Avatar thinking={thinking} />
+    <div className={'flex items-start gap-2'} {...props}>
+      <Avatar mood={mood} />
 
       <div
-        className={'flex max-w-[calc(100%-36px)] min-w-0 flex-1 flex-col gap-2'}
+        className={cn(
+          'flex max-w-[calc(100%-36px)] min-w-0 flex-1 flex-col gap-2',
+          STAGGER,
+        )}
       >
         {children}
       </div>
@@ -81,10 +99,31 @@ function BotMessage({
   );
 }
 
-export function PendingReply({ label }: { label: string }) {
+// A reply that takes this long gets a word, so the wait does not look like a hang
+const SLOW_MS = 4000;
+
+export function PendingReply({
+  label,
+  slowLabel,
+}: {
+  label: string;
+  slowLabel: string;
+}) {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <BotMessage data-test={'chat-pending'} thinking>
-      <div aria-label={label} className={BUBBLE} role={'img'}>
+    <BotMessage data-test={'chat-pending'} mood={'think'}>
+      <div
+        aria-label={slow ? slowLabel : label}
+        className={cn(BUBBLE, 'flex items-center gap-2.5')}
+        role={'img'}
+      >
         <span className={'inline-flex h-[26px] items-center gap-1'}>
           {[0, 150, 300].map((delay) => (
             <i
@@ -96,8 +135,42 @@ export function PendingReply({ label }: { label: string }) {
             />
           ))}
         </span>
+
+        {slow ? (
+          <span
+            className={
+              'text-ink-muted animate-rise-slow text-[13px] leading-[18px] font-medium'
+            }
+            data-test={'chat-slow'}
+          >
+            {slowLabel}
+          </span>
+        ) : null}
       </div>
     </BotMessage>
+  );
+}
+
+/**
+ * The words fade in one after another, all within about half a second, so a long reply is
+ * never held back. The live region reads the whole reply at once.
+ */
+function RevealText({ text }: { text: string }) {
+  const parts = text.split(/(\s+)/);
+  const step = Math.min(28, 960 / Math.max(1, parts.length));
+
+  return parts.map((part, index) =>
+    /^\s*$/.test(part) ? (
+      part
+    ) : (
+      <span
+        className={'animate-word'}
+        key={index}
+        style={{ animationDelay: `${Math.round((index / 2) * step)}ms` }}
+      >
+        {part}
+      </span>
+    ),
   );
 }
 
@@ -136,11 +209,15 @@ export function Reply({
     ...external.map((link) => <LinkRow key={link.href} link={link} />),
   ].filter(Boolean);
 
+  // Doel shrugs once at a reply that is not sure, in any of the three styles
+  const doubtful = reply.text === labels.unsure || reply.text === labels.notYet;
+
   return (
     <BotMessage
       data-language={reply.language}
       data-test={'chat-reply'}
       lang={LANGUAGE_TAGS[reply.language]}
+      mood={doubtful ? 'empty' : undefined}
     >
       {reply.count !== null ? (
         <CountCard reply={reply} />
@@ -165,7 +242,7 @@ export function Reply({
         </div>
       ) : reply.text ? (
         <p className={BUBBLE} data-test={'chat-text'}>
-          {reply.text}
+          <RevealText text={reply.text} />
         </p>
       ) : null}
 
@@ -185,6 +262,7 @@ export function Reply({
               data-test={'chat-link'}
               href={href}
               key={href}
+              transitionTypes={FORWARD}
             >
               <Bell {...ICON} className={'size-4'} />
               {label}
@@ -221,9 +299,10 @@ export function Reply({
 
           {reply.related.map((answer) => (
             <button
-              className={
-                'border-line active:bg-brand-soft flex min-h-12 items-center gap-3 border-t px-4 text-left text-[15px] leading-[22px] font-medium'
-              }
+              className={cn(
+                'border-line active:bg-brand-soft flex min-h-12 items-center gap-3 border-t px-4 text-left text-[15px] leading-[22px] font-medium',
+                PRESS,
+              )}
               data-test={'chat-related-row'}
               key={answer.key}
               lang={answer.lang}
@@ -291,14 +370,17 @@ function ListRow({
     </>
   );
 
-  const className = 'border-line flex min-h-14 items-center gap-3 px-4 py-2';
+  const className = cn(
+    'border-line flex min-h-14 items-center gap-3 px-4 py-2',
+    href !== undefined && cn('active:bg-brand-soft', PRESS),
+  );
 
   return (
     <li className={'border-line border-t first:border-t-0'} {...props}>
       {href === undefined ? (
         <div className={className}>{inner}</div>
       ) : href.startsWith('/') ? (
-        <Link className={className} href={href}>
+        <Link className={className} href={href} transitionTypes={FORWARD}>
           {inner}
         </Link>
       ) : (
@@ -350,7 +432,7 @@ function CountCard({ reply }: { reply: ChatReply }) {
           }
           data-test={'chat-number'}
         >
-          {reply.count}
+          <CountUp language={reply.language} value={reply.count!} />
         </span>
 
         <p className={'leading-[26px]'} data-test={'chat-text'}>
@@ -370,8 +452,9 @@ function CountCard({ reply }: { reply: ChatReply }) {
               data-test={'chat-link'}
               href={href}
               key={href}
+              transitionTypes={FORWARD}
             >
-              <Search {...ICON} className={'size-4'} />
+              <ChevronRight {...ICON} className={'size-4'} />
               {label}
             </Link>
           ))}
@@ -379,6 +462,58 @@ function CountCard({ reply }: { reply: ChatReply }) {
       ) : null}
     </article>
   );
+}
+
+const BANGLA_ZERO = 0x09e6;
+
+/**
+ * The count rolls up from zero in the reply's own digits, then rests on the server's text.
+ * Under reduced motion it shows the number at once.
+ */
+function CountUp({ value, language }: { value: string; language: Language }) {
+  const [shown, setShown] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const end = Number(
+      value.replace(/[০-৯]/g, (digit) =>
+        String(digit.charCodeAt(0) - BANGLA_ZERO),
+      ),
+    );
+
+    if (!Number.isFinite(end)) {
+      return;
+    }
+
+    const format = new Intl.NumberFormat(
+      language === 'bangla' ? 'bn-BD' : 'en-GB',
+    );
+    const start = performance.now();
+    let frame = 0;
+
+    const tick = (now: number) => {
+      const done = Math.min(1, (now - start) / 600);
+
+      setShown(
+        done < 1
+          ? format.format(Math.round(end * (1 - (1 - done) ** 3)))
+          : null,
+      );
+
+      if (done < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    frame = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frame);
+  }, [value, language]);
+
+  return shown ?? value;
 }
 
 export function TrustBadge({
@@ -418,11 +553,13 @@ function NoticeCard({
 }) {
   return (
     <Link
-      className={
-        'border-line bg-surface-raised active:bg-brand-soft grid grid-cols-[40px_1fr] gap-3 rounded-[14px] border px-3 py-2.5'
-      }
+      className={cn(
+        'border-line bg-surface-raised active:bg-brand-soft grid grid-cols-[40px_1fr] gap-3 rounded-[14px] border px-3 py-2.5',
+        PRESS,
+      )}
       data-test={'chat-notice'}
       href={`${pathsConfig.app.notices}/${notice.id}`}
+      transitionTypes={FORWARD}
     >
       <span
         className={
@@ -548,6 +685,20 @@ function AnswerCard({
           'border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 py-2'
         }
       >
+        {answer.page ? (
+          <Link
+            className={LINK}
+            data-test={'chat-open-page'}
+            href={answer.page}
+            transitionTypes={FORWARD}
+          >
+            <ChevronRight {...ICON} className={'size-4'} />
+            {answer.page === pathsConfig.app.admission
+              ? labels.openAdmission
+              : labels.openServices}
+          </Link>
+        ) : null}
+
         {answer.sourceUrl ? (
           <a
             className={LINK}

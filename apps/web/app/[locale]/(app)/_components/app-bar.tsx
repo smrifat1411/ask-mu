@@ -4,6 +4,9 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@kit/i18n/navigation';
 import { cn } from '@kit/ui/utils';
 
+// Out of a page, back to the level above: the page slides away (shadcn-ui.css)
+const BACK = ['nav-back'];
+
 /**
  * The bar at the top of every screen. `band` is the navy one, for Chat only; there the title
  * is the brand, not a heading, so the screen's own welcome stays its one h1. A screen one
@@ -42,6 +45,7 @@ export function AppBar({
             backBelowLaptop && 'lg:hidden',
           )}
           href={backHref}
+          transitionTypes={BACK}
         >
           <ArrowLeft aria-hidden className={'size-5'} strokeWidth={1.75} />
         </Link>

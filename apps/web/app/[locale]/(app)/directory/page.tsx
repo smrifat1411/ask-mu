@@ -2,6 +2,8 @@ import { getTranslations } from 'next-intl/server';
 
 import { Trans } from '@kit/ui/trans';
 
+import pathsConfig from '~/config/paths.config';
+
 import { AppPage } from '../_components/app-page';
 import { parseContentParams } from '../admission/_lib/content-params';
 import {
@@ -25,6 +27,7 @@ async function DirectoryPage({
 
   return (
     <AppPage
+      backHref={pathsConfig.app.chat}
       description={<Trans i18nKey={'askMu.directory.tagline'} />}
       title={<Trans i18nKey={'askMu.directory.title'} />}
     >

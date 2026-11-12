@@ -2,6 +2,7 @@ import { Viewport } from 'next';
 
 import { getTranslations } from 'next-intl/server';
 
+import { PageMotion } from '../_components/page-motion';
 import { Chat } from './_components/chat';
 
 export const generateMetadata = async () => {
@@ -14,5 +15,9 @@ export const generateMetadata = async () => {
 export const viewport: Viewport = { interactiveWidget: 'resizes-content' };
 
 export default function ChatPage() {
-  return <Chat />;
+  return (
+    <PageMotion>
+      <Chat />
+    </PageMotion>
+  );
 }

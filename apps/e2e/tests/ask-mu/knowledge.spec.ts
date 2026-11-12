@@ -126,18 +126,24 @@ test.describe('Knowledge screens', () => {
       }
     });
 
-    test('the nav reaches each section, and marks the one open', async ({
+    test('the bar is Chat, Notices and Account, and a page from chat leads back to it', async ({
       page,
     }) => {
-      await page.goto('/notices');
-
       const top = page.getByRole('navigation', { name: 'Main' }).first();
 
-      await top.getByRole('link', { name: 'Directory' }).click();
-      await page.waitForURL('**/directory');
-      await expect(
-        top.getByRole('link', { name: 'Directory' }),
-      ).toHaveAttribute('aria-current', 'page');
+      for (const path of ['/admission', '/services', '/directory']) {
+        await page.goto(path);
+
+        await expect(top.locator('a[data-test^="nav-"]')).toHaveCount(3);
+        // Opened from chat answers, so they belong to Chat
+        await expect(top.getByTestId('nav-chat')).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+      }
+
+      await page.getByRole('link', { name: 'Back' }).click();
+      await page.waitForURL('**/chat');
     });
 
     test('an approved row shows its text, office, contact, source and date', async ({
@@ -349,7 +355,7 @@ test.describe('Knowledge screens', () => {
       await expect(page.getByTestId('directory-no-match')).toBeVisible();
     });
 
-    test('the bottom bar holds five items at 360 px, and nothing overflows', async ({
+    test('the bottom bar holds three items at 360 px, and nothing overflows', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 360, height: 740 });
@@ -389,7 +395,7 @@ test.describe('Knowledge screens', () => {
         });
       });
 
-      expect(labels).toHaveLength(5);
+      expect(labels).toHaveLength(3);
 
       for (const { cell, label } of labels) {
         expect(label).toBeLessThan(cell);

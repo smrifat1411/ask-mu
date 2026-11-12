@@ -14,6 +14,7 @@ import {
   ChatLink,
   ChatReply,
   LANGUAGE_TAGS,
+  NEXT,
   REPLIES,
   emptyReply,
 } from '../replies';
@@ -34,6 +35,18 @@ const SEARCH_THRESHOLD = 0.6;
 // the reply still answers and does not stop to ask.
 const RELATED_MARGIN = 0.05;
 const RELATED_SHOWN = 2;
+
+// A "not sure" reply offers rows from here up, closed, never as the answer. The held-out
+// path of measure_content.py stays at least 99% right from 0.54. Below it the rows were
+// noise on 2026-11-12: "amar biye kobe?" put the cafeteria at 0.42, and the Banglish
+// "kalke versity khula?" put guest rooms first at 0.43, above the calendar rows.
+const SUGGEST_FLOOR = 0.54;
+
+// The page that lists every row of a kind, for an answer's "Open" link
+const KIND_PAGES: Partial<Record<ContentRow['kind'], string>> = {
+  admission: pathsConfig.app.admission,
+  service: pathsConfig.app.services,
+};
 
 const GENERAL_CONTACT = 'contact-general';
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
@@ -188,6 +201,7 @@ async function toAnswer(
     needsReview: row.needs_review,
     // A directory row carries its contact in the text
     contact: row.kind === 'directory' ? null : row.contact,
+    page: KIND_PAGES[row.kind] ?? null,
   };
 
   if (language !== 'banglish' || !inBangla) {
@@ -227,19 +241,19 @@ async function answerFromRows(
   };
 }
 
-async function searchContent(message: RoutedMessage) {
+async function findRows(text: string, topic: string | null) {
   const { vector } = await askModel<{ vector: number[] }>('/embed', {
-    text: message.text,
+    text,
     kind: 'query',
   });
 
   const { data, error } = await getSupabaseServerAdminClient()
     .rpc('ask_mu_search_content', {
       p_vector: JSON.stringify(vector),
-      p_topic: message.topic,
+      p_topic: topic ?? undefined,
       p_limit: 1 + RELATED_SHOWN,
       // A department the message names lifts the rows that name it (CSE, BBA, ...)
-      p_query: message.text,
+      p_query: text,
     })
     .abortSignal(databaseTimeout());
 
@@ -247,12 +261,30 @@ async function searchContent(message: RoutedMessage) {
     throw new Error(`Content search failed: ${error.code}`);
   }
 
+  return data;
+}
+
+/** Not sure, with the office contact and any rows close enough to offer. */
+async function unsure(message: Message, rows: ContentRow[]) {
+  const reply = await withContact(message, REPLIES[message.language].unsure);
+  const close = rows.filter(({ score }) => score >= SUGGEST_FLOOR);
+
+  return close.length > 0
+    ? {
+        ...reply,
+        related: (await answerFromRows(close, message.language)).answers,
+      }
+    : reply;
+}
+
+async function searchContent(message: RoutedMessage) {
+  const data = await findRows(message.text, message.topic);
   const [best, ...others] = data;
 
   if (!best || best.score < SEARCH_THRESHOLD) {
     logUnanswered(message, 'no_match');
 
-    return withContact(message, REPLIES[message.language].unsure);
+    return unsure(message, data);
   }
 
   const close = others.filter(
@@ -294,12 +326,45 @@ async function searchDirectory(message: RoutedMessage) {
   }
 
   const tied = data.filter(({ score }) => score === data[0]!.score);
+  const more = tied.length > DIRECTORY_SHOWN;
 
   return answerFromRows(
     tied.slice(0, DIRECTORY_SHOWN),
     message.language,
-    tied.length > DIRECTORY_SHOWN ? [directory] : [],
+    more
+      ? [
+          {
+            href: await directoryHref(message.text),
+            label: labels.fullList,
+          },
+        ]
+      : [],
   );
+}
+
+/**
+ * The Directory, searched for the department the message names, so "See the full list"
+ * opens exactly that list. Only the department's name goes in the link, never the
+ * message, because URLs reach the logs.
+ */
+async function directoryHref(text: string) {
+  const department = (await departmentsIn(text))[0];
+
+  return department
+    ? `${pathsConfig.app.directory}?q=${encodeURIComponent(department)}`
+    : pathsConfig.app.directory;
+}
+
+async function departmentsIn(text: string) {
+  const { data, error } = await getSupabaseServerAdminClient()
+    .rpc('ask_mu_departments_in', { p_text: text })
+    .abortSignal(databaseTimeout());
+
+  if (error) {
+    throw new Error(`Department lookup failed: ${error.code}`);
+  }
+
+  return data;
 }
 
 /**
@@ -310,16 +375,7 @@ async function searchDirectory(message: RoutedMessage) {
 async function countTeachers(message: RoutedMessage) {
   const admin = getSupabaseServerAdminClient();
   const labels = REPLIES[message.language];
-
-  const { data: named, error: namedError } = await admin
-    .rpc('ask_mu_departments_in', { p_text: message.text })
-    .abortSignal(databaseTimeout());
-
-  if (namedError) {
-    throw new Error(`Department lookup failed: ${namedError.code}`);
-  }
-
-  const department = named[0];
+  const department = (await departmentsIn(message.text))[0];
 
   let query = admin
     .from('content')
@@ -356,7 +412,14 @@ async function countTeachers(message: RoutedMessage) {
 
   return {
     ...emptyReply(message.language, text),
-    links: [{ href: pathsConfig.app.directory, label: labels.directory }],
+    links: [
+      {
+        href: department
+          ? `${pathsConfig.app.directory}?q=${encodeURIComponent(department)}`
+          : pathsConfig.app.directory,
+        label: labels.seeAll.replace('{count}', number),
+      },
+    ],
     count: number,
   };
 }
@@ -462,7 +525,7 @@ async function route(message: RoutedMessage, confident: boolean) {
   if (!confident) {
     logUnanswered(message, 'low_confidence');
 
-    return withContact(message, labels.unsure);
+    return unsure(message, await findRows(message.text, null));
   }
 
   if (topic === 'find_teacher' && COUNT_WORDS.test(message.text)) {
@@ -549,7 +612,17 @@ export async function answerMessage(
   };
 
   try {
-    return await route(message, understood.confident);
+    const reply = await route(message, understood.confident);
+    const asked = text.trim().toLowerCase();
+    const next = NEXT[reply.count === null ? message.topic : 'count'];
+
+    return {
+      ...reply,
+      // Never the question just asked, in whatever words it came
+      next: (next?.[message.language] ?? []).filter(
+        (question) => question.toLowerCase() !== asked,
+      ),
+    };
   } catch (error) {
     console.error('Chat search failed:', (error as Error).message);
 

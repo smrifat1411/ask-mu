@@ -10,6 +10,8 @@ export type ChatAnswer = {
   reviewed: string;
   needsReview: boolean;
   contact: string | null;
+  // The page that lists every row of this kind (Admission or Services), or none
+  page: string | null;
 };
 
 export type ChatNotice = {
@@ -39,6 +41,8 @@ export type ChatReply = {
   count: string | null;
   // Part of the system is down, so the reply shows that state, not an answer
   down: boolean;
+  // Questions to ask next, in the reply's style
+  next: string[];
 };
 
 export const LANGUAGE_TAGS: Record<Language, string> = {
@@ -98,6 +102,10 @@ export const REPLIES = {
     services: 'Services',
     directory: 'Directory',
     notices: 'Notices',
+    seeAll: 'See all {count} teachers',
+    fullList: 'See the full list',
+    openAdmission: 'Open Admission',
+    openServices: 'Open Services',
   },
   bangla: {
     greeting:
@@ -140,6 +148,10 @@ export const REPLIES = {
     services: 'সেবা',
     directory: 'ডিরেক্টরি',
     notices: 'নোটিশ',
+    seeAll: '{count} জন শিক্ষকের সবাইকে দেখুন',
+    fullList: 'পুরো তালিকা দেখুন',
+    openAdmission: 'ভর্তির পেজ খুলুন',
+    openServices: 'সেবার পেজ খুলুন',
   },
   banglish: {
     greeting:
@@ -187,8 +199,108 @@ export const REPLIES = {
     services: 'Service',
     directory: 'Directory',
     notices: 'Notice',
+    seeAll: '{count} jon teacher-er shobaike dekhun',
+    fullList: 'Puro list dekhun',
+    openAdmission: 'Admission page khulun',
+    openServices: 'Service page khulun',
   },
 } satisfies Record<Language, Record<string, string>>;
+
+type Next = Record<Language, [string, string]>;
+
+// Each question, in the three styles, checked on the real content (2026-11-12): it reaches
+// its topic with confidence and its best row scores at least 0.6, so a chip never leads to
+// "not sure". Check again after the content or the models change.
+const Q = {
+  scholarship: ['Merit scholarships?', 'মেধা বৃত্তি কত?', 'scholarship koto?'],
+  apply: [
+    'How do I apply for admission?',
+    'ভর্তির আবেদন কীভাবে করব?',
+    'admission apply kivabe korbo?',
+  ],
+  deadline: [
+    'When is the admission deadline?',
+    'ভর্তির শেষ তারিখ কবে?',
+    'admission deadline kobe?',
+  ],
+  eligibility: [
+    'Admission eligibility?',
+    'ভর্তির যোগ্যতা কী?',
+    'admission eligibility ki?',
+  ],
+  fees: [
+    'What are the undergraduate tuition fees?',
+    'সিএসই-র ফি কত?',
+    'undergraduate tuition fee koto?',
+  ],
+  certificate: [
+    'How do I get my certificate?',
+    'সার্টিফিকেট কীভাবে তুলব?',
+    'certificate kivabe tulbo?',
+  ],
+  transcript: [
+    'Transcript fees?',
+    'ট্রান্সক্রিপ্টের ফি কত?',
+    'transcript fee koto?',
+  ],
+  oneStop: [
+    'What is One Stop Service?',
+    'ওয়ান স্টপ সার্ভিস কী?',
+    'one stop service ki?',
+  ],
+  library: [
+    'library membership?',
+    'লাইব্রেরি কখন খোলা থাকে?',
+    'library membership?',
+  ],
+  career: ['Career services?', 'ক্যারিয়ার সেবা কী?', 'career service ki?'],
+  notices: [
+    'Show the latest notices',
+    'সর্বশেষ নোটিশ দেখাও',
+    'latest notice dekhao',
+  ],
+  holidays: ['Holidays this term?', 'এই টার্মের ছুটি কবে?', 'puja-r chuti kobe?'],
+  teachers: [
+    'How many CSE teachers?',
+    'সিএসই-তে কয়জন শিক্ষক?',
+    'cse te koyjon teacher',
+  ],
+  faculty: [
+    'Who are the CSE teachers?',
+    'সিএসই-র শিক্ষক কারা?',
+    'cse faculty list?',
+  ],
+} satisfies Record<string, [string, string, string]>;
+
+function next(first: keyof typeof Q, second: keyof typeof Q): Next {
+  return {
+    english: [Q[first][0], Q[second][0]],
+    bangla: [Q[first][1], Q[second][1]],
+    banglish: [Q[first][2], Q[second][2]],
+  };
+}
+
+/** Two questions to offer after a reply, by its topic, never the one just asked. */
+export const NEXT: Record<string, Next> = {
+  fees: next('scholarship', 'apply'),
+  scholarship: next('fees', 'eligibility'),
+  programmes: next('eligibility', 'fees'),
+  eligibility: next('apply', 'deadline'),
+  admission_steps: next('deadline', 'eligibility'),
+  admission_deadline: next('apply', 'fees'),
+  transcript: next('certificate', 'oneStop'),
+  certificate: next('transcript', 'oneStop'),
+  one_stop: next('transcript', 'certificate'),
+  library: next('oneStop', 'career'),
+  career: next('library', 'oneStop'),
+  academic_calendar: next('notices', 'deadline'),
+  latest_notice: next('holidays', 'deadline'),
+  notice_search: next('holidays', 'deadline'),
+  find_teacher: next('teachers', 'notices'),
+  find_office: next('teachers', 'notices'),
+  // A count reply: find_teacher asked how many
+  count: next('faculty', 'notices'),
+};
 
 export function emptyReply(language: Language, text: string | null): ChatReply {
   return {
@@ -202,6 +314,7 @@ export function emptyReply(language: Language, text: string | null): ChatReply {
     links: [],
     count: null,
     down: false,
+    next: [],
   };
 }
 

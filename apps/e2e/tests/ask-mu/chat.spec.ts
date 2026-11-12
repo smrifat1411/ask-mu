@@ -375,6 +375,10 @@ test.describe('Ask MU chat', () => {
     await expect(reply).toHaveAttribute('data-language', 'banglish');
     await expect(reply.getByTestId('chat-contact')).toHaveText(FEES.contact);
 
+    // 0.55 is under the 0.60 answer threshold and over the 0.54 floor, so the row is
+    // offered closed, as a suggestion, not given as the answer
+    await expect(reply.getByTestId('chat-related-row')).toHaveCount(1);
+
     await expect.poll(() => unanswered(BELOW_THRESHOLD)).toHaveLength(1);
 
     const [row] = await unanswered(BELOW_THRESHOLD);
@@ -511,13 +515,61 @@ test.describe('Ask MU chat', () => {
 
     await expect(english).toContainText(/The Directory lists \d+ teachers\./);
     await expect(english.getByTestId('chat-answer')).toHaveCount(0);
-    await expect(
-      english.getByRole('link', { name: 'Directory' }),
-    ).toHaveAttribute('href', '/directory');
+
+    // The full list opens as its own page, with Chat still marked and a way back
+    const all = english.getByRole('link', { name: /See all \d+ teachers/ });
+
+    await expect(all).toHaveAttribute('href', '/directory');
+    await all.click();
+    await page.waitForURL('**/directory');
+    await expect(page.getByTestId('nav-chat')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.getByRole('link', { name: 'Back' }).click();
+    await page.waitForURL('**/chat');
 
     await expect(await ask(page, 'kotojon teacher ache total?')).toContainText(
       /Directory-te mot \d+ jon teacher-er tottho ache\./,
     );
+  });
+
+  test('an answer offers two questions to ask next, in its style, one tap each', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const next = page.getByTestId('chat-next-question');
+
+    await ask(page, 'What are the undergraduate tuition fees?');
+    await expect(next).toHaveText([
+      'Merit scholarships?',
+      'How do I apply for admission?',
+    ]);
+
+    await ask(page, 'স্নাতক টিউশন ফি কত?');
+    await expect(next.first()).toHaveText('মেধা বৃত্তি কত?');
+
+    const replies = page.getByTestId('chat-reply');
+    const before = await replies.count();
+
+    await next.first().click();
+    await expect(page.getByTestId('chat-person').last()).toHaveText(
+      'মেধা বৃত্তি কত?',
+    );
+    await expect(replies).toHaveCount(before + 1);
+  });
+
+  test('an answer opens the page that lists every row of its kind', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const reply = await ask(page, 'What are the undergraduate tuition fees?');
+
+    await reply.getByTestId('chat-open-page').click();
+    await page.waitForURL('**/admission');
+    await expect(page.locator('main h1')).toBeVisible();
   });
 
   test('notices come from the Hub with links and dates', async ({ page }) => {

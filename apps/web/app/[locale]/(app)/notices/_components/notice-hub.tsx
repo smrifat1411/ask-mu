@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { cn } from '@kit/ui/utils';
 
 import { AppBar } from '../../_components/app-bar';
+import { PageMotion } from '../../_components/page-motion';
 import { TAGLINE } from '../../_components/ui';
 import { NoticeFilters, noticesHref } from '../_lib/notice-filters';
 import {
@@ -32,7 +33,7 @@ export async function NoticeHub({
   const t = await getTranslations('askMu.notices');
 
   return (
-    <>
+    <PageMotion>
       <AppBar
         backBelowLaptop
         backHref={notice ? noticesHref(filters) : undefined}
@@ -82,7 +83,7 @@ export async function NoticeHub({
           )}
         </div>
       </div>
-    </>
+    </PageMotion>
   );
 }
 

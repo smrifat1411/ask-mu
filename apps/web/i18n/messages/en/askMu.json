@@ -135,7 +135,10 @@
       "transcript": "ট্রান্সক্রিপ্টের ফি কত?"
     },
     "retry": "Try again",
-    "offline": "You are offline. Messages will not send."
+    "offline": "You are offline. Messages will not send.",
+    "slow": "Still looking…",
+    "next": "Ask next",
+    "doel": "Doel, the Ask MU bird. Tap to say hello."
   },
   "notices": {
     "title": "Notices",

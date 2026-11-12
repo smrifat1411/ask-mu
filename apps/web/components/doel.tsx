@@ -23,7 +23,14 @@ const Player = dynamic(
 );
 
 // Each animation's still frame for reduced motion, from design/doel_lottie.py
-const REST_FRAME = { greet: 0, think: 24, empty: 0, success: 26, offline: 20 };
+const REST_FRAME = {
+  greet: 0,
+  think: 24,
+  empty: 0,
+  success: 26,
+  offline: 20,
+  idle: 0,
+};
 
 const LOOPS: Record<DoelMood, { loop: boolean; loopCount?: number }> = {
   greet: { loop: false },
@@ -31,6 +38,7 @@ const LOOPS: Record<DoelMood, { loop: boolean; loopCount?: number }> = {
   empty: { loop: false },
   success: { loop: false },
   offline: { loop: true, loopCount: 3 },
+  idle: { loop: true },
 };
 
 export type DoelMood = keyof typeof REST_FRAME;
@@ -56,6 +64,20 @@ function loadFile(mood: DoelMood) {
   }
 
   return file;
+}
+
+/**
+ * Fetches the renderer and these animations ahead, so the first message's thinking Doel
+ * plays at once: fetched on demand, the reply often arrived before the animation did.
+ */
+export function preloadDoel(moods: DoelMood[]) {
+  void import('@lottiefiles/dotlottie-react').then((module) =>
+    module.setWasmUrl(WASM_URL),
+  );
+
+  for (const mood of moods) {
+    loadFile(mood).catch(() => undefined);
+  }
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -130,14 +152,17 @@ export function DoelMark({ className }: { className?: string }) {
 }
 
 /**
- * One of Doel's five animations. The still mark shows until the player has loaded, and
- * under reduced motion the animation holds its rest frame instead of playing.
+ * One of Doel's animations. The still mark shows until the player has loaded, and under
+ * reduced motion the animation holds its rest frame instead of playing. `then` follows a
+ * one-time animation, so the greeting settles into idle instead of freezing.
  */
 export function DoelLottie({
   mood,
+  then,
   className,
 }: {
   mood: DoelMood;
+  then?: DoelMood;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -169,15 +194,31 @@ export function DoelLottie({
         <Player
           autoplay={!reduced}
           className={'size-full'}
-          dotLottieRefCallback={(player) =>
+          dotLottieRefCallback={(player) => {
             player?.addEventListener('load', () => {
               if (reduced) {
                 player.setFrame(REST_FRAME[mood]);
               }
 
               setLoaded(true);
-            })
-          }
+            });
+
+            // The same canvas loads the next animation, so nothing flashes between them;
+            // both start and end on the rest pose
+            if (then && !reduced) {
+              player?.addEventListener('complete', () =>
+                loadFile(then)
+                  .then((file) =>
+                    player.load({
+                      data: file.slice(0),
+                      autoplay: true,
+                      ...LOOPS[then],
+                    }),
+                  )
+                  .catch(() => undefined),
+              );
+            }
+          }}
           data={data}
           {...LOOPS[mood]}
         />

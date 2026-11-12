@@ -1,4 +1,5 @@
 import { AppBar } from './app-bar';
+import { PageMotion } from './page-motion';
 
 /** A screen with the plain app bar: its title on top, the content in one column below. */
 export function AppPage({
@@ -16,7 +17,7 @@ export function AppPage({
   tabs?: React.ReactNode;
 }>) {
   return (
-    <>
+    <PageMotion>
       <AppBar backHref={backHref} title={title}>
         {actions}
       </AppBar>
@@ -36,6 +37,6 @@ export function AppPage({
 
         {children}
       </div>
-    </>
+    </PageMotion>
   );
 }

@@ -30,6 +30,7 @@ async function AdmissionPage({
 }) {
   return (
     <AppPage
+      backHref={pathsConfig.app.chat}
       description={<Trans i18nKey={'askMu.admission.tagline'} />}
       tabs={<AdmissionTabs current={'admission'} />}
       title={<Trans i18nKey={'askMu.nav.admission'} />}

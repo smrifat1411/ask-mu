@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Bell, GraduationCap, MessageCircle, Search, User } from 'lucide-react';
+import { Bell, MessageCircle, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Link, usePathname } from '@kit/i18n/navigation';
@@ -11,12 +11,18 @@ import { cn } from '@kit/ui/utils';
 import { DoelMark } from '~/components/doel';
 import pathsConfig from '~/config/paths.config';
 
-// Services is a tab of Admission, and every role tool opens from Account
+// Chat first (owner, 2026-11-12): Admission, Services and the Directory open from chat
+// answers, so they belong to Chat. Every role tool opens from Account.
 const SECTIONS = [
   {
     key: 'chat',
     href: pathsConfig.app.chat,
-    paths: [pathsConfig.app.chat],
+    paths: [
+      pathsConfig.app.chat,
+      pathsConfig.app.admission,
+      pathsConfig.app.services,
+      pathsConfig.app.directory,
+    ],
     Icon: MessageCircle,
   },
   {
@@ -24,18 +30,6 @@ const SECTIONS = [
     href: pathsConfig.app.notices,
     paths: [pathsConfig.app.notices],
     Icon: Bell,
-  },
-  {
-    key: 'admission',
-    href: pathsConfig.app.admission,
-    paths: [pathsConfig.app.admission, pathsConfig.app.services],
-    Icon: GraduationCap,
-  },
-  {
-    key: 'directory',
-    href: pathsConfig.app.directory,
-    paths: [pathsConfig.app.directory],
-    Icon: Search,
   },
   {
     key: 'account',
@@ -87,7 +81,7 @@ function useCurrent() {
   )?.key;
 }
 
-/** Five tabs at the foot of a phone; at md and up the same list becomes a left rail. */
+/** Three tabs at the foot of a phone; at md and up the same list becomes a left rail. */
 export function AppNav({ newestNotice }: { newestNotice: string | null }) {
   const t = useTranslations('askMu.nav');
   const current = useCurrent();
@@ -98,7 +92,7 @@ export function AppNav({ newestNotice }: { newestNotice: string | null }) {
       aria-label={t('main')}
       className={cn(
         'bg-surface-raised border-line z-30',
-        'fixed inset-x-0 bottom-0 grid grid-cols-5 border-t px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]',
+        'fixed inset-x-0 bottom-0 grid grid-cols-3 border-t px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]',
         'md:sticky md:top-0 md:flex md:h-dvh md:w-[232px] md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:px-3 md:py-4',
       )}
     >
@@ -125,7 +119,7 @@ export function AppNav({ newestNotice }: { newestNotice: string | null }) {
           <Link
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] leading-[14px] font-semibold tracking-[0.02em]',
+              'flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] leading-[14px] font-semibold tracking-[0.02em] transition-transform duration-[120ms] active:scale-[.94]',
               'md:min-h-11 md:flex-row md:justify-start md:gap-2.5 md:px-1.5 md:text-sm md:leading-5 md:tracking-normal',
               active ? 'text-ink' : 'text-ink-muted',
             )}
