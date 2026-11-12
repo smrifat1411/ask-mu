@@ -15,6 +15,7 @@
     "./middleware-client": "./src/clients/middleware-client.ts",
     "./browser-client": "./src/clients/browser-client.ts",
     "./require-user": "./src/require-user.ts",
+    "./get-supabase-client-keys": "./src/get-supabase-client-keys.ts",
     "./hooks/*": "./src/hooks/*.ts",
     "./database": "./src/database.types.ts",
     "./auth": "./src/auth.ts",

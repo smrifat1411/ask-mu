@@ -232,6 +232,87 @@ test.describe('Review queue and admin pages', () => {
       .toBe('fees');
   });
 
+  test('admin adds a user and gives them a new password', async ({
+    browser,
+  }) => {
+    const boss = await signInAs(browser, { role: 'admin', status: 'approved' });
+    const email = `${TAG}-added@makerkit.dev`;
+    const sheet = boss.page.getByTestId('user-add-sheet');
+
+    // Signs in on a fresh page and tells whether it worked
+    const signsIn = async (password: string) => {
+      const page = await (await browser.newContext()).newPage();
+      const account = new AccountsPageObject(page);
+
+      await page.goto('/auth/sign-in');
+      await account.auth.signIn({ email, password });
+      await page.waitForURL(/\/home/, { timeout: 5000 }).catch(() => null);
+
+      const signedIn = page.url().includes('/home');
+      await page.context().close();
+
+      return signedIn;
+    };
+
+    let first = '';
+
+    await test.step('the account is made and its password shown once', async () => {
+      await boss.page.goto('/home/admin/users');
+      await boss.page.getByTestId('user-add').click();
+      await sheet.getByTestId('user-add-email').fill(email);
+      await sheet.getByTestId('user-add-submit').click();
+      await expect(sheet.getByTestId('user-added')).toContainText(email);
+
+      first = await sheet.getByTestId('one-time-password').inputValue();
+      expect(first).toHaveLength(16);
+      expect(await signsIn(first)).toBe(true);
+    });
+
+    await test.step('the same email twice is refused', async () => {
+      await boss.page.reload();
+      await boss.page.getByTestId('user-add').click();
+      await sheet.getByTestId('user-add-email').fill(email.toUpperCase());
+      await sheet.getByTestId('user-add-submit').click();
+      await expect(sheet.getByTestId('user-add-error')).toContainText(
+        'already exists',
+      );
+    });
+
+    await test.step('a new password replaces the old one', async () => {
+      await boss.page.goto(`/home/admin/users?q=${email}`);
+      const user = boss.page.getByTestId('user-row');
+
+      await user.getByTestId('user-open').click();
+      await user.getByTestId('user-new-password').click();
+
+      const second = await user.getByTestId('one-time-password').inputValue();
+
+      expect(second).not.toBe(first);
+      expect(await signsIn(first)).toBe(false);
+      expect(await signsIn(second)).toBe(true);
+    });
+
+    await test.step('the audit log names both, never the password', async () => {
+      await boss.page.goto('/home/admin/audit');
+      const rows = boss.page.getByTestId('audit-row');
+
+      await expect(
+        rows.filter({ hasText: 'auth.create_user' }).filter({ hasText: email }),
+      ).toBeVisible();
+      await expect(
+        rows.filter({ hasText: 'auth.set_password' }),
+      ).not.toHaveCount(0);
+      await expect(rows.filter({ hasText: first })).toHaveCount(0);
+    });
+
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const added = data.users.find((user) => user.email === email);
+
+    if (added) {
+      await admin.auth.admin.deleteUser(added.id);
+    }
+  });
+
   test('only an admin reaches the admin pages', async ({ browser }) => {
     const staff = await signInAs(browser, {
       role: 'staff',

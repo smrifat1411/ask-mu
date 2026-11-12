@@ -7,7 +7,10 @@ import { usePersonalAccountData } from '../../hooks/use-personal-account-data';
 import { AccountDangerZone } from './account-danger-zone';
 import { UpdateAccountDetailsFormContainer } from './update-account-details-form-container';
 
-export function PersonalAccountSettingsContainer(props: { userId: string }) {
+// Children sit between the name card and the danger zone (the password card)
+export function PersonalAccountSettingsContainer(
+  props: React.PropsWithChildren<{ userId: string }>,
+) {
   const user = usePersonalAccountData(props.userId);
 
   if (!user.data || user.isPending) {
@@ -38,6 +41,8 @@ export function PersonalAccountSettingsContainer(props: { userId: string }) {
 
         <UpdateAccountDetailsFormContainer user={user.data} />
       </section>
+
+      {props.children}
 
       <AccountDangerZone />
     </div>

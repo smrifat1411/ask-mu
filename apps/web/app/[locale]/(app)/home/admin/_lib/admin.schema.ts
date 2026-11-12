@@ -14,6 +14,16 @@ export const UpdateUserSchema = z.object({
   office: z.string().trim().max(200),
 });
 
+// Accounts the admin makes while sign-in is email and password; the password is made
+// on the server and shown once
+export const CreateUserSchema = z.object({
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
+});
+
+export const SetPasswordSchema = z.object({
+  accountId: z.uuid(),
+});
+
 // The 30 topics of the AI spec, the same list as the database check
 export const TOPICS = [
   'routine_today',

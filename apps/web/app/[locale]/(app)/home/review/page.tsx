@@ -207,20 +207,28 @@ async function ReviewPage({
             label={t('review.kindLabel')}
           />
 
-          <p className={HINT} data-test={'review-count'}>
-            {t('review.count', { count: queue.total })}
-          </p>
-
           {queue.rows.length ? (
-            <ul className={LIST}>
-              {queue.rows.map((row) => (
-                <ContentReviewCard
-                  key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
-                  row={row}
-                />
-              ))}
-            </ul>
-          ) : null}
+            <>
+              <p className={HINT} data-test={'review-count'}>
+                {t('review.count', { count: queue.total })}
+              </p>
+
+              <ul className={LIST}>
+                {queue.rows.map((row) => (
+                  <ContentReviewCard
+                    key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
+                    row={row}
+                  />
+                ))}
+              </ul>
+            </>
+          ) : (
+            <EmptyState
+              data-test={'review-answers-empty'}
+              text={t('review.answersEmptyText')}
+              title={t('review.answersEmpty')}
+            />
+          )}
 
           {pages > 1 ? (
             <nav

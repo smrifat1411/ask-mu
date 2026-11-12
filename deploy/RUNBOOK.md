@@ -72,7 +72,7 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
    Notices arrive by themselves within 15 minutes. Content rows start as drafts: nothing is public until an admin approves it.
 5. The first admin needs no step: with `RUN_SEEDS=true` the deploy's `seed` job adds it from `apps/web/supabase/seed.production.sql` (Seeded accounts, below). Sign in at `/auth/sign-in` with the default password and change it.
 
-   Other accounts, while sign-in is email and password: `sh add-user.sh their@email` over SSH in a terminal of your own (it prints the password once), then approve them on `/home/admin/users`. The same command gives a forgotten password a new one; no mail is ever sent. With Google, people sign in themselves and the admin approves them there.
+   Other accounts, while sign-in is email and password: an admin adds them on `/home/admin/users` (**Add a user**), which shows the first password once, and gives a forgotten password a new one there too; no mail is ever sent. With Google, people sign in themselves and the admin approves them there. `add-user.sh` is only the last resort, when no admin can sign in (Seeded accounts).
 6. Check: `docker compose ps` shows every service `healthy` or `running` (and `migrate` exited 0), and `docker compose exec monitor python monitor.py --once` prints `ok` four times.
 
 ## Seeded accounts
@@ -83,7 +83,9 @@ Needs: a server with Coolify, a domain whose DNS A record points at it, and Cool
 |---|---|---|
 | `smrifat1411@gmail.com` | `pDx1NwI4fSMvzC` | admin, approved |
 
-Change the default password after the first sign-in. Until the app has its own page for that (Batch 11), an admin's password is changed with `sh add-user.sh <email>` over SSH, which prints a new one once.
+Change the default password after the first sign-in, in **Settings** under **Password**. An admin who forgets theirs gets a new one from another admin on Users, so keep two.
+
+**Last resort, when no admin can sign in:** `sh add-user.sh <email> admin` over SSH, in the app folder, in a terminal of your own. It gives the account a new password, printed once, and makes it an admin (`set-role.sql`). Change the password in Settings straight after.
 
 ## Alerts
 

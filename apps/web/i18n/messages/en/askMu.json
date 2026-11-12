@@ -92,7 +92,14 @@
     "fileSize": "Choose a file up to 10 MB",
     "fileUpload": "The file did not upload. Check your connection and add the notice again.",
     "consentRequired": "Tick the box to agree before you submit",
-    "ask_mu_consent_required": "Tick the box to agree before you submit."
+    "ask_mu_consent_required": "Tick the box to agree before you submit.",
+    "ask_mu_wrong_password": "That is not your current password.",
+    "ask_mu_same_password": "Choose a password different from the current one.",
+    "ask_mu_weak_password": "This password is too easy to guess. Choose a longer one.",
+    "ask_mu_email_taken": "An account with this email already exists. Find it in the list and give it a new password instead.",
+    "currentPasswordRequired": "Enter your current password",
+    "passwordLength": "Use {min, number} to {max, number} characters",
+    "passwordMismatch": "The two new passwords are not the same"
   },
   "nav": {
     "main": "Main",
@@ -339,7 +346,9 @@
     "noticesScope": "Every Unverified notice.",
     "noticesScopeTeacher": "Unverified notices for {department}, your department.",
     "readBoth": "Read the answer in both languages",
-    "markedOfficial": "Marked Official."
+    "markedOfficial": "Marked Official.",
+    "answersEmpty": "Nothing in this list",
+    "answersEmptyText": "Choose another state or section above."
   },
   "admin": {
     "users": "Users",
@@ -400,7 +409,20 @@
     "itemCount": "{count, plural, one {# item} other {# items}}",
     "officeIs": "Office: {office}",
     "before": "Before",
-    "after": "After"
+    "after": "After",
+    "addUser": "Add a user",
+    "addUserText": "Ask MU sends no email, so you hand over the first password yourself.",
+    "addUserNext": "They sign in with it, fill in \"Tell us who you are\", and change it in Settings. Then approve them here.",
+    "email": "Email",
+    "invalidEmail": "Enter a valid email address",
+    "userAdded": "Account made for {email}.",
+    "password": "Password",
+    "passwordOnce": "Shown only now. Hand it over in person or in a private message.",
+    "copy": "Copy the password",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the password and copy it yourself.",
+    "newPassword": "Make a new password",
+    "newPasswordText": "For someone who lost theirs. Their current password stops working at once."
   },
   "privacy": {
     "title": "Privacy",
@@ -408,7 +430,7 @@
     "signInNote": "Before you share anything, read what Ask MU keeps and why.",
     "collect": {
       "title": "What we keep",
-      "body": "Your name and email from your Google account. When you join: your role, and for students your Student ID, department and batch; for teachers your department. Office staff also get the name of their office, set by the admin. We also keep when you agreed to this notice."
+      "body": "Your name and email, from your Google account or the account the admin made for you. When you join: your role, and for students your Student ID, department and batch; for teachers your department. Office staff also get the name of their office, set by the admin. We also keep when you agreed to this notice."
     },
     "why": {
       "title": "Why",
@@ -420,7 +442,7 @@
     },
     "notCollected": {
       "title": "What we do not keep",
-      "body": "No profile picture, phone number, location or password. Google's own sign-in record stays with the sign-in service and is not shown in the app."
+      "body": "No profile picture, phone number or location. Your password is never stored as you typed it: the sign-in service keeps only a one-way hash it can check against, and nobody, the admin included, can read it back. Google's own sign-in record stays with the sign-in service and is not shown in the app."
     },
     "who": {
       "title": "Who can see it",
@@ -446,6 +468,14 @@
     "language": "Language",
     "theme": "Theme",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "password": "Password",
+    "passwordText": "The password you sign in with. Signed in elsewhere? Those stay signed in.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordHint": "{min, number} to {max, number} characters. A few words together are easy to remember and hard to guess.",
+    "repeatPassword": "New password again",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Use the new one next time you sign in."
   }
 }

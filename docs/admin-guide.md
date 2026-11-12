@@ -6,9 +6,9 @@ Servers, backups, updates and alerts are in the [runbook](../deploy/RUNBOOK.md).
 
 ## Getting to your pages
 
-1. Sign in with your Google account.
-2. Open **Account**. On a phone it is in the bottom bar. On a computer, open the menu at the top right and choose **Home**.
-3. The Account page shows your status and a list of links. You see only the links your role allows.
+1. Sign in: with Google once it is set up, or until then with the email and password an admin gave you.
+2. Open **Account**: the last tab of the bottom bar on a phone, of the left rail on a computer.
+3. The Account page shows your profile and status, then **Your tools**: only what your role allows, each with what waits in it. **More** holds Settings, Privacy and Sign out.
 
 | Link | Who sees it | Address |
 |---|---|---|
@@ -19,6 +19,12 @@ Servers, backups, updates and alerts are in the [runbook](../deploy/RUNBOOK.md).
 | Settings | Everyone signed in | `/home/settings` |
 
 Apart from Settings, these links need an approved account. Pending, rejected and suspended accounts have guest access only.
+
+## Your password
+
+While sign-in is email and password, change yours in **Settings** under **Password**: type the current one, then the new one twice (8 to 72 characters), and press **Change password**. A wrong current password changes nothing. Places where you are already signed in stay signed in.
+
+Forgot it? Ask another admin to make you a new one on Users (below). Ask MU sends no email, so there is no "forgot password" link.
 
 ## Roles
 
@@ -66,13 +72,13 @@ Nobody can approve their own request.
 
 `/home/admin/users`, admin only. Search by name, email or Student ID in "Search people". The page shows 50 people at a time, with Previous and Next.
 
-Each person shows their name, status, email, role, department, batch, Student ID and office. Below that are **Role**, **Status**, **Office** (for Office staff only) and **Save**.
+Each row shows the person's initials, name, role, department, batch, Student ID or office, and their status. The email is not shown, but search finds people by it. Press a row to open its sheet: **Role**, **Status**, **Office** (for Office staff only) and **Save**, and, while sign-in is email and password, **Password**.
 
 **Change a role**
 
-1. Search for the person.
+1. Search for the person and press their row.
 2. Pick the new role in **Role**.
-3. Press **Save**. "Saved." appears.
+3. Press **Save**. "Saved." appears and the sheet closes.
 
 **Suspend someone, or lift a suspension**: in **Status**, pick **Suspended** or **Approved**, then press **Save**. The first option, such as "Approved (keep)", leaves the status as it is. You can set only Approved or Suspended here. Pending and Rejected come from the approval flow. Setting Approved here also approves a waiting person.
 
@@ -86,7 +92,20 @@ Office staff with "No office yet" can verify notices but cannot review answers. 
 
 Changes apply on the person's next page load, so a suspension takes effect at once.
 
-Your own row says "This is you. Another admin can change your role." Keep at least two admins. If no admin is left, nobody can open the admin pages. Ask the developer to restore one with the `set-role.sql` script.
+**Add a user** (while sign-in is email and password)
+
+1. Press **Add a user** above the search box.
+2. Type their email and press **Add a user**.
+3. The sheet shows the account and its first password, **once**: copy it and hand it over in person or in a private message. Nobody can see it again, you included.
+4. They sign in with it, fill in "Tell us who you are" and change the password in Settings. Approve them on Approvals, or here.
+
+An email that already has an account is refused; give that account a new password instead.
+
+**Give someone a new password**: open their row, press **Make a new password** under **Password**, and hand over the password it shows once. Their old password stops working at once. This is how a forgotten password is replaced, an admin's too. Your own row does not open: change yours in Settings.
+
+Both are written to the audit log, with who did it and whose account, never the password.
+
+Your own row says "This is you. Another admin can change your role." Keep at least two admins, so that one can give the other a new password. If no admin is left, nobody can open the admin pages. Ask the developer to restore one with the `set-role.sql` script.
 
 ## Review page
 
@@ -224,6 +243,7 @@ Each entry shows the action, the item it changed, the time, who did it, and each
 |---|---|
 | `profile.review` | A person was approved or rejected on Approvals |
 | `profile.admin_update` | An admin changed a role, status or office on Users |
+| `auth.create_user`, `auth.set_password` | An admin added an account, or gave one a new password, on Users |
 | `content.review`, `content.reject` | An answer was approved or rejected |
 | `content.change` | An answer's text changed, by an edit here or a content load |
 | `content.handover` | A reviewer deleted their account, and their approved answers moved to another admin or went back to Draft |
@@ -235,12 +255,12 @@ Each entry shows the action, the item it changed, the time, who did it, and each
 
 The public page `/privacy` tells users what Ask MU keeps. As an admin you should know it too.
 
-- **Kept per person:** name and email from Google; role; for students, Student ID, department and batch; for teachers, department; for office staff, their office; and when they agreed to the privacy notice.
-- **Not kept:** profile picture, phone number, location or password.
+- **Kept per person:** name and email, from Google or the account an admin made; role; for students, Student ID, department and batch; for teachers, department; for office staff, their office; and when they agreed to the privacy notice.
+- **Not kept:** profile picture, phone number or location. A password is never stored as typed: the sign-in service keeps a one-way hash that nobody, the admin included, can read back.
 - **Who sees it:** each person sees their own details. A reviewer sees a request while it is open. Admins see every account on Users.
 - **Chat:** answered questions are not stored. Unanswered questions and reported answers are kept without name, email or address, with emails and long numbers masked. They are deleted after one year. The audit log never stores chat text.
 
-**Deleting an account.** A person deletes their own account in **Settings** under **Danger Zone**: press **Delete your Account**, type `DELETE`, and confirm. The app has no button for an admin to delete someone else's account. To remove someone's access, suspend them.
+**Deleting an account.** A person deletes their own account at the foot of **Settings**: press **Delete my account**, type `DELETE`, and confirm. The app has no button for an admin to delete someone else's account. To remove someone's access, suspend them.
 
 When an account is deleted:
 

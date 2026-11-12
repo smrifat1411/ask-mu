@@ -103,3 +103,49 @@ test.describe('Account Deletion', () => {
     await expect(account.getProfileName()).toHaveValue('Test User');
   });
 });
+
+test.describe('Password', () => {
+  test('the current password is checked, then the new one signs in', async ({
+    page,
+  }) => {
+    const auth = new AuthPageObject(page);
+    const email = auth.createRandomEmail();
+    const form = page.getByTestId('password-form');
+
+    await auth.bootstrapUser({ email, name: 'Test User' });
+    await auth.loginAsUser({ email, next: '/home/settings' });
+
+    const fill = async (current: string, password: string, repeat: string) => {
+      await form.getByTestId('password-current').fill(current);
+      await form.getByTestId('password-password').fill(password);
+      await form.getByTestId('password-repeat').fill(repeat);
+      await form.getByTestId('password-submit').click();
+    };
+
+    await test.step('two different new passwords stop in the page', async () => {
+      await fill('testingpassword', 'a new password', 'another one');
+      await expect(form.getByText('are not the same')).toBeVisible();
+    });
+
+    await test.step('a wrong current password is refused', async () => {
+      await fill('not my password', 'a new password', 'a new password');
+      await expect(
+        form.getByText('That is not your current password.'),
+      ).toBeVisible();
+    });
+
+    await test.step('the right one changes it', async () => {
+      await fill('testingpassword', 'a new password', 'a new password');
+      await expect(page.getByText('Password changed.')).toBeVisible();
+    });
+
+    await test.step('the old password no longer signs in, the new one does', async () => {
+      await page.context().clearCookies();
+      await page.goto('/auth/sign-in');
+      await auth.signIn({ email, password: 'testingpassword' });
+      await expect(page.getByTestId('auth-error-message')).toBeVisible();
+
+      await auth.loginAsUser({ email, password: 'a new password' });
+    });
+  });
+});

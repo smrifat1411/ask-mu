@@ -1,10 +1,10 @@
 #!/bin/sh
-# Email and password accounts, while Google sign-in is not set up (AUTH_PASSWORD=true).
+# Last resort, when no admin can sign in. Day to day an admin adds accounts and gives
+# new passwords on /home/admin/users (RUNBOOK.md, Seeded accounts).
 #   sh add-user.sh EMAIL          a new account, or a new password for an existing one
 #   sh add-user.sh EMAIL admin    the same, and sets the role (set-role.sql)
-# Prints a new random password once: hand it over privately. No mail is ever sent, so
-# this is also how a forgotten password is reset. Run it in a terminal of your own, so
-# the password is not left in a chat or a log.
+# Prints a new random password once: change it in Settings straight after. Run it in a
+# terminal of your own, so the password is not left in a chat or a log.
 set -eu
 cd "$(dirname "$0")"
 email=${1:?usage: sh add-user.sh EMAIL [role]}

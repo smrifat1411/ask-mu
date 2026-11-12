@@ -6,6 +6,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Link, getPathname } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
+import authConfig from '~/config/auth.config';
 import pathsConfig from '~/config/paths.config';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
@@ -22,7 +23,7 @@ import {
   SearchField,
 } from '../../../_components/ui';
 import { StatusBadge } from '../../_components/badges';
-import { UserRow } from '../_components/admin-forms';
+import { AddUser, UserRow } from '../_components/admin-forms';
 import { AdminParamsSchema } from '../_lib/admin.schema';
 
 const PATH = pathsConfig.app.adminUsers;
@@ -88,6 +89,9 @@ async function UsersPage({
       description={t('admin.usersDescription')}
       title={t('admin.users')}
     >
+      {/* Accounts come from the admin only while sign-in is email and password */}
+      {authConfig.providers.password ? <AddUser /> : null}
+
       <Form
         action={getPathname({ href: PATH, locale })}
         key={q}
@@ -157,6 +161,7 @@ async function UsersPage({
                     initials={initials}
                     key={`${user.role}-${user.status}-${user.office}`}
                     offices={offices.data}
+                    passwords={authConfig.providers.password}
                     sub={sub}
                     user={user}
                   />
