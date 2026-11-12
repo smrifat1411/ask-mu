@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
+import { requireUser } from '@kit/supabase/require-user';
+import { getSupabaseServerClient } from '@kit/supabase/server-client';
 import { Trans } from '@kit/ui/trans';
 
 import pathsConfig from '~/config/paths.config';
@@ -27,6 +29,7 @@ import {
   loadPendingReviews,
 } from '~/lib/server/ask-mu-profile';
 
+import { AccountMenu } from '../_components/account-menu';
 import { AppPage } from '../_components/app-page';
 import { AccountStatus } from './_components/account-status';
 
@@ -54,10 +57,16 @@ async function UserHomePage() {
     redirect(pathsConfig.app.onboarding);
   }
 
-  const pending = canReview(profile) ? await loadPendingReviews() : [];
+  const [pending, user] = await Promise.all([
+    canReview(profile) ? loadPendingReviews() : [],
+    requireUser(getSupabaseServerClient()),
+  ]);
 
   return (
-    <AppPage title={<Trans i18nKey={'askMu.nav.account'} />}>
+    <AppPage
+      actions={<AccountMenu user={user.data ?? null} />}
+      title={<Trans i18nKey={'askMu.nav.account'} />}
+    >
       <AccountStatus profile={profile} />
 
       <ul className={'bg-card divide-y rounded-2xl'}>

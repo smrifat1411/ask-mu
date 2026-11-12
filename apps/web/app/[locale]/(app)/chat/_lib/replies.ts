@@ -16,6 +16,9 @@ export type ChatNotice = {
   id: string;
   title: string;
   date: string | null;
+  // The date block on the card: "09" and "Nov", in the reply's language
+  day: string | null;
+  month: string | null;
   unverified: boolean;
 };
 
@@ -32,6 +35,10 @@ export type ChatReply = {
   notices: ChatNotice[];
   contact: string | null;
   links: ChatLink[];
+  // A count reply's number, shown large, in the reply's digits
+  count: string | null;
+  // Part of the system is down, so the reply shows that state, not an answer
+  down: boolean;
 };
 
 export const LANGUAGE_TAGS: Record<Language, string> = {
@@ -80,6 +87,9 @@ export const REPLIES = {
     reported: 'Reported. Thank you.',
     reportFailed: 'Could not send. Try again.',
     unverified: 'Unverified',
+    official: 'Official',
+    directoryNote:
+      'The Directory holds the university’s public pages, not staff records.',
     undated: 'No date',
     universityContact: 'Contact the university',
     related: 'Looking for one of these instead?',
@@ -120,6 +130,8 @@ export const REPLIES = {
     reported: 'জানানো হয়েছে। ধন্যবাদ।',
     reportFailed: 'পাঠানো যায়নি। আবার চেষ্টা করুন।',
     unverified: 'যাচাই করা হয়নি',
+    official: 'অফিসিয়াল',
+    directoryNote: 'ডিরেক্টরিতে ইউনিভার্সিটির পাবলিক পেজের তথ্য আছে, স্টাফ রেকর্ড নয়।',
     undated: 'তারিখ নেই',
     universityContact: 'ইউনিভার্সিটিতে যোগাযোগ করুন',
     related: 'এগুলোর কোনোটি খুঁজছেন?',
@@ -164,6 +176,9 @@ export const REPLIES = {
     reported: 'Janano hoyeche. Dhonnobad.',
     reportFailed: 'Pathano jay nai. Abar try korun.',
     unverified: 'Jachai kora hoy nai',
+    official: 'Official',
+    directoryNote:
+      'Directory-te university-r public page-er tottho ache, staff record na.',
     undated: 'Tarikh nai',
     universityContact: 'University-te jogajog korun',
     related: 'Egulor konota khujchen?',
@@ -185,6 +200,8 @@ export function emptyReply(language: Language, text: string | null): ChatReply {
     notices: [],
     contact: null,
     links: [],
+    count: null,
+    down: false,
   };
 }
 

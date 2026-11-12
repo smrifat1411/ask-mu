@@ -88,9 +88,13 @@ type RoutedMessage = Message & { topic: string };
 
 const databaseTimeout = () => AbortSignal.timeout(DATABASE_TIMEOUT_MS);
 
-function formatDate(value: string, language: Language) {
+function formatDate(
+  value: string,
+  language: Language,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'long' },
+) {
   return new Intl.DateTimeFormat(language === 'bangla' ? 'bn-BD' : 'en-GB', {
-    dateStyle: 'long',
+    ...options,
     timeZone: 'Asia/Dhaka',
   }).format(new Date(value));
 }
@@ -353,6 +357,7 @@ async function countTeachers(message: RoutedMessage) {
   return {
     ...emptyReply(message.language, text),
     links: [{ href: pathsConfig.app.directory, label: labels.directory }],
+    count: number,
   };
 }
 
@@ -428,6 +433,12 @@ async function findNotices({ text, language, topic }: RoutedMessage) {
         id: notice.id,
         title: notice.title,
         date: notice.published_at && formatDate(notice.published_at, language),
+        day:
+          notice.published_at &&
+          formatDate(notice.published_at, language, { day: '2-digit' }),
+        month:
+          notice.published_at &&
+          formatDate(notice.published_at, language, { month: 'short' }),
         unverified: notice.trust === 'unverified',
       })),
     links: [{ href: pathsConfig.app.notices, label: labels.allNotices }],
@@ -477,17 +488,23 @@ async function route(message: RoutedMessage, confident: boolean) {
   return searchContent(message);
 }
 
-function serviceDown(message: Message) {
+async function serviceDown(message: Message): Promise<ChatReply> {
   const labels = REPLIES[message.language];
 
   logUnanswered(message, 'service_down');
 
-  return withContact({ ...message, topic: null }, labels.serviceDown, [
-    { href: pathsConfig.app.admission, label: labels.admission },
-    { href: pathsConfig.app.services, label: labels.services },
-    { href: pathsConfig.app.directory, label: labels.directory },
-    { href: pathsConfig.app.notices, label: labels.notices },
-  ]);
+  const reply = await withContact(
+    { ...message, topic: null },
+    labels.serviceDown,
+    [
+      { href: pathsConfig.app.admission, label: labels.admission },
+      { href: pathsConfig.app.services, label: labels.services },
+      { href: pathsConfig.app.directory, label: labels.directory },
+      { href: pathsConfig.app.notices, label: labels.notices },
+    ],
+  );
+
+  return { ...reply, down: true };
 }
 
 export function refuse(language: Language, text: string): ChatReply {

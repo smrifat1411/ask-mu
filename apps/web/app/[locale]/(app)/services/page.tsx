@@ -4,6 +4,7 @@ import { Trans } from '@kit/ui/trans';
 
 import pathsConfig from '~/config/paths.config';
 
+import { AdmissionTabs } from '../_components/admission-tabs';
 import { AppPage } from '../_components/app-page';
 import { ContentSections } from '../admission/_components/content-sections';
 import { parseContentParams } from '../admission/_lib/content-params';
@@ -31,7 +32,8 @@ async function ServicesPage({
   return (
     <AppPage
       description={<Trans i18nKey={'askMu.services.tagline'} />}
-      title={<Trans i18nKey={'askMu.services.title'} />}
+      tabs={<AdmissionTabs current={'services'} />}
+      title={<Trans i18nKey={'askMu.nav.admission'} />}
     >
       <ContentSections
         kind={'service'}

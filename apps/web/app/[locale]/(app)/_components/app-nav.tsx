@@ -1,128 +1,114 @@
 'use client';
 
-import Link from 'next/link';
-
-import {
-  BookUser,
-  ClipboardList,
-  GraduationCap,
-  Megaphone,
-  MessageCircle,
-  UserRound,
-} from 'lucide-react';
+import { Bell, GraduationCap, MessageCircle, Search, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { usePathname } from '@kit/i18n/navigation';
-import { Trans } from '@kit/ui/trans';
+import { Link, usePathname } from '@kit/i18n/navigation';
 import { cn } from '@kit/ui/utils';
 
+import { DoelMark } from '~/components/doel';
 import pathsConfig from '~/config/paths.config';
 
-// A new section added here appears in both bars
+// Services is a tab of Admission, and every role tool opens from Account
 const SECTIONS = [
   {
-    path: pathsConfig.app.chat,
-    label: 'askMu.nav.chat',
+    key: 'chat',
+    href: pathsConfig.app.chat,
+    paths: [pathsConfig.app.chat],
     Icon: MessageCircle,
   },
   {
-    path: pathsConfig.app.notices,
-    label: 'askMu.nav.notices',
-    Icon: Megaphone,
+    key: 'notices',
+    href: pathsConfig.app.notices,
+    paths: [pathsConfig.app.notices],
+    Icon: Bell,
   },
   {
-    path: pathsConfig.app.admission,
-    label: 'askMu.nav.admission',
+    key: 'admission',
+    href: pathsConfig.app.admission,
+    paths: [pathsConfig.app.admission, pathsConfig.app.services],
     Icon: GraduationCap,
   },
   {
-    path: pathsConfig.app.services,
-    label: 'askMu.nav.services',
-    Icon: ClipboardList,
+    key: 'directory',
+    href: pathsConfig.app.directory,
+    paths: [pathsConfig.app.directory],
+    Icon: Search,
   },
   {
-    path: pathsConfig.app.directory,
-    label: 'askMu.nav.directory',
-    Icon: BookUser,
+    key: 'account',
+    href: pathsConfig.app.home,
+    paths: [pathsConfig.app.home, pathsConfig.app.privacy],
+    Icon: User,
   },
-];
+] as const;
 
-const ACCOUNT = {
-  path: pathsConfig.app.home,
-  label: 'askMu.nav.account',
-  Icon: UserRound,
-};
-
-function useIsActive() {
+function useCurrent() {
   const pathname = usePathname();
 
-  return (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  return SECTIONS.find(({ paths }) =>
+    paths.some((path) => pathname === path || pathname.startsWith(`${path}/`)),
+  )?.key;
 }
 
-export function TopNav() {
-  const isActive = useIsActive();
+/** Five tabs at the foot of a phone; at md and up the same list becomes a left rail. */
+export function AppNav() {
   const t = useTranslations('askMu.nav');
-
-  return (
-    <nav aria-label={t('main')} className={'hidden md:block'}>
-      <ul className={'flex items-center gap-6'}>
-        {SECTIONS.map(({ path, label }) => (
-          <li key={path}>
-            <Link
-              aria-current={isActive(path) ? 'page' : undefined}
-              className={cn(
-                'hover:text-brand-foreground text-sm font-medium transition-colors',
-                isActive(path) ? 'text-brand-foreground' : 'text-brand-muted',
-              )}
-              href={path}
-            >
-              <Trans i18nKey={label} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-export function BottomNav() {
-  const isActive = useIsActive();
-  const t = useTranslations('askMu.nav');
+  const current = useCurrent();
 
   return (
     <nav
       aria-label={t('main')}
-      className={
-        'bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:hidden'
-      }
+      className={cn(
+        'bg-surface-raised border-line z-30',
+        'fixed inset-x-0 bottom-0 grid grid-cols-5 border-t px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]',
+        'md:sticky md:top-0 md:flex md:h-dvh md:w-[232px] md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:px-3 md:py-4',
+      )}
     >
-      <ul className={'flex'}>
-        {[...SECTIONS, ACCOUNT].map(({ path, label, Icon }) => (
-          <li className={'min-w-0 flex-1'} key={path}>
-            <Link
-              aria-current={isActive(path) ? 'page' : undefined}
+      <Link
+        className={
+          'hidden items-center gap-2.5 px-1.5 pt-1 pb-4 text-lg leading-6 font-bold md:flex'
+        }
+        href={pathsConfig.app.chat}
+      >
+        <span
+          className={
+            'bg-mascot-plate grid size-7 place-items-center overflow-hidden rounded-full'
+          }
+        >
+          <DoelMark className={'size-[26px]'} />
+        </span>
+        Ask MU
+      </Link>
+
+      {SECTIONS.map(({ key, href, Icon }) => {
+        const active = current === key;
+
+        return (
+          <Link
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] leading-[14px] font-semibold tracking-[0.02em]',
+              'md:min-h-11 md:flex-row md:justify-start md:gap-2.5 md:px-1.5 md:text-sm md:leading-5 md:tracking-normal',
+              active ? 'text-ink' : 'text-ink-muted',
+            )}
+            data-test={`nav-${key}`}
+            href={href}
+            key={key}
+          >
+            <span
               className={cn(
-                'relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
-                isActive(path) ? 'text-primary' : 'text-muted-foreground',
+                'grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ease-out md:h-8 md:w-10',
+                active && 'bg-brand-soft text-brand',
               )}
-              href={path}
             >
-              {isActive(path) ? (
-                <span
-                  aria-hidden
-                  className={
-                    'bg-stamp absolute inset-x-3 top-0 h-0.5 rounded-b'
-                  }
-                />
-              ) : null}
+              <Icon aria-hidden className={'size-5'} strokeWidth={1.75} />
+            </span>
 
-              <Icon className={'size-5'} />
-
-              <Trans i18nKey={label} />
-            </Link>
-          </li>
-        ))}
-      </ul>
+            {t(key)}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

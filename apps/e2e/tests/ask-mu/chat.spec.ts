@@ -202,7 +202,7 @@ test.describe('Ask MU chat', () => {
     await page.waitForURL('**/chat');
 
     await expect(page.locator('h1')).toHaveText('What would you like to know?');
-    await expect(page.getByTestId('chat-example')).toHaveCount(4);
+    await expect(page.getByTestId('chat-example')).toHaveCount(6);
 
     await expect(async () => {
       await page.getByTestId('chat-example').first().click();
@@ -229,7 +229,7 @@ test.describe('Ask MU chat', () => {
         SOURCE,
       );
       await expect(reply.getByTestId('chat-reviewed')).toHaveText(
-        'Last reviewed: 15 March 2026',
+        'Last reviewed 15 March 2026',
       );
 
       // innerText keeps the breaks only if they really show on the screen
@@ -439,12 +439,18 @@ test.describe('Ask MU chat', () => {
       const related = reply.getByTestId('chat-related-row');
 
       await expect(related).toHaveCount(1);
-      await expect(related.locator('summary')).toHaveText(close.title_en);
-      await expect(related.getByText('Tk 4,750')).toBeHidden();
+      await expect(related).toHaveText(close.title_en);
+      await expect(page.getByText('Tk 4,750')).toBeHidden();
 
-      await related.locator('summary').click();
+      // The row is already in hand, so it opens as its own reply
+      await related.click();
 
-      await expect(related.getByText('Tk 4,750')).toBeVisible();
+      await expect(page.getByTestId('chat-person').last()).toHaveText(
+        close.title_en,
+      );
+      await expect(
+        page.getByTestId('chat-reply').last().getByTestId('chat-answer'),
+      ).toContainText('Tk 4,750');
     } finally {
       await admin.from('content').delete().in('key', [close.key, far.key]);
     }

@@ -1,7 +1,10 @@
 /*
 * theme.css
 *
-* Theme styles for the entire application
+* Ask MU's design tokens, from the approved design system (Batch 12a, design/askmu-ds/project/tokens.json).
+* Built on the university's own colours: navy #14194b and red #ea1d22.
+* --stamp is for numerals 24px and up, the Official seal and thin marks only: it is 4.47:1 on
+* white, which just misses body text. Red text uses --stamp-ink.
  */
 @custom-variant dark (&:is(.dark *));
 
@@ -19,67 +22,84 @@
   }
 }
 
-/*
- * Theme variables
- * Built on the university's own colours: navy #14194b and red #ea1d22.
- * --stamp is for large numerals and thin marks only: it is 4.47:1 on white,
- * which passes for large text but just misses body text. Use --stamp-ink for text.
- */
 :root {
+  --surface: #f3f4fa;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e7e9f5;
+  --line: #dcdfee;
+  --line-strong: #82889f;
+  --ink: #14194b;
+  --ink-muted: #565c7e;
   --brand: #14194b;
-  --brand-foreground: #ffffff;
-  --brand-muted: #c5caec;
+  --on-brand: #ffffff;
+  --brand-band: #14194b;
+  --on-band: #ffffff;
+  --on-band-muted: #c5caec;
+  --brand-soft: #e3e6fb;
   --stamp: #ea1d22;
   --stamp-ink: #bd1218;
+  --danger: #bd1218;
+  --on-danger: #ffffff;
   --unverified: #854600;
   --unverified-surface: #fff0d4;
-
-  --background: #f3f4fa;
-  --foreground: #14194b;
-  --card: #ffffff;
-  --card-foreground: #14194b;
-  --popover: #ffffff;
-  --popover-foreground: #14194b;
-  --primary: #14194b;
-  --primary-foreground: #ffffff;
-  --secondary: #e7e9f5;
-  --secondary-foreground: #14194b;
-  --muted: #e7e9f5;
-  --muted-foreground: #565c7e;
-  --accent: #e7e9f5;
-  --accent-foreground: #14194b;
-  --destructive: #bd1218;
-  --border: #dcdfee;
-  --input: #82889f;
+  --success: #0b6b7a;
+  --success-surface: #ddf3f6;
   --ring: #3d49c4;
-  --radius: 0.625rem;
+  --scrim: rgba(11, 14, 42, 0.5);
+  --mascot-plate: #e3e6fb;
+
+  --elev-1: 0 1px 2px rgba(20, 25, 75, 0.06), 0 1px 1px rgba(20, 25, 75, 0.04);
+  --elev-2: 0 6px 18px rgba(20, 25, 75, 0.1);
+  --elev-3: 0 18px 40px rgba(20, 25, 75, 0.2);
+
+  /* The kit's shadcn/ui components read these names */
+  --background: var(--surface);
+  --foreground: var(--ink);
+  --card: var(--surface-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--surface-sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface-sunken);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --radius: 14px;
 }
 
 .dark {
-  --brand: #14194b;
-  --brand-foreground: #ffffff;
-  --brand-muted: #c5caec;
+  --surface: #0b0e2a;
+  --surface-raised: #151940;
+  --surface-sunken: #232861;
+  --line: #2a2f68;
+  --line-strong: #6d74c7;
+  --ink: #e9ebf8;
+  --ink-muted: #a9afd6;
+  --brand: #bcc3fb;
+  --on-brand: #14194b;
+  --brand-band: #161b52;
+  --on-band: #e9ebf8;
+  --on-band-muted: #a9afd6;
+  --brand-soft: #262c6e;
   --stamp: #ff6b70;
   --stamp-ink: #ff8a8e;
+  --danger: #ff8a8e;
+  --on-danger: #14194b;
   --unverified: #ffc873;
   --unverified-surface: #3a2a0c;
-
-  --background: #0b0e2a;
-  --foreground: #e9ebf8;
-  --card: #151940;
-  --card-foreground: #e9ebf8;
-  --popover: #151940;
-  --popover-foreground: #e9ebf8;
-  --primary: #bcc3fb;
-  --primary-foreground: #14194b;
-  --secondary: #232861;
-  --secondary-foreground: #e9ebf8;
-  --muted: #232861;
-  --muted-foreground: #a9afd6;
-  --accent: #232861;
-  --accent-foreground: #e9ebf8;
-  --destructive: #ff8a8e;
-  --border: #2a2f68;
-  --input: #6d74c7;
+  --success: #6fd0dc;
+  --success-surface: #0d3036;
   --ring: #8f99f5;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --mascot-plate: #c5caec;
+
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --elev-2: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --elev-3: 0 18px 40px rgba(0, 0, 0, 0.6);
 }

@@ -25,8 +25,15 @@ export default getRequestConfig(async ({ requestLocale }) => {
     locale = routing.defaultLocale;
   }
 
-  // Load all namespace files and merge them
-  const messages = await loadMessages(locale);
+  // Under any other locale, English fills each key it does not translate yet, so a screen
+  // never shows a raw key
+  const messages =
+    locale === routing.defaultLocale
+      ? await loadMessages(locale)
+      : withFallback(
+          await loadMessages(routing.defaultLocale),
+          await loadMessages(locale),
+        );
 
   return {
     locale,
@@ -49,7 +56,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
  * Each namespace is loaded from a separate file for better code splitting.
  */
 async function loadMessages(locale: string) {
-  const loadedMessages: Record<string, unknown> = {};
+  const loadedMessages: Messages = {};
 
   // Load each namespace file
   await Promise.all(
@@ -72,4 +79,20 @@ async function loadMessages(locale: string) {
   );
 
   return loadedMessages;
+}
+
+type Messages = { [key: string]: string | Messages };
+
+function withFallback(fallback: Messages, messages: Messages): Messages {
+  return Object.fromEntries(
+    Object.entries(fallback).map(([key, value]) => {
+      const own = messages[key];
+
+      if (typeof value === 'string' || typeof own !== 'object') {
+        return [key, own ?? value];
+      }
+
+      return [key, withFallback(value, own)];
+    }),
+  );
 }

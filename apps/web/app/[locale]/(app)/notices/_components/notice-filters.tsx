@@ -71,7 +71,7 @@ export async function NoticeFilters({ filters }: { filters: Filters }) {
         <details className={'group'} open={hasDetails}>
           <summary
             className={
-              'text-brand-muted hover:text-brand-foreground inline-flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden'
+              'text-on-band-muted hover:text-on-band inline-flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden'
             }
             data-test={'notice-more-filters'}
           >
@@ -185,8 +185,8 @@ export async function NoticeFilters({ filters }: { filters: Filters }) {
             className={cn(
               'shrink-0 rounded-full px-3 py-1 text-sm font-medium transition-colors',
               filters.category === category
-                ? 'text-brand bg-white'
-                : 'text-brand-foreground bg-white/10 hover:bg-white/20',
+                ? 'text-brand-band bg-white'
+                : 'text-on-band bg-white/10 hover:bg-white/20',
             )}
             data-test={`notice-category-${category ?? 'all'}`}
             href={noticesHref(filters, { category })}

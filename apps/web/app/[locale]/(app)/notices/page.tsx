@@ -35,7 +35,7 @@ async function NoticesPage({
 
   return (
     <>
-      <section className={'bg-brand text-brand-foreground'}>
+      <section className={'bg-brand-band text-on-band'}>
         <div className={'mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-6 pb-5'}>
           <div className={'flex items-end justify-between gap-4'}>
             <div className={'flex flex-col gap-2'}>
@@ -47,7 +47,7 @@ async function NoticesPage({
                 <Trans i18nKey={'askMu.notices.title'} />
               </h1>
 
-              <p className={'text-brand-muted'}>
+              <p className={'text-on-band-muted'}>
                 <Trans i18nKey={'askMu.notices.tagline'} />
               </p>
             </div>

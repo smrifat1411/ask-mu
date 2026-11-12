@@ -1,0 +1,29 @@
+{
+  "nav": {
+    "main": "প্রধান",
+    "chat": "চ্যাট",
+    "notices": "নোটিশ",
+    "admission": "ভর্তি",
+    "services": "সেবা",
+    "directory": "ডিরেক্টরি",
+    "account": "অ্যাকাউন্ট",
+    "skipToContent": "মূল অংশে যান",
+    "continueAsGuest": "অ্যাকাউন্ট ছাড়াই চালিয়ে যান",
+    "back": "পেছনে",
+    "language": "ভাষা"
+  },
+  "chat": {
+    "title": "চ্যাট",
+    "welcome": "কী জানতে চান?",
+    "tagline": "ভর্তি, ফি, সেবা, শিক্ষক বা নোটিশ নিয়ে জিজ্ঞেস করুন: English, বাংলা বা Banglish, যেভাবে সুবিধা।",
+    "history": "কথোপকথন",
+    "label": "আপনার মেসেজ",
+    "placeholder": "প্রশ্ন লিখুন",
+    "send": "পাঠান",
+    "pending": "Ask MU উত্তর লিখছে",
+    "count": "{count, number} / {limit, number} অক্ষর",
+    "examples": "উদাহরণ প্রশ্ন",
+    "retry": "আবার চেষ্টা করুন",
+    "offline": "আপনি অফলাইনে আছেন। মেসেজ যাবে না।"
+  }
+}

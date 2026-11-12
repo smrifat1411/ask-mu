@@ -129,7 +129,8 @@ test.describe('Knowledge screens', () => {
 
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await expect(page.locator('main h1')).toBeVisible();
-        await expect(page.getByText('Sign In')).toBeVisible();
+        // A guest signs in from the Account tab
+        await expect(page.getByTestId('nav-account')).toBeVisible();
         await expect(page.locator('body')).not.toContainText('askMu.');
       }
     });
@@ -367,7 +368,7 @@ test.describe('Knowledge screens', () => {
       await expect(page.getByTestId('directory-no-match')).toBeVisible();
     });
 
-    test('the bottom bar holds six items at 360 px, and nothing overflows', async ({
+    test('the bottom bar holds five items at 360 px, and nothing overflows', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 360, height: 740 });
@@ -385,9 +386,11 @@ test.describe('Knowledge screens', () => {
       }
 
       const labels = await page.evaluate(() => {
-        const list = document.querySelector('nav[class*="fixed"] ul')!;
-
-        return [...list.querySelectorAll('a')].map((link) => {
+        return [
+          ...document.querySelectorAll(
+            'nav[aria-label="Main"] a[data-test^="nav-"]',
+          ),
+        ].map((link) => {
           const label = document.createRange();
 
           label.selectNodeContents(link.lastChild!);
@@ -399,7 +402,7 @@ test.describe('Knowledge screens', () => {
         });
       });
 
-      expect(labels).toHaveLength(6);
+      expect(labels).toHaveLength(5);
 
       for (const { cell, label } of labels) {
         expect(label).toBeLessThan(cell);

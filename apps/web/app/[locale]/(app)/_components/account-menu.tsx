@@ -39,9 +39,7 @@ export function AccountMenu({ user }: { user: JWTUserData | null }) {
   return (
     <div className={'flex items-center gap-2'}>
       {features.enableThemeToggle ? (
-        <ModeToggle
-          className={'text-brand-foreground hover:bg-white/10 hover:text-white'}
-        />
+        <ModeToggle className={'text-ink'} />
       ) : null}
 
       <Button

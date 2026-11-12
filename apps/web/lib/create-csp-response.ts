@@ -54,6 +54,11 @@ export async function createCspResponse() {
     contentSecurityPolicy: {
       directives: {
         ...noseconeConfig.contentSecurityPolicy.directives,
+        // The mascot's Lottie renderer is WebAssembly, served from this origin
+        scriptSrc: [
+          ...noseconeConfig.contentSecurityPolicy.directives.scriptSrc,
+          "'wasm-unsafe-eval'",
+        ],
         connectSrc: [
           ...noseconeConfig.contentSecurityPolicy.directives.connectSrc,
           ...ALLOWED_ORIGINS,

@@ -1,0 +1,21 @@
+{
+  "cancel": "বাতিল",
+  "notFound": "পাওয়া যায়নি",
+  "backToHomePage": "প্রথম পাতায় ফিরুন",
+  "goBack": "আবার চেষ্টা করুন",
+  "pageNotFound": "পেজটি পাওয়া যায়নি",
+  "pageNotFoundSubHeading": "আপনি যে পেজটি খুঁজছেন সেটি নেই, অথবা সরানো হয়েছে। লিংকটি দেখে নিন, অথবা প্রথম পাতায় ফিরে যান।",
+  "genericError": "কিছু একটা ভুল হয়েছে",
+  "genericErrorSubHeading": "অপ্রত্যাশিত একটি সমস্যা হয়েছে। আবার চেষ্টা করুন; সমস্যা থেকে গেলে আমাদের জানান।",
+  "theme": "থিম",
+  "signedInAs": "সাইন ইন করেছেন",
+  "pageNotFoundHeading": "৪০৪",
+  "errorPageHeading": "৫০০",
+  "routes": {
+    "home": "প্রথম পাতা",
+    "settings": "সেটিংস"
+  },
+  "lightTheme": "লাইট",
+  "darkTheme": "ডার্ক",
+  "systemTheme": "ডিভাইসের মতো"
+}

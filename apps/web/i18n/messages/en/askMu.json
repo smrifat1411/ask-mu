@@ -96,7 +96,9 @@
     "directory": "Directory",
     "account": "Account",
     "skipToContent": "Skip to content",
-    "continueAsGuest": "Continue without an account"
+    "continueAsGuest": "Continue without an account",
+    "back": "Back",
+    "language": "Language"
   },
   "chat": {
     "title": "Chat",
@@ -113,8 +115,12 @@
       "fees": "What are the undergraduate tuition fees?",
       "eligibility": "ভর্তির যোগ্যতা কী?",
       "library": "library kokhon khola thake?",
-      "notices": "latest notice dekhao"
-    }
+      "notices": "latest notice dekhao",
+      "count": "cse te koyjon teacher",
+      "transcript": "ট্রান্সক্রিপ্টের ফি কত?"
+    },
+    "retry": "Try again",
+    "offline": "You are offline. Messages will not send."
   },
   "notices": {
     "title": "Notices",

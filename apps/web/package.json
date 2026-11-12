@@ -36,6 +36,7 @@
     "@kit/shared": "workspace:*",
     "@kit/supabase": "workspace:*",
     "@kit/ui": "workspace:*",
+    "@lottiefiles/dotlottie-react": "catalog:",
     "@nosecone/next": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@tanstack/react-query": "catalog:",

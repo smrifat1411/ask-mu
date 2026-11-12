@@ -20,6 +20,9 @@ export class AuthPageObject {
   }
 
   async signOut() {
+    // The profile menu lives on the Account screen
+    await this.page.goto('/home');
+
     const trigger = this.page.locator('[data-test="account-dropdown-trigger"]');
 
     await trigger.click();

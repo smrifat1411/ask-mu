@@ -1,28 +1,41 @@
+import { AppBar } from './app-bar';
+
+/** A screen with the plain app bar: its title on top, the content in one column below. */
 export function AppPage({
   title,
   description,
+  backHref,
+  actions,
+  tabs,
   children,
 }: React.PropsWithChildren<{
   title: React.ReactNode;
   description?: React.ReactNode;
+  backHref?: string;
+  actions?: React.ReactNode;
+  tabs?: React.ReactNode;
 }>) {
   return (
-    <div className={'mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8'}>
-      <div className={'flex flex-col gap-1'}>
-        <h1
-          className={
-            'text-3xl leading-tight font-bold font-stretch-semi-condensed md:text-4xl'
-          }
-        >
-          {title}
-        </h1>
+    <>
+      <AppBar backHref={backHref} title={title}>
+        {actions}
+      </AppBar>
 
+      {tabs}
+
+      <div
+        className={
+          'mx-auto flex w-full max-w-[760px] flex-col gap-3.5 p-4 md:px-8 md:py-6'
+        }
+      >
         {description ? (
-          <p className={'text-muted-foreground'}>{description}</p>
+          <p className={'text-ink-muted text-sm leading-[22px]'}>
+            {description}
+          </p>
         ) : null}
-      </div>
 
-      {children}
-    </div>
+        {children}
+      </div>
+    </>
   );
 }

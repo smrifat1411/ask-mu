@@ -1,18 +1,13 @@
-import { requireUser } from '@kit/supabase/require-user';
-import { getSupabaseServerClient } from '@kit/supabase/server-client';
 import { Trans } from '@kit/ui/trans';
 
-import { AppHeader } from './_components/app-header';
-import { BottomNav } from './_components/app-nav';
+import { AppNav } from './_components/app-nav';
 
 export const dynamic = 'force-dynamic';
 
-async function AppLayout({ children }: React.PropsWithChildren) {
-  const client = getSupabaseServerClient();
-  const user = await requireUser(client);
-
+/** Phone: each screen, then the bottom nav. Laptop (md and up): the nav as a rail on the left. */
+function AppLayout({ children }: React.PropsWithChildren) {
   return (
-    <div className={'flex min-h-dvh flex-col'}>
+    <div className={'bg-surface text-ink flex min-h-dvh flex-col md:flex-row'}>
       <a
         className={
           'bg-card sr-only z-50 rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2'
@@ -22,18 +17,16 @@ async function AppLayout({ children }: React.PropsWithChildren) {
         <Trans i18nKey={'askMu.nav.skipToContent'} />
       </a>
 
-      <AppHeader user={user.data ?? null} />
+      <AppNav />
 
       <main
         className={
-          'flex flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0'
+          'flex min-w-0 flex-1 flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:order-last md:pb-0'
         }
         id={'main'}
       >
         {children}
       </main>
-
-      <BottomNav />
     </div>
   );
 }
