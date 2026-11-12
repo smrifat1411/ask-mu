@@ -1,20 +1,28 @@
 import Form from 'next/form';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { Search } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 
+import { Link, getPathname } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { Badge } from '@kit/ui/badge';
-import { Button } from '@kit/ui/button';
-import { Input } from '@kit/ui/input';
 
 import pathsConfig from '~/config/paths.config';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
-import { UserForm } from '../_components/admin-forms';
+import {
+  EmptyState,
+  INITIALS,
+  initialsOf,
+  LINK,
+  LIST,
+  ROW,
+  ROW_SUB,
+  ROW_TITLE,
+  SearchField,
+} from '../../../_components/ui';
+import { StatusBadge } from '../../_components/badges';
+import { UserRow } from '../_components/admin-forms';
 import { AdminParamsSchema } from '../_lib/admin.schema';
 
 const PATH = pathsConfig.app.adminUsers;
@@ -53,7 +61,10 @@ async function UsersPage({
 
   const { q, page } = AdminParamsSchema.parse(await searchParams);
   const client = getSupabaseServerClient();
-  const t = await getTranslations('askMu');
+  const [t, locale] = await Promise.all([
+    getTranslations('askMu'),
+    getLocale(),
+  ]);
 
   // One more than a page, to know whether a next page exists
   const [users, offices] = await Promise.all([
@@ -72,108 +83,97 @@ async function UsersPage({
   const shown = users.data.slice(0, PAGE_SIZE);
 
   return (
-    <AppPage description={t('admin.usersDescription')} title={t('admin.users')}>
-      <Form action={PATH} className={'relative'} key={q} role={'search'}>
-        <Input
-          aria-label={t('admin.searchUsers')}
-          className={
-            'bg-card dark:bg-card h-11 rounded-xl pr-11 pl-3.5 text-base'
-          }
+    <AppPage
+      backHref={pathsConfig.app.home}
+      description={t('admin.usersDescription')}
+      title={t('admin.users')}
+    >
+      <Form
+        action={getPathname({ href: PATH, locale })}
+        key={q}
+        role={'search'}
+      >
+        <SearchField
           data-test={'users-search'}
           defaultValue={q}
-          maxLength={200}
+          label={t('admin.searchUsers')}
           name={'q'}
-          placeholder={t('admin.searchUsers')}
-          type={'search'}
         />
-
-        <Button
-          aria-label={t('notices.search')}
-          className={'absolute top-1.5 right-1.5'}
-          size={'icon'}
-          type={'submit'}
-          variant={'ghost'}
-        >
-          <Search aria-hidden className={'size-4'} />
-        </Button>
       </Form>
 
       {shown.length === 0 ? (
-        <p
-          className={'text-muted-foreground text-sm'}
-          data-test={'users-empty'}
-        >
-          {t('admin.noUsers')}
-        </p>
+        <EmptyState data-test={'users-empty'} title={t('admin.noUsers')} />
       ) : (
-        <ul className={'flex flex-col gap-3'}>
-          {shown.map((user) => (
-            <li
-              className={'bg-card flex flex-col gap-3 rounded-2xl border p-4'}
-              data-test={'user-row'}
-              key={user.account_id}
-            >
-              <div className={'flex min-w-0 flex-col gap-1 text-sm'}>
-                <span className={'flex flex-wrap items-center gap-2'}>
-                  <span className={'font-medium'}>{user.name}</span>
-                  <Badge
-                    variant={
-                      user.status === 'suspended' ? 'destructive' : 'outline'
-                    }
-                  >
-                    {t(`admin.statuses.${user.status}`)}
-                  </Badge>
-                </span>
+        <ul className={LIST}>
+          {shown.map((user) => {
+            const self = user.account_id === profile.account_id;
 
-                <span className={'text-muted-foreground break-all'}>
-                  {user.email}
-                </span>
+            // What tells two people apart: department and batch, ID, office
+            const detail = self
+              ? t('admin.yourself')
+              : [
+                  user.department?.toUpperCase(),
+                  user.batch,
+                  user.student_id,
+                  user.role === 'staff'
+                    ? t('admin.officeIs', {
+                        office: user.office ?? t('admin.noOffice'),
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
 
-                <span>
-                  {[
-                    t(`roles.${user.role}`),
-                    user.department
-                      ? t(`departments.${user.department}`)
-                      : null,
-                    user.batch
-                      ? t('approvals.batch', { batch: user.batch })
-                      : null,
-                    user.student_id,
-                    user.office,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </div>
+            // No email, as in the prototype: search finds people by it
+            const sub = [t(`roles.${user.role}`), detail]
+              .filter(Boolean)
+              .join(' · ');
 
-              {user.account_id === profile.account_id ? (
-                <p className={'text-muted-foreground text-sm'}>
-                  {t('admin.yourself')}
-                </p>
-              ) : (
-                <UserForm
-                  key={`${user.role}-${user.status}-${user.office}`}
-                  offices={offices.data}
-                  user={user}
-                />
-              )}
-            </li>
-          ))}
+            const initials = initialsOf(user.name || user.email);
+            const badge = <StatusBadge status={user.status} />;
+
+            return (
+              <li
+                className={'border-line border-t first:border-t-0'}
+                data-test={'user-row'}
+                key={user.account_id}
+              >
+                {self ? (
+                  <div className={ROW}>
+                    <span aria-hidden className={INITIALS}>
+                      {initials}
+                    </span>
+
+                    <div className={'min-w-0 flex-1'}>
+                      <p className={ROW_TITLE}>{user.name}</p>
+                      <p className={ROW_SUB}>{sub}</p>
+                    </div>
+
+                    {badge}
+                  </div>
+                ) : (
+                  <UserRow
+                    badge={badge}
+                    initials={initials}
+                    key={`${user.role}-${user.status}-${user.office}`}
+                    offices={offices.data}
+                    sub={sub}
+                    user={user}
+                  />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {page > 1 || users.data.length > PAGE_SIZE ? (
         <nav
           aria-label={t('notices.pagination')}
-          className={'flex justify-between text-sm'}
+          className={'flex justify-between'}
         >
           {page > 1 ? (
-            <Link
-              className={
-                'inline-flex min-h-11 items-center font-medium hover:underline'
-              }
-              href={pageHref(q, page - 1)}
-            >
+            <Link className={LINK} href={pageHref(q, page - 1)}>
               {t('directory.previous')}
             </Link>
           ) : (
@@ -181,12 +181,7 @@ async function UsersPage({
           )}
 
           {users.data.length > PAGE_SIZE ? (
-            <Link
-              className={
-                'inline-flex min-h-11 items-center font-medium hover:underline'
-              }
-              href={pageHref(q, page + 1)}
-            >
+            <Link className={LINK} href={pageHref(q, page + 1)}>
               {t('directory.next')}
             </Link>
           ) : (

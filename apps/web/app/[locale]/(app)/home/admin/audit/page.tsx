@@ -1,8 +1,9 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { getTranslations } from 'next-intl/server';
+import { ChevronRight } from 'lucide-react';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { Link } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
 import pathsConfig from '~/config/paths.config';
@@ -10,6 +11,7 @@ import { Json } from '~/lib/database.types';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
+import { HINT, ICON, LINK, LIST } from '../../../_components/ui';
 import { AdminParamsSchema } from '../_lib/admin.schema';
 
 const PAGE_SIZE = 50;
@@ -51,7 +53,10 @@ async function AuditPage({
   }
 
   const { before } = AdminParamsSchema.parse(await searchParams);
-  const t = await getTranslations('askMu');
+  const [t, format] = await Promise.all([
+    getTranslations('askMu'),
+    getFormatter(),
+  ]);
 
   const { data, error } = await getSupabaseServerClient().rpc(
     'ask_mu_audit_entries',
@@ -68,13 +73,15 @@ async function AuditPage({
   const last = data.at(-1);
 
   return (
-    <AppPage description={t('admin.auditDescription')} title={t('admin.audit')}>
+    <AppPage
+      backHref={pathsConfig.app.home}
+      description={t('admin.auditDescription')}
+      title={t('admin.audit')}
+    >
       {data.length === 0 ? (
-        <p className={'text-muted-foreground text-sm'}>
-          {t('admin.nothingHere')}
-        </p>
+        <p className={HINT}>{t('admin.nothingHere')}</p>
       ) : (
-        <ol className={'flex flex-col gap-3'}>
+        <ol className={LIST}>
           {data.map((entry) => {
             const oldValues = asObject(entry.old_value);
             const newValues = asObject(entry.new_value);
@@ -88,57 +95,70 @@ async function AuditPage({
             return (
               <li
                 className={
-                  'bg-card flex flex-col gap-2 rounded-2xl border p-4 text-sm'
+                  'border-line flex flex-col gap-2 border-t px-4 py-3.5 first:border-t-0'
                 }
                 data-test={'audit-row'}
                 key={entry.id}
               >
-                <div className={'flex flex-wrap items-baseline gap-x-2'}>
-                  <span className={'font-medium'}>{entry.action}</span>
-                  <span className={'text-muted-foreground break-all'}>
-                    {entry.entity_id}
-                  </span>
-                </div>
-
-                <p className={'text-muted-foreground text-xs'}>
-                  {new Intl.DateTimeFormat('en-GB', {
-                    dateStyle: 'medium',
-                    timeStyle: 'medium',
-                    timeZone: 'Asia/Dhaka',
-                  }).format(new Date(entry.created_at))}
-                  {' · '}
-                  {entry.actor_email
-                    ? `${entry.actor_name} (${entry.actor_email})`
-                    : t('admin.noActor')}
+                <p className={'text-[15px] leading-[22px] wrap-anywhere'}>
+                  <b className={'font-semibold'}>
+                    {entry.actor_email ? entry.actor_name : t('admin.noActor')}
+                  </b>{' '}
+                  <span className={'text-ink-muted'}>{entry.action}</span>
                 </p>
 
-                {fields.length > 0 ? (
-                  <dl className={'grid gap-1'}>
-                    {fields.map((field) => (
-                      <div
-                        className={'grid gap-x-2 sm:grid-cols-[10rem_1fr]'}
-                        key={field}
-                      >
-                        <dt className={'text-muted-foreground'}>{field}</dt>
-                        <dd className={'min-w-0 break-words'}>
-                          {field in oldValues ? (
-                            <span
-                              className={'text-muted-foreground line-through'}
-                            >
-                              {show(oldValues[field])}
-                            </span>
-                          ) : null}
-                          {field in oldValues && field in newValues
-                            ? ' → '
-                            : null}
-                          {field in newValues ? (
-                            <span>{show(newValues[field])}</span>
-                          ) : null}
-                        </dd>
-                      </div>
-                    ))}
+                <p
+                  className={
+                    'text-ink-muted text-xs leading-4 font-medium wrap-anywhere'
+                  }
+                >
+                  {[
+                    format.dateTime(new Date(entry.created_at), {
+                      dateStyle: 'medium',
+                      timeStyle: 'medium',
+                    }),
+                    entry.actor_email,
+                    entry.entity_id,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+
+                {fields.map((field) => (
+                  <dl
+                    className={
+                      'bg-surface-sunken m-0 flex flex-col gap-1 rounded-[8px] px-3 py-2 text-[13px] leading-[18px]'
+                    }
+                    key={field}
+                  >
+                    <dt className={'text-ink-muted font-semibold'}>{field}</dt>
+
+                    <dd
+                      className={
+                        'm-0 flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-anywhere'
+                      }
+                    >
+                      {field in oldValues ? (
+                        <span>
+                          {t('admin.before')}: <b>{show(oldValues[field])}</b>
+                        </span>
+                      ) : null}
+
+                      {field in oldValues && field in newValues ? (
+                        <ChevronRight
+                          {...ICON}
+                          className={'text-ink-muted size-3.5'}
+                        />
+                      ) : null}
+
+                      {field in newValues ? (
+                        <span>
+                          {t('admin.after')}: <b>{show(newValues[field])}</b>
+                        </span>
+                      ) : null}
+                    </dd>
                   </dl>
-                ) : null}
+                ))}
               </li>
             );
           })}
@@ -147,9 +167,7 @@ async function AuditPage({
 
       {last && data.length === PAGE_SIZE ? (
         <Link
-          className={
-            'inline-flex min-h-11 items-center self-end text-sm font-medium hover:underline'
-          }
+          className={`${LINK} self-end`}
           data-test={'audit-older'}
           href={`${pathsConfig.app.adminAudit}?before=${last.id}`}
         >

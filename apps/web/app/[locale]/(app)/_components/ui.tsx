@@ -1,4 +1,4 @@
-import { Search, TriangleAlert } from 'lucide-react';
+import { CircleAlert, Search, TriangleAlert } from 'lucide-react';
 
 import { Link } from '@kit/i18n/navigation';
 import { cn } from '@kit/ui/utils';
@@ -26,7 +26,7 @@ export const HINT = 'text-ink-muted text-[13px] leading-[18px]';
 export const TAGLINE = 'text-ink-muted text-sm leading-[22px]';
 
 export const INPUT =
-  'border-line-strong bg-surface-raised text-ink placeholder:text-ink-muted focus:border-ring focus:outline-ring min-h-12 w-full rounded-[8px] border px-3.5 text-base leading-6 focus:outline-2 focus:outline-offset-1';
+  'border-line-strong bg-surface-raised text-ink placeholder:text-ink-muted focus:border-ring focus:outline-ring min-h-12 w-full rounded-[8px] border px-3.5 text-base leading-6 focus:outline-2 focus:outline-offset-1 aria-[invalid=true]:border-stamp-ink disabled:opacity-60';
 
 export const LABEL = 'text-[13px] leading-[18px] font-semibold';
 
@@ -42,6 +42,83 @@ export const BUTTON_SECONDARY = cn(
 
 export const BUTTON_GHOST = cn(BUTTON, 'text-brand bg-transparent');
 
+export const BUTTON_DANGER = cn(BUTTON, 'bg-danger text-on-danger');
+
+/** Add to a button class for the small one, as in a card's actions */
+export const SMALL = 'min-h-10 w-auto rounded-[8px] px-4 text-sm';
+
+export const TEXTAREA = cn(INPUT, 'min-h-[120px] resize-y py-3');
+
+/** A form field: label, hint, the control, and its error under it in the stamp's ink */
+export function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: React.PropsWithChildren<{
+  id: string;
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+  error?: React.ReactNode;
+}>) {
+  return (
+    <div className={'flex min-w-0 flex-col gap-1.5'}>
+      <label className={LABEL} htmlFor={id}>
+        {label}
+      </label>
+
+      {hint ? <span className={HINT}>{hint}</span> : null}
+
+      {children}
+
+      {error ? (
+        <span
+          className={
+            'text-stamp-ink flex items-center gap-1 text-[13px] leading-[18px] font-medium'
+          }
+          id={`${id}-error`}
+          role={'alert'}
+        >
+          <CircleAlert {...ICON} className={'size-4 shrink-0'} />
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a control inside Field needs to point at its error */
+export function invalid(id: string, error: unknown) {
+  return error
+    ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` }
+    : {};
+}
+
+/** A row of a list: icon or initials, a title and line under it, something at the end */
+export const ROW =
+  'border-line text-ink flex min-h-14 items-center gap-3 border-t px-4 py-2 first:border-t-0';
+
+export const ROW_LINK = cn(ROW, 'active:bg-brand-soft');
+
+export const ROW_TITLE = 'text-[15px] leading-[22px] font-semibold';
+
+export const ROW_SUB =
+  'text-ink-muted text-[13px] leading-[18px] wrap-anywhere';
+
+/** A person's initials: the first letter of their first and last names, or of an email */
+export function initialsOf(name: string) {
+  const words = name.split(/[\s@._-]+/).filter(Boolean);
+  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined]
+    .map((word) => word?.match(/\p{L}/u)?.[0] ?? '')
+    .join('');
+
+  return letters.toUpperCase();
+}
+
+export const INITIALS =
+  'bg-surface-sunken text-ink grid size-11 shrink-0 place-items-center rounded-full text-base leading-5 font-bold';
+
 const BADGE =
   'inline-flex min-h-6 items-center gap-1 rounded-full border border-transparent px-2.5 text-xs leading-4 font-semibold tracking-[0.01em] whitespace-nowrap';
 
@@ -55,29 +132,130 @@ export const BADGE_UNVERIFIED = cn(
   'bg-unverified-surface text-unverified',
 );
 
+export const BADGE_SUCCESS = cn(BADGE, 'bg-success-surface text-success');
+
+export const BADGE_PENDING = cn(BADGE, 'bg-brand-soft text-ink');
+
+export const BADGE_REJECTED = cn(
+  BADGE,
+  'border-stamp-ink bg-surface-raised text-stamp-ink',
+);
+
+export const BADGE_QUIET = cn(BADGE, 'bg-surface-sunken text-ink-muted');
+
 export function QuietBadge({ children }: React.PropsWithChildren) {
+  return <span className={BADGE_QUIET}>{children}</span>;
+}
+
+const BANNER = {
+  warn: 'bg-unverified-surface text-unverified',
+  info: 'bg-brand-soft text-ink',
+  success: 'bg-success-surface text-success',
+};
+
+/** A short message across the screen; the icon says what kind it is */
+export function Banner({
+  tone,
+  icon,
+  children,
+  ...props
+}: React.PropsWithChildren<{
+  tone: keyof typeof BANNER;
+  icon: React.ReactNode;
+  'data-test'?: string;
+}>) {
   return (
-    <span className={cn(BADGE, 'bg-surface-sunken text-ink-muted')}>
-      {children}
-    </span>
+    <div
+      className={cn(
+        'flex items-start gap-2 rounded-[8px] px-3 py-2.5 text-sm leading-[22px] [&>svg]:mt-px [&>svg]:size-5 [&>svg]:shrink-0',
+        BANNER[tone],
+      )}
+      {...props}
+    >
+      {icon}
+
+      <div className={'min-w-0'}>{children}</div>
+    </div>
   );
 }
 
-export function WarnBanner({
-  children,
-  ...props
-}: React.PropsWithChildren<{ 'data-test'?: string }>) {
-  return (
-    <p
-      className={
-        'bg-unverified-surface text-unverified flex items-start gap-2 rounded-[8px] px-3 py-2.5 text-sm leading-[22px]'
-      }
-      {...props}
-    >
-      <TriangleAlert {...ICON} className={'mt-px size-5 shrink-0'} />
+export function WarnBanner(
+  props: React.PropsWithChildren<{ 'data-test'?: string }>,
+) {
+  return <Banner icon={<TriangleAlert {...ICON} />} tone={'warn'} {...props} />;
+}
 
-      <span>{children}</span>
-    </p>
+/** Facts in small sunken boxes side by side, as on the profile and approval cards */
+export function Facts({
+  items,
+  wide = false,
+}: {
+  items: { label: React.ReactNode; value: React.ReactNode }[];
+  /** Two boxes of equal width instead of the Student ID's wider first one */
+  wide?: boolean;
+}) {
+  return (
+    <dl
+      className={cn(
+        'm-0 grid gap-2',
+        wide
+          ? 'grid-cols-2'
+          : 'grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.9fr)]',
+      )}
+    >
+      {items.map((item, index) => (
+        <div
+          className={'bg-surface-sunken min-w-0 rounded-[8px] px-2.5 py-2'}
+          key={index}
+        >
+          <dt className={'text-ink-muted text-xs leading-4 font-medium'}>
+            {item.label}
+          </dt>
+
+          <dd
+            className={
+              'm-0 text-[15px] leading-5 font-semibold wrap-anywhere tabular-nums'
+            }
+          >
+            {item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Tabs that are links: the red mark under the open one, as under Admission */
+export function TabNav({
+  label,
+  tabs,
+}: {
+  label: string;
+  tabs: { key: string; href: string; label: string; current: boolean }[];
+}) {
+  return (
+    <nav aria-label={label} className={'bg-surface border-line border-b px-4'}>
+      <div
+        className={'mx-auto flex max-w-[760px] gap-1 overflow-x-auto md:px-4'}
+      >
+        {tabs.map((tab) => (
+          <Link
+            aria-current={tab.current ? 'page' : undefined}
+            className={cn(
+              'flex min-h-11 items-center border-b-2 px-3 text-sm leading-5 font-semibold whitespace-nowrap',
+              tab.current
+                ? 'border-stamp text-ink'
+                : 'text-ink-muted border-transparent',
+            )}
+            data-test={`tab-${tab.key}`}
+            href={tab.href}
+            key={tab.key}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 

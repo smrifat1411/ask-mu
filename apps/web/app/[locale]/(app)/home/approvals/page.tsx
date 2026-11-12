@@ -1,11 +1,9 @@
 import { notFound } from 'next/navigation';
 
-import { getTranslations } from 'next-intl/server';
+import { Users } from 'lucide-react';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
-import { Badge } from '@kit/ui/badge';
-import { Card, CardContent } from '@kit/ui/card';
-import { Trans } from '@kit/ui/trans';
-
+import pathsConfig from '~/config/paths.config';
 import {
   canReview,
   loadAskMuProfile,
@@ -13,7 +11,14 @@ import {
 } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../_components/app-page';
-import { ReviewButtons } from './_components/review-buttons';
+import {
+  Banner,
+  EmptyState,
+  HINT,
+  ICON,
+  initialsOf,
+} from '../../_components/ui';
+import { ApprovalCard, Person } from './_components/approval-card';
 
 export const generateMetadata = async () => {
   const t = await getTranslations('askMu.approvals');
@@ -28,75 +33,80 @@ async function ApprovalsPage() {
     notFound();
   }
 
-  const pending = await loadPendingReviews();
+  const [pending, t, format] = await Promise.all([
+    loadPendingReviews(),
+    getTranslations('askMu'),
+    getFormatter(),
+  ]);
+
+  const department = profile.department?.toUpperCase() ?? '';
+  const now = new Date();
+
+  // Who this person approves, as the database decides it in ask_mu_can_review
+  const scope =
+    profile.role === 'class_rep'
+      ? t('approvals.scopeRep', {
+          department,
+          batch: Number(profile.batch ?? 0),
+        })
+      : profile.role === 'teacher'
+        ? t('approvals.scopeTeacher', { department })
+        : t('approvals.scopeAdmin');
+
+  const people: Person[] = pending.map((person) => ({
+    account_id: person.account_id,
+    name: person.name,
+    email: person.email,
+    initials: initialsOf(person.name || person.email),
+    ago: format.relativeTime(new Date(person.onboarded_at), now),
+    duplicate: person.duplicate_student_id,
+    facts: person.student_id
+      ? [
+          { label: t('profile.studentId'), value: person.student_id },
+          {
+            label: t('profile.dept'),
+            value: person.department?.toUpperCase() ?? '—',
+          },
+          {
+            label: t('profile.batch'),
+            value: person.batch ? format.number(Number(person.batch)) : '—',
+          },
+        ]
+      : [
+          { label: t('profile.role'), value: t(`roles.${person.role}`) },
+          {
+            label: t('profile.department'),
+            value: person.department?.toUpperCase() ?? '—',
+          },
+        ],
+  }));
 
   return (
     <AppPage
-      description={<Trans i18nKey={'askMu.approvals.description'} />}
-      title={<Trans i18nKey={'askMu.approvals.title'} />}
+      backHref={pathsConfig.app.home}
+      description={people.length ? t('approvals.description') : undefined}
+      title={t('approvals.title')}
     >
-      {pending.length === 0 ? (
-        <p
-          className={'text-muted-foreground text-sm'}
+      {people.length === 0 ? (
+        <EmptyState
           data-test={'approvals-empty'}
-        >
-          <Trans i18nKey={'askMu.approvals.empty'} />
-        </p>
+          text={t('approvals.emptyText')}
+          title={t('approvals.empty')}
+        />
       ) : (
-        <div className={'flex flex-col gap-3'}>
-          {pending.map((person) => (
-            <Card key={person.account_id} data-test={'approval-card'}>
-              <CardContent
-                className={
-                  'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'
-                }
-              >
-                <div className={'flex min-w-0 flex-col gap-1 text-sm'}>
-                  <span className={'font-medium'}>{person.name}</span>
+        <>
+          <Banner icon={<Users {...ICON} />} tone={'info'}>
+            {scope}
+          </Banner>
 
-                  <span className={'text-muted-foreground break-all'}>
-                    {person.email}
-                  </span>
+          <p className={HINT}>
+            {t('approvals.waiting', { count: people.length })}
+          </p>
 
-                  <span>
-                    <Trans i18nKey={`askMu.roles.${person.role}`} />
-                    {person.department ? (
-                      <>
-                        {' · '}
-                        <Trans
-                          i18nKey={`askMu.departments.${person.department}`}
-                        />
-                      </>
-                    ) : null}
-                    {person.batch ? (
-                      <>
-                        {' · '}
-                        <Trans
-                          i18nKey={'askMu.approvals.batch'}
-                          values={{ batch: person.batch }}
-                        />
-                      </>
-                    ) : null}
-                  </span>
-
-                  {person.student_id ? <span>{person.student_id}</span> : null}
-
-                  {person.duplicate_student_id ? (
-                    <Badge
-                      className={'w-fit'}
-                      variant={'destructive'}
-                      data-test={'approval-duplicate'}
-                    >
-                      <Trans i18nKey={'askMu.approvals.duplicate'} />
-                    </Badge>
-                  ) : null}
-                </div>
-
-                <ReviewButtons accountId={person.account_id} />
-              </CardContent>
-            </Card>
+          {people.map((person) => (
+            <ApprovalCard key={person.account_id} person={person} />
           ))}
-        </div>
+        </>
       )}
     </AppPage>
   );

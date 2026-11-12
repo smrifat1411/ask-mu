@@ -2,14 +2,24 @@
 
 import { useId, useState } from 'react';
 
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 
-import { Button } from '@kit/ui/button';
-import { Label } from '@kit/ui/label';
-import { NativeSelect, NativeSelectOption } from '@kit/ui/native-select';
 import { toast } from '@kit/ui/sonner';
+import { cn } from '@kit/ui/utils';
 
+import { Sheet } from '../../../_components/sheet';
+import {
+  BUTTON_PRIMARY,
+  Field,
+  ICON,
+  INITIALS,
+  INPUT,
+  ROW_LINK,
+  ROW_SUB,
+  ROW_TITLE,
+} from '../../../_components/ui';
 import {
   ADMIN_STATUSES,
   REPORT_STATUSES,
@@ -22,7 +32,7 @@ import {
   updateUserAction,
 } from '../_lib/server/server-actions';
 
-function useFeedback() {
+function useFeedback(onSaved?: () => void) {
   const t = useTranslations('askMu');
 
   return {
@@ -31,28 +41,93 @@ function useFeedback() {
     },
     onSuccess: () => {
       toast.success(t('admin.saved'));
+      onSaved?.();
     },
   };
 }
 
 type Role = (typeof ROLES)[number];
 
-export function UserForm({
+type User = {
+  account_id: string;
+  name: string;
+  role: Role;
+  status: string;
+  office: string | null;
+};
+
+/** A person's row; it opens a sheet to change their role, status and office. */
+export function UserRow({
   user,
   offices,
+  initials,
+  sub,
+  badge,
 }: {
-  user: {
-    account_id: string;
-    role: Role;
-    status: string;
-    office: string | null;
-  };
+  user: User;
   offices: string[];
+  initials: string;
+  sub: string;
+  badge: React.ReactNode;
+}) {
+  const t = useTranslations('askMu');
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        aria-haspopup={'dialog'}
+        className={cn(ROW_LINK, 'w-full text-left')}
+        data-test={'user-open'}
+        onClick={() => setOpen(true)}
+        type={'button'}
+      >
+        <span aria-hidden className={INITIALS}>
+          {initials}
+        </span>
+
+        <span className={'min-w-0 flex-1'}>
+          <span className={cn(ROW_TITLE, 'block')}>{user.name}</span>
+          <span className={cn(ROW_SUB, 'block')}>{sub}</span>
+        </span>
+
+        {badge}
+
+        <ChevronRight {...ICON} className={'text-ink-muted size-4 shrink-0'} />
+      </button>
+
+      <Sheet
+        closeLabel={t('review.cancel')}
+        onClose={() => setOpen(false)}
+        open={open}
+        title={user.name}
+      >
+        <UserForm
+          offices={offices}
+          onSaved={() => setOpen(false)}
+          user={user}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+function UserForm({
+  user,
+  offices,
+  onSaved,
+}: {
+  user: User;
+  offices: string[];
+  onSaved: () => void;
 }) {
   const t = useTranslations('askMu');
   const id = useId();
   const [role, setRole] = useState<Role>(user.role);
-  const { execute, isPending } = useAction(updateUserAction, useFeedback());
+  const { execute, isPending } = useAction(
+    updateUserAction,
+    useFeedback(onSaved),
+  );
 
   // An office that no row names any more still shows, so saving does not drop it
   const officeChoices =
@@ -62,7 +137,7 @@ export function UserForm({
 
   return (
     <form
-      className={'flex flex-wrap items-end gap-3'}
+      className={'flex flex-col gap-4'}
       data-test={'user-form'}
       onSubmit={(event) => {
         event.preventDefault();
@@ -77,73 +152,70 @@ export function UserForm({
         });
       }}
     >
-      <div className={'flex flex-col gap-1.5'}>
-        <Label htmlFor={`${id}-role`}>{t('profile.role')}</Label>
-        <NativeSelect
+      <Field id={`${id}-role`} label={t('profile.role')}>
+        <select
+          className={INPUT}
           data-test={'user-role'}
           id={`${id}-role`}
-          value={role}
           onChange={(event) => setRole(event.target.value as Role)}
+          value={role}
         >
           {ROLES.map((item) => (
-            <NativeSelectOption key={item} value={item}>
+            <option key={item} value={item}>
               {t(`roles.${item}`)}
-            </NativeSelectOption>
+            </option>
           ))}
-        </NativeSelect>
-      </div>
+        </select>
+      </Field>
 
-      <div className={'flex flex-col gap-1.5'}>
-        <Label htmlFor={`${id}-status`}>{t('admin.status')}</Label>
-        <NativeSelect
+      <Field id={`${id}-status`} label={t('admin.status')}>
+        <select
+          className={INPUT}
           data-test={'user-status'}
           defaultValue={''}
           id={`${id}-status`}
           name={'status'}
         >
-          <NativeSelectOption value={''}>
+          <option value={''}>
             {t('admin.keepStatus', {
               status: t(`admin.statuses.${user.status}`),
             })}
-          </NativeSelectOption>
+          </option>
           {ADMIN_STATUSES.filter((item) => item !== user.status).map((item) => (
-            <NativeSelectOption key={item} value={item}>
+            <option key={item} value={item}>
               {t(`admin.statuses.${item}`)}
-            </NativeSelectOption>
+            </option>
           ))}
-        </NativeSelect>
-      </div>
+        </select>
+      </Field>
 
       {role === 'staff' ? (
-        <div className={'flex flex-col gap-1.5'}>
-          <Label htmlFor={`${id}-office`}>{t('admin.office')}</Label>
-          <NativeSelect
-            className={'max-w-64'}
+        <Field id={`${id}-office`} label={t('admin.office')}>
+          <select
+            className={INPUT}
             data-test={'user-office'}
             defaultValue={user.office ?? ''}
             id={`${id}-office`}
             name={'office'}
           >
-            <NativeSelectOption value={''}>
-              {t('admin.noOffice')}
-            </NativeSelectOption>
+            <option value={''}>{t('admin.noOffice')}</option>
             {officeChoices.map((office) => (
-              <NativeSelectOption key={office} value={office}>
+              <option key={office} value={office}>
                 {office}
-              </NativeSelectOption>
+              </option>
             ))}
-          </NativeSelect>
-        </div>
+          </select>
+        </Field>
       ) : null}
 
-      <Button
+      <button
+        className={BUTTON_PRIMARY}
         data-test={'user-save'}
         disabled={isPending}
-        size={'sm'}
         type={'submit'}
       >
         {t('admin.save')}
-      </Button>
+      </button>
     </form>
   );
 }
@@ -160,11 +232,9 @@ export function TopicSelect({
   const { execute, isPending } = useAction(assignTopicAction, useFeedback());
 
   return (
-    <div className={'flex flex-col gap-1.5'}>
-      <Label className={'sr-only'} htmlFor={label}>
-        {t('admin.assignTopic')}
-      </Label>
-      <NativeSelect
+    <Field id={label} label={t('admin.assignTopic')}>
+      <select
+        className={INPUT}
         data-test={'unanswered-topic'}
         defaultValue={topic ?? ''}
         disabled={isPending}
@@ -176,14 +246,14 @@ export function TopicSelect({
           })
         }
       >
-        <NativeSelectOption value={''}>{t('admin.noTopic')}</NativeSelectOption>
+        <option value={''}>{t('admin.noTopic')}</option>
         {TOPICS.map((item) => (
-          <NativeSelectOption key={item} value={item}>
+          <option key={item} value={item}>
             {t(`topics.${item}`)}
-          </NativeSelectOption>
+          </option>
         ))}
-      </NativeSelect>
-    </div>
+      </select>
+    </Field>
   );
 }
 
@@ -202,11 +272,9 @@ export function ReportStatusSelect({
   );
 
   return (
-    <div className={'flex flex-col gap-1.5'}>
-      <Label className={'sr-only'} htmlFor={label}>
-        {t('admin.reportStatus')}
-      </Label>
-      <NativeSelect
+    <Field id={label} label={t('admin.reportStatus')}>
+      <select
+        className={INPUT}
         data-test={'report-status'}
         defaultValue={status}
         disabled={isPending}
@@ -222,11 +290,11 @@ export function ReportStatusSelect({
         }}
       >
         {REPORT_STATUSES.map((item) => (
-          <NativeSelectOption key={item} value={item}>
+          <option key={item} value={item}>
             {t(`admin.reportStatuses.${item}`)}
-          </NativeSelectOption>
+          </option>
         ))}
-      </NativeSelect>
-    </div>
+      </select>
+    </Field>
   );
 }

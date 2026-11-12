@@ -2,11 +2,12 @@ import { notFound } from 'next/navigation';
 
 import { getTranslations } from 'next-intl/server';
 
-import { Trans } from '@kit/ui/trans';
-
+import pathsConfig from '~/config/paths.config';
 import { canPostNotice, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
+import { Seal } from '../../../_components/seal';
+import { Banner, WarnBanner } from '../../../_components/ui';
 import { NoticeForm } from './_components/notice-form';
 
 export const generateMetadata = async () => {
@@ -27,21 +28,21 @@ async function AddNoticePage() {
     timeZone: 'Asia/Dhaka',
   });
 
+  const t = await getTranslations('askMu');
+  const forwardOnly = profile.role === 'class_rep';
+
   return (
-    <AppPage
-      description={
-        <Trans
-          i18nKey={
-            profile.role === 'class_rep'
-              ? 'askMu.noticeForm.descriptionForward'
-              : 'askMu.noticeForm.descriptionOfficial'
-          }
-        />
-      }
-      title={<Trans i18nKey={'askMu.notices.add'} />}
-    >
+    <AppPage backHref={pathsConfig.app.home} title={t('notices.add')}>
+      {forwardOnly ? (
+        <WarnBanner>{t('noticeForm.descriptionForward')}</WarnBanner>
+      ) : (
+        <Banner icon={<Seal />} tone={'success'}>
+          {t('noticeForm.descriptionOfficial')}
+        </Banner>
+      )}
+
       <NoticeForm
-        forwardOnly={profile.role === 'class_rep'}
+        forwardOnly={forwardOnly}
         lockedDepartment={
           profile.role === 'teacher'
             ? (profile.department ?? undefined)

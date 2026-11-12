@@ -35,6 +35,7 @@ export const REVIEW_PAGE_SIZE = 20;
 
 // Links get edited by hand, so a bad value falls back, never an error
 export const ReviewParamsSchema = z.object({
+  tab: z.enum(['answers', 'notices']).catch('answers'),
   state: z.enum(REVIEW_STATES).catch('draft'),
   kind: z.enum(REVIEW_KINDS).catch('all'),
   page: z.coerce.number().int().min(1).max(10000).catch(1),
@@ -44,6 +45,10 @@ export type ReviewParams = z.output<typeof ReviewParamsSchema>;
 
 export function reviewHref(path: string, params: ReviewParams) {
   const query = new URLSearchParams();
+
+  if (params.tab !== 'answers') {
+    query.set('tab', params.tab);
+  }
 
   if (params.state !== 'draft') {
     query.set('state', params.state);

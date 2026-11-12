@@ -1,27 +1,54 @@
 import { use } from 'react';
 
+import { Eye, Globe } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { PersonalAccountSettingsContainer } from '@kit/accounts/personal-account-settings';
 
+import { getRootTheme } from '~/lib/root-theme';
 import { requireUserInServerComponent } from '~/lib/server/require-user-in-server-component';
 
-export const generateMetadata = async () => {
-  const t = await getTranslations('account');
-  const title = t('settingsTab');
+import { LanguageSwitch } from '../../_components/language-switch';
+import { ICON, INITIALS, LIST, ROW, ROW_TITLE } from '../../_components/ui';
+import { ThemeSwitch } from './_components/theme-switch';
 
-  return {
-    title,
-  };
+export const generateMetadata = async () => {
+  const t = await getTranslations('askMu.account');
+
+  return { title: t('settings') };
 };
 
 function PersonalAccountSettingsPage() {
   const user = use(requireUserInServerComponent());
+  const t = use(getTranslations('askMu.settings'));
+  const theme = use(getRootTheme());
 
   return (
-    <div className={'flex w-full flex-1 flex-col lg:max-w-2xl'}>
+    <>
+      <ul className={LIST}>
+        <li className={ROW}>
+          <span aria-hidden className={INITIALS}>
+            <Globe {...ICON} className={'size-5'} />
+          </span>
+
+          <span className={`${ROW_TITLE} flex-1`}>{t('language')}</span>
+
+          <LanguageSwitch />
+        </li>
+
+        <li className={ROW}>
+          <span aria-hidden className={INITIALS}>
+            <Eye {...ICON} className={'size-5'} />
+          </span>
+
+          <span className={`${ROW_TITLE} flex-1`}>{t('theme')}</span>
+
+          <ThemeSwitch initial={theme} />
+        </li>
+      </ul>
+
       <PersonalAccountSettingsContainer userId={user.id} />
-    </div>
+    </>
   );
 }
 

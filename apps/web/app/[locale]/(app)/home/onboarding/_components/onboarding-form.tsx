@@ -1,36 +1,31 @@
 'use client';
 
-import Link from 'next/link';
+import { useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { BookOpen, Building2, Bus, GraduationCap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 import { useForm, useWatch } from 'react-hook-form';
 import type * as z from 'zod';
 
-import { Alert, AlertDescription } from '@kit/ui/alert';
-import { Button } from '@kit/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@kit/ui/form';
-import { Input } from '@kit/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@kit/ui/select';
-import { Trans } from '@kit/ui/trans';
+import { Link, useRouter } from '@kit/i18n/navigation';
+import { cn } from '@kit/ui/utils';
 
+import { DoelLottie } from '~/components/doel';
 import pathsConfig from '~/config/paths.config';
 
+import { Sheet } from '../../../_components/sheet';
+import {
+  BUTTON_PRIMARY,
+  Field,
+  ICON,
+  INPUT,
+  LABEL,
+  LINK,
+  WarnBanner,
+  invalid,
+} from '../../../_components/ui';
 import {
   DEPARTMENTS,
   JOINABLE_ROLES,
@@ -38,13 +33,25 @@ import {
 } from '../_lib/onboarding.schema';
 import { submitOnboardingAction } from '../_lib/server/server-actions';
 
+const ROLE_ICONS = {
+  student: GraduationCap,
+  teacher: BookOpen,
+  staff: Building2,
+  driver: Bus,
+};
+
 export function OnboardingForm({
   defaultValues,
 }: {
   defaultValues: z.input<typeof OnboardingSchema>;
 }) {
   const t = useTranslations('askMu');
-  const { execute, isPending, result } = useAction(submitOnboardingAction);
+  const tr = useTranslations();
+  const router = useRouter();
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const { execute, isPending, result } = useAction(submitOnboardingAction, {
+    onSuccess: ({ input }) => setSubmitted(input.role),
+  });
 
   const form = useForm({
     resolver: zodResolver(OnboardingSchema),
@@ -52,208 +59,204 @@ export function OnboardingForm({
   });
 
   const role = useWatch({ control: form.control, name: 'role' });
+  const errors = form.formState.errors;
+
+  // The schema's messages are full keys, such as askMu.errors.invalidBatch
+  const error = (name: keyof typeof errors) => {
+    const message = errors[name]?.message;
+
+    return message ? tr(message) : undefined;
+  };
 
   return (
-    <Form {...form}>
+    <>
+      <Sheet
+        closeLabel={t('nav.account')}
+        data-test={'onboarding-submitted'}
+        onClose={() => router.push(pathsConfig.app.home)}
+        open={submitted !== null}
+        title={t('status.pending.title')}
+      >
+        <div className={'flex flex-col items-center gap-3 text-center'}>
+          <span
+            className={
+              'bg-mascot-plate grid size-[120px] place-items-center rounded-full'
+            }
+          >
+            <DoelLottie className={'size-[104px]'} mood={'success'} />
+          </span>
+
+          <p className={'text-ink-muted max-w-[32ch] text-sm leading-[22px]'}>
+            {t(
+              submitted === 'student'
+                ? 'status.pending.student'
+                : 'status.pending.other',
+            )}
+          </p>
+
+          <Link className={BUTTON_PRIMARY} href={pathsConfig.app.home}>
+            {t('nav.account')}
+          </Link>
+        </div>
+      </Sheet>
+
       <form
         className={'flex flex-col gap-4'}
         data-test={'onboarding-form'}
+        noValidate
         onSubmit={form.handleSubmit((data) => execute(data))}
       >
         {result.serverError ? (
-          <Alert variant={'destructive'} data-test={'onboarding-error'}>
-            <AlertDescription>
-              <Trans i18nKey={`askMu.errors.${result.serverError}`} />
-            </AlertDescription>
-          </Alert>
+          <WarnBanner data-test={'onboarding-error'}>
+            {t(`errors.${result.serverError}`)}
+          </WarnBanner>
         ) : null}
 
-        <FormField
-          name={'role'}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                <Trans i18nKey={'askMu.onboarding.role'} />
-              </FormLabel>
+        <fieldset className={'flex flex-col gap-1.5'}>
+          <legend className={cn(LABEL, 'mb-1.5')}>
+            {t('onboarding.role')}
+          </legend>
 
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger
-                    className={'w-full'}
-                    data-test={'onboarding-role'}
-                  >
-                    <SelectValue>
-                      {(value: (typeof JOINABLE_ROLES)[number]) =>
-                        t(`roles.${value}`)
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                </FormControl>
+          <div className={'grid grid-cols-2 gap-2'}>
+            {JOINABLE_ROLES.map((item) => {
+              const Icon = ROLE_ICONS[item];
 
-                <SelectContent>
-                  {JOINABLE_ROLES.map((item) => (
-                    <SelectItem
-                      key={item}
-                      value={item}
-                      data-test={`onboarding-role-${item}`}
-                    >
-                      {t(`roles.${item}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              return (
+                <label
+                  className={
+                    'border-line-strong bg-surface-raised has-checked:border-brand has-checked:bg-brand-soft has-checked:inset-ring-brand has-focus-visible:outline-ring flex min-h-[52px] cursor-pointer items-center gap-2 rounded-[14px] border px-3 text-sm leading-5 font-semibold has-checked:inset-ring-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2'
+                  }
+                  key={item}
+                >
+                  <input
+                    className={'sr-only'}
+                    data-test={`onboarding-role-${item}`}
+                    type={'radio'}
+                    value={item}
+                    {...form.register('role')}
+                  />
 
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+                  <Icon {...ICON} className={'size-5 shrink-0'} />
+
+                  {t(`roles.${item}`)}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
         {role === 'student' || role === 'teacher' ? (
-          <FormField
-            name={'department'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.onboarding.department'} />
-                </FormLabel>
+          <Field
+            error={error('department')}
+            id={'onboarding-department'}
+            label={t('onboarding.department')}
+          >
+            <select
+              className={INPUT}
+              data-test={'onboarding-department'}
+              id={'onboarding-department'}
+              {...invalid('onboarding-department', errors.department)}
+              {...form.register('department', {
+                setValueAs: (value) => value || undefined,
+              })}
+            >
+              <option value={''}>{t('onboarding.selectDepartment')}</option>
 
-                <Select
-                  value={field.value ?? null}
-                  onValueChange={field.onChange}
-                >
-                  <FormControl>
-                    <SelectTrigger
-                      className={'w-full'}
-                      data-test={'onboarding-department'}
-                    >
-                      <SelectValue
-                        placeholder={t('onboarding.selectDepartment')}
-                      >
-                        {(value: (typeof DEPARTMENTS)[number] | null) =>
-                          value
-                            ? t(`departments.${value}`)
-                            : t('onboarding.selectDepartment')
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                  </FormControl>
-
-                  <SelectContent>
-                    {DEPARTMENTS.map((item) => (
-                      <SelectItem
-                        key={item}
-                        value={item}
-                        data-test={`onboarding-department-${item}`}
-                      >
-                        {t(`departments.${item}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+              {DEPARTMENTS.map((item) => (
+                <option key={item} value={item}>
+                  {t(`departments.${item}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
         ) : null}
 
         {role === 'student' ? (
           <>
-            <FormField
-              name={'studentId'}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    <Trans i18nKey={'askMu.onboarding.studentId'} />
-                  </FormLabel>
+            <Field
+              error={error('studentId')}
+              id={'onboarding-student-id'}
+              label={t('onboarding.studentId')}
+            >
+              <input
+                autoComplete={'off'}
+                className={INPUT}
+                data-test={'onboarding-student-id'}
+                id={'onboarding-student-id'}
+                maxLength={20}
+                placeholder={'232-115-041'}
+                {...invalid('onboarding-student-id', errors.studentId)}
+                {...form.register('studentId')}
+              />
+            </Field>
 
-                  <FormControl>
-                    <Input
-                      autoComplete={'off'}
-                      data-test={'onboarding-student-id'}
-                      maxLength={20}
-                      {...field}
-                    />
-                  </FormControl>
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name={'batch'}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    <Trans i18nKey={'askMu.onboarding.batch'} />
-                  </FormLabel>
-
-                  <FormControl>
-                    <Input
-                      data-test={'onboarding-batch'}
-                      inputMode={'numeric'}
-                      maxLength={3}
-                      {...field}
-                    />
-                  </FormControl>
-
-                  <FormDescription>
-                    <Trans i18nKey={'askMu.onboarding.batchHint'} />
-                  </FormDescription>
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <Field
+              error={error('batch')}
+              hint={t('onboarding.batchHint')}
+              id={'onboarding-batch'}
+              label={t('onboarding.batch')}
+            >
+              <input
+                className={INPUT}
+                data-test={'onboarding-batch'}
+                id={'onboarding-batch'}
+                inputMode={'numeric'}
+                maxLength={3}
+                {...invalid('onboarding-batch', errors.batch)}
+                {...form.register('batch')}
+              />
+            </Field>
           </>
         ) : null}
 
-        <FormField
-          name={'consent'}
-          render={({ field }) => (
-            <FormItem>
-              <div className={'flex items-start gap-3'}>
-                <FormControl>
-                  <input
-                    checked={field.value}
-                    className={'accent-primary mt-0.5 size-4 shrink-0'}
-                    data-test={'onboarding-consent'}
-                    name={field.name}
-                    ref={field.ref}
-                    type={'checkbox'}
-                    onBlur={field.onBlur}
-                    onChange={(event) => field.onChange(event.target.checked)}
-                  />
-                </FormControl>
+        <div className={'flex flex-col gap-1.5'}>
+          <div className={'flex items-start gap-3 text-sm leading-[22px]'}>
+            <input
+              className={'accent-brand mt-0 size-[22px] shrink-0'}
+              data-test={'onboarding-consent'}
+              id={'onboarding-consent'}
+              type={'checkbox'}
+              {...invalid('onboarding-consent', errors.consent)}
+              {...form.register('consent')}
+            />
 
-                <FormLabel className={'leading-snug font-normal'}>
-                  <span>
-                    {t('onboarding.consent')}{' '}
-                    <Link
-                      className={'underline underline-offset-4'}
-                      href={pathsConfig.app.privacy}
-                      target={'_blank'}
-                    >
-                      {t('onboarding.privacyLink')}
-                    </Link>
-                  </span>
-                </FormLabel>
-              </div>
+            <span>
+              <label htmlFor={'onboarding-consent'}>
+                {t('onboarding.consent')}
+              </label>{' '}
+              <Link
+                className={cn(LINK, 'inline min-h-0 underline-offset-4')}
+                href={pathsConfig.app.privacy}
+                // A new tab, so what was typed here stays
+                target={'_blank'}
+              >
+                {t('onboarding.privacyLink')}
+              </Link>
+            </span>
+          </div>
 
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+          {error('consent') ? (
+            <span
+              className={
+                'text-stamp-ink text-[13px] leading-[18px] font-medium'
+              }
+              id={'onboarding-consent-error'}
+              role={'alert'}
+            >
+              {error('consent')}
+            </span>
+          ) : null}
+        </div>
 
-        <Button
-          type={'submit'}
-          disabled={isPending}
+        <button
+          className={BUTTON_PRIMARY}
           data-test={'onboarding-submit'}
+          disabled={isPending || submitted !== null}
+          type={'submit'}
         >
-          <Trans i18nKey={'askMu.onboarding.submit'} />
-        </Button>
+          {t('onboarding.submit')}
+        </button>
       </form>
-    </Form>
+    </>
   );
 }

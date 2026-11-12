@@ -1,15 +1,14 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
+import { EYEBROW, HINT, LIST, TabNav } from '../../../_components/ui';
 import { ReportStatusSelect, TopicSelect } from '../_components/admin-forms';
 import { AdminParamsSchema } from '../_lib/admin.schema';
 
@@ -24,13 +23,10 @@ export const generateMetadata = async () => {
   return { title: t('questions') };
 };
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Asia/Dhaka',
-  }).format(new Date(value));
-}
+const ROW =
+  'border-line flex flex-col gap-2 border-t px-4 py-3.5 first:border-t-0';
+const ROW_TITLE = 'text-[15px] leading-[22px] font-semibold wrap-anywhere';
+const META = 'text-ink-muted text-xs leading-4 font-medium';
 
 async function QuestionsPage({
   searchParams,
@@ -45,7 +41,16 @@ async function QuestionsPage({
 
   const { show } = AdminParamsSchema.parse(await searchParams);
   const client = getSupabaseServerClient();
-  const t = await getTranslations('askMu');
+  const [t, format] = await Promise.all([
+    getTranslations('askMu'),
+    getFormatter(),
+  ]);
+
+  const formatTime = (value: string) =>
+    format.dateTime(new Date(value), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
 
   let unansweredQuery = client
     .from('chat_unanswered')
@@ -75,114 +80,89 @@ async function QuestionsPage({
 
   return (
     <AppPage
-      description={t('admin.questionsDescription')}
+      backHref={pathsConfig.app.home}
+      tabs={
+        <TabNav
+          label={t('admin.showLabel')}
+          tabs={(['open', 'all'] as const).map((value) => ({
+            key: `questions-show-${value}`,
+            href: value === 'open' ? PATH : `${PATH}?show=all`,
+            label: t(`admin.show.${value}`),
+            current: value === show,
+          }))}
+        />
+      }
       title={t('admin.questions')}
     >
-      <nav aria-label={t('admin.showLabel')} className={'flex flex-wrap gap-2'}>
-        {(['open', 'all'] as const).map((value) => (
-          <Link
-            aria-current={value === show ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-medium',
-              value === show
-                ? 'bg-primary text-primary-foreground border-transparent'
-                : 'bg-card hover:bg-accent',
-            )}
-            data-test={`questions-show-${value}`}
-            href={value === 'open' ? PATH : `${PATH}?show=all`}
-            key={value}
-          >
-            {t(`admin.show.${value}`)}
-          </Link>
-        ))}
-      </nav>
+      <p className={'text-ink-muted text-sm leading-[22px]'}>
+        {t('admin.questionsDescription')}
+      </p>
 
-      <section aria-labelledby={'unanswered'} className={'flex flex-col gap-3'}>
-        <h2 className={'text-xl font-semibold'} id={'unanswered'}>
-          {t('admin.unanswered', { count: unanswered.count ?? 0 })}
-        </h2>
+      <h2 className={EYEBROW}>
+        {t('admin.unanswered', { count: unanswered.count ?? 0 })}
+      </h2>
 
-        {unanswered.data.length === 0 ? (
-          <p className={'text-muted-foreground text-sm'}>
-            {t('admin.nothingHere')}
-          </p>
-        ) : (
-          <ul className={'flex flex-col gap-3'}>
-            {unanswered.data.map((item) => (
-              <li
-                className={
-                  'bg-card flex flex-col gap-3 rounded-2xl border p-4 text-sm sm:flex-row sm:items-start sm:justify-between'
-                }
-                data-test={'unanswered-row'}
-                key={item.id}
-              >
-                <div className={'flex min-w-0 flex-col gap-1'}>
-                  <p className={'break-words'}>{item.message}</p>
-                  <p className={'text-muted-foreground text-xs'}>
-                    {[
-                      formatTime(item.created_at),
-                      t(`admin.reasons.${item.reason}`),
-                      item.topic
-                        ? t('admin.modelTopic', {
-                            topic: t(`topics.${item.topic}`),
-                          })
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
+      {unanswered.data.length === 0 ? (
+        <p className={HINT}>{t('admin.nothingHere')}</p>
+      ) : (
+        <ul className={LIST}>
+          {unanswered.data.map((item) => (
+            <li className={ROW} data-test={'unanswered-row'} key={item.id}>
+              <p className={ROW_TITLE}>“{item.message}”</p>
 
-                <TopicSelect id={item.id} topic={item.assigned_topic} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              <p className={META}>
+                {[
+                  formatTime(item.created_at),
+                  t(`admin.reasons.${item.reason}`),
+                  item.topic
+                    ? t('admin.modelTopic', {
+                        topic: t(`topics.${item.topic}`),
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
 
-      <section aria-labelledby={'reports'} className={'flex flex-col gap-3'}>
-        <h2 className={'text-xl font-semibold'} id={'reports'}>
-          {t('admin.reports', { count: reports.count ?? 0 })}
-        </h2>
+              <TopicSelect id={item.id} topic={item.assigned_topic} />
+            </li>
+          ))}
+        </ul>
+      )}
 
-        {reports.data.length === 0 ? (
-          <p className={'text-muted-foreground text-sm'}>
-            {t('admin.nothingHere')}
-          </p>
-        ) : (
-          <ul className={'flex flex-col gap-3'}>
-            {reports.data.map((item) => (
-              <li
-                className={
-                  'bg-card flex flex-col gap-3 rounded-2xl border p-4 text-sm sm:flex-row sm:items-start sm:justify-between'
-                }
-                data-test={'report-row'}
-                key={item.id}
-              >
-                <div className={'flex min-w-0 flex-col gap-1'}>
-                  <p className={'break-words'}>{item.message}</p>
-                  {item.answer ? (
-                    <p
-                      className={
-                        'text-muted-foreground line-clamp-3 break-words'
-                      }
-                    >
-                      {item.answer}
-                    </p>
-                  ) : null}
-                  <p className={'text-muted-foreground text-xs'}>
-                    {[formatTime(item.created_at), item.content_key]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
+      <h2 className={EYEBROW}>
+        {t('admin.reports', { count: reports.count ?? 0 })}
+      </h2>
 
-                <ReportStatusSelect id={item.id} status={item.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {reports.data.length === 0 ? (
+        <p className={HINT}>{t('admin.nothingHere')}</p>
+      ) : (
+        <ul className={LIST}>
+          {reports.data.map((item) => (
+            <li className={ROW} data-test={'report-row'} key={item.id}>
+              <p className={ROW_TITLE}>“{item.message}”</p>
+
+              {item.answer ? (
+                <p
+                  className={
+                    'text-ink-muted line-clamp-3 text-sm leading-[22px] wrap-anywhere'
+                  }
+                >
+                  {item.answer}
+                </p>
+              ) : null}
+
+              <p className={META}>
+                {[formatTime(item.created_at), item.content_key]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+
+              <ReportStatusSelect id={item.id} status={item.status} />
+            </li>
+          ))}
+        </ul>
+      )}
     </AppPage>
   );
 }

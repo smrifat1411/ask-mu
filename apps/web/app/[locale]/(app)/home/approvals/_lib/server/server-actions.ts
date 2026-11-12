@@ -1,11 +1,8 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
-
 import { authActionClient } from '@kit/next/safe-action';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
-import pathsConfig from '~/config/paths.config';
 import { toActionError } from '~/lib/server/ask-mu-profile';
 
 import { ReviewSchema } from '../review.schema';
@@ -22,5 +19,5 @@ export const reviewProfileAction = authActionClient
       throw toActionError(error);
     }
 
-    revalidatePath(pathsConfig.app.approvals);
+    // No revalidatePath: the card plays its success first, then refreshes the list itself
   });

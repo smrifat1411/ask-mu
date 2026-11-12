@@ -34,7 +34,7 @@ test.describe('Auth flow', () => {
     }
   });
 
-  test('will sign out using the dropdown', async ({ page }) => {
+  test('signs out from the Account screen', async ({ page }) => {
     const auth = new AuthPageObject(page);
 
     await page.goto('/home/settings');

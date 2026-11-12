@@ -27,8 +27,7 @@ export class AccountsPageObject {
   }
 
   async fillStudentForm(studentId: string, batch: string) {
-    await this.page.getByTestId('onboarding-department').click();
-    await this.page.getByTestId('onboarding-department-cse').click();
+    await this.page.getByTestId('onboarding-department').selectOption('cse');
     await this.page.getByTestId('onboarding-student-id').fill(studentId);
     await this.page.getByTestId('onboarding-batch').fill(batch);
     await this.page.getByTestId('onboarding-consent').check();

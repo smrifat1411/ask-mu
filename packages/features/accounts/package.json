@@ -10,7 +10,6 @@
     }
   },
   "exports": {
-    "./personal-account-dropdown": "./src/components/personal-account-dropdown.tsx",
     "./personal-account-settings": "./src/components/personal-account-settings/index.ts"
   },
   "scripts": {

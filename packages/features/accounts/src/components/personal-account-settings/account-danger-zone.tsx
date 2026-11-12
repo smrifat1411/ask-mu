@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 import { useAction } from 'next-safe-action/hooks';
 
 import { Alert, AlertDescription, AlertTitle } from '@kit/ui/alert';
@@ -23,44 +23,35 @@ import { Trans } from '@kit/ui/trans';
 import { DELETE_CONFIRMATION_WORD } from '../../schema/delete-personal-account.schema';
 import { deletePersonalAccountAction } from '../../server/personal-accounts-server-actions';
 
+/** The delete button, red text on a quiet button; the warning and typed word come after it. */
 export function AccountDangerZone() {
   return (
-    <div className={'flex flex-col space-y-4'}>
-      <div className={'flex flex-col space-y-1'}>
-        <span className={'text-sm font-medium'}>
-          <Trans i18nKey={'account.deleteAccount'} />
-        </span>
-
-        <p className={'text-muted-foreground text-sm'}>
-          <Trans i18nKey={'account.deleteAccountDescription'} />
-        </p>
-      </div>
-
-      <div>
-        <AlertDialog>
-          <AlertDialogTrigger
-            render={
-              <Button
-                data-test={'delete-account-button'}
-                variant={'destructive'}
-              >
-                <Trans i18nKey={'account.deleteAccount'} />
-              </Button>
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <Button
+            className={
+              'border-line-strong bg-surface-raised text-stamp-ink h-12 w-full rounded-[14px] text-[15px] font-semibold'
             }
-          />
+            data-test={'delete-account-button'}
+            variant={'outline'}
+          >
+            <X aria-hidden className={'size-5'} strokeWidth={1.75} />
+            <Trans i18nKey={'account.deleteAccount'} />
+          </Button>
+        }
+      />
 
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                <Trans i18nKey={'account.deleteAccount'} />
-              </AlertDialogTitle>
-            </AlertDialogHeader>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            <Trans i18nKey={'account.deleteAccount'} />
+          </AlertDialogTitle>
+        </AlertDialogHeader>
 
-            <DeleteAccountForm />
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-    </div>
+        <DeleteAccountForm />
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

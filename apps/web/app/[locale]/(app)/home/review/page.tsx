@@ -1,19 +1,30 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { Link } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 import {
   canReviewContent,
   canVerifyNotices,
+  countContentToReview,
   loadAskMuProfile,
+  loadUnverifiedNotices,
 } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../_components/app-page';
+import {
+  ChipNav,
+  EmptyState,
+  HINT,
+  LINK,
+  LIST,
+  TAGLINE,
+  TabNav,
+} from '../../_components/ui';
+import { NoticeCard } from '../../notices/_components/notice-feed';
 import {
   ContentReviewCard,
   ReviewRow,
@@ -86,18 +97,6 @@ async function loadQueue(params: ReviewParams, office: string | null) {
   return { rows: data as ReviewRow[], total: count ?? 0 };
 }
 
-async function loadUnverifiedNotices() {
-  const { data, error } = await getSupabaseServerClient().rpc(
-    'ask_mu_unverified_notices',
-  );
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
-}
-
 async function ReviewPage({
   searchParams,
 }: {
@@ -112,14 +111,33 @@ async function ReviewPage({
   }
 
   const params = ReviewParamsSchema.parse(await searchParams);
-  const t = await getTranslations('askMu');
+  const office = profile.role === 'staff' ? profile.office : null;
 
-  const [notices, queue] = await Promise.all([
-    verifiesNotices ? loadUnverifiedNotices() : null,
-    reviewsContent
-      ? loadQueue(params, profile.role === 'staff' ? profile.office : null)
-      : null,
+  // A teacher only verifies notices, so the page is that list with no tabs
+  const tab = reviewsContent ? params.tab : 'notices';
+
+  const [t, format, notices, toReview, queue] = await Promise.all([
+    getTranslations('askMu'),
+    getFormatter(),
+    verifiesNotices ? loadUnverifiedNotices() : [],
+    reviewsContent ? countContentToReview(office) : 0,
+    reviewsContent && tab === 'answers' ? loadQueue(params, office) : null,
   ]);
+
+  const tabs =
+    reviewsContent && verifiesNotices ? (
+      <TabNav
+        label={t('review.title')}
+        tabs={(['answers', 'notices'] as const).map((key) => ({
+          key,
+          href: reviewHref(PATH, { ...params, tab: key, page: 1 }),
+          label: t(`review.tabs.${key}`, {
+            count: format.number(key === 'answers' ? toReview : notices.length),
+          }),
+          current: tab === key,
+        }))}
+      />
+    ) : null;
 
   const pages = queue
     ? Math.max(1, Math.ceil(queue.total / REVIEW_PAGE_SIZE))
@@ -127,150 +145,91 @@ async function ReviewPage({
 
   return (
     <AppPage
-      description={
-        profile.role === 'staff' && profile.office
-          ? t('review.descriptionOffice', { office: profile.office })
-          : t('review.description')
-      }
-      title={t('review.title')}
+      backHref={pathsConfig.app.home}
+      tabs={tabs}
+      title={t(reviewsContent ? 'review.title' : 'review.verifyTitle')}
     >
-      {notices ? (
-        <section className={'flex flex-col gap-3'} aria-labelledby={'notices'}>
-          <h2 className={'text-xl font-semibold'} id={'notices'}>
-            {t('review.notices')}
-          </h2>
-
-          {notices.length === 0 ? (
-            <p
-              className={'text-muted-foreground text-sm'}
-              data-test={'review-notices-empty'}
-            >
-              {t('review.noticesEmpty')}
+      {tab === 'notices' ? (
+        notices.length === 0 ? (
+          <EmptyState
+            data-test={'review-notices-empty'}
+            title={t('review.noticesEmpty')}
+          />
+        ) : (
+          <>
+            <p className={TAGLINE}>
+              {profile.role === 'teacher' && profile.department
+                ? t('review.noticesScopeTeacher', {
+                    department: profile.department.toUpperCase(),
+                  })
+                : t('review.noticesScope')}
             </p>
-          ) : (
-            notices.map((notice) => (
-              <article
-                className={'bg-card flex flex-col gap-3 rounded-2xl border p-4'}
+
+            {notices.map((notice) => (
+              <div
+                className={'flex flex-col gap-2'}
                 data-test={'review-notice'}
                 key={notice.id}
               >
-                <div className={'flex flex-col gap-1'}>
-                  <h3 className={'font-semibold'}>{notice.title}</h3>
-
-                  <p className={'text-muted-foreground text-sm'}>
-                    {[
-                      t(`notices.categories.${notice.category}`),
-                      notice.department
-                        ? t(`departments.${notice.department}`)
-                        : t('notices.forEveryone'),
-                      notice.batch
-                        ? t('notices.forBatch', { batch: notice.batch })
-                        : null,
-                      notice.published_at
-                        ? new Intl.DateTimeFormat('en-GB', {
-                            dateStyle: 'medium',
-                            timeZone: 'Asia/Dhaka',
-                          }).format(new Date(notice.published_at))
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-
-                {notice.body ? (
-                  <p
-                    className={
-                      'line-clamp-6 text-sm break-words whitespace-pre-line'
-                    }
-                  >
-                    {notice.body}
-                  </p>
-                ) : null}
-
-                <div className={'flex flex-wrap gap-4 text-sm'}>
-                  {notice.original_url ? (
-                    <a
-                      className={'underline underline-offset-4'}
-                      href={notice.original_url}
-                      rel={'noreferrer'}
-                      target={'_blank'}
-                    >
-                      {t('notices.openOriginal')}
-                    </a>
-                  ) : null}
-
-                  {notice.attachment_url ? (
-                    <a
-                      className={'underline underline-offset-4'}
-                      href={notice.attachment_url}
-                      rel={'noreferrer'}
-                      target={'_blank'}
-                    >
-                      {t('notices.openFile')}
-                    </a>
-                  ) : null}
-                </div>
-
+                <NoticeCard notice={notice} />
                 <NoticeReviewButtons id={notice.id} />
-              </article>
-            ))
-          )}
-        </section>
+              </div>
+            ))}
+          </>
+        )
       ) : null}
 
       {queue ? (
-        <section className={'flex flex-col gap-3'} aria-labelledby={'content'}>
-          <h2 className={'text-xl font-semibold'} id={'content'}>
-            {t('review.content')}
-          </h2>
+        <>
+          <p className={TAGLINE}>
+            {office
+              ? t('review.descriptionOffice', { office })
+              : t('review.description')}
+          </p>
 
-          <FilterLinks
-            current={params.state}
-            label={t('review.stateLabel')}
-            links={REVIEW_STATES.map((state) => ({
-              value: state,
-              text: t(`review.states.${state}`),
+          <ChipNav
+            chips={REVIEW_STATES.map((state) => ({
+              key: `review-state-${state}`,
               href: reviewHref(PATH, { ...params, state, page: 1 }),
+              label: t(`review.states.${state}`),
+              current: state === params.state,
             }))}
-            test={'review-state'}
+            label={t('review.stateLabel')}
           />
 
-          <FilterLinks
-            current={params.kind}
-            label={t('review.kindLabel')}
-            links={REVIEW_KINDS.map((kind) => ({
-              value: kind,
-              text: t(`review.kinds.${kind}`),
+          <ChipNav
+            chips={REVIEW_KINDS.map((kind) => ({
+              key: `review-kind-${kind}`,
               href: reviewHref(PATH, { ...params, kind, page: 1 }),
+              label: t(`review.kinds.${kind}`),
+              current: kind === params.kind,
             }))}
-            test={'review-kind'}
+            label={t('review.kindLabel')}
           />
 
-          <p
-            className={'text-muted-foreground text-sm'}
-            data-test={'review-count'}
-          >
+          <p className={HINT} data-test={'review-count'}>
             {t('review.count', { count: queue.total })}
           </p>
 
-          {queue.rows.map((row) => (
-            <ContentReviewCard
-              key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
-              row={row}
-            />
-          ))}
+          {queue.rows.length ? (
+            <ul className={LIST}>
+              {queue.rows.map((row) => (
+                <ContentReviewCard
+                  key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
+                  row={row}
+                />
+              ))}
+            </ul>
+          ) : null}
 
           {pages > 1 ? (
             <nav
               aria-label={t('notices.pagination')}
-              className={'flex items-center justify-between text-sm'}
+              className={'flex items-center justify-between gap-2'}
             >
               {params.page > 1 ? (
                 <Link
-                  className={
-                    'inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
-                  }
+                  className={LINK}
                   href={reviewHref(PATH, { ...params, page: params.page - 1 })}
                 >
                   {t('directory.previous')}
@@ -279,15 +238,13 @@ async function ReviewPage({
                 <span />
               )}
 
-              <span className={'text-muted-foreground'}>
+              <span className={HINT}>
                 {t('notices.pageOf', { page: params.page, pages })}
               </span>
 
               {params.page < pages ? (
                 <Link
-                  className={
-                    'inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
-                  }
+                  className={LINK}
                   href={reviewHref(PATH, { ...params, page: params.page + 1 })}
                 >
                   {t('directory.next')}
@@ -297,42 +254,9 @@ async function ReviewPage({
               )}
             </nav>
           ) : null}
-        </section>
+        </>
       ) : null}
     </AppPage>
-  );
-}
-
-function FilterLinks({
-  label,
-  links,
-  current,
-  test,
-}: {
-  label: string;
-  links: { value: string; text: string; href: string }[];
-  current: string;
-  test: string;
-}) {
-  return (
-    <nav aria-label={label} className={'flex flex-wrap gap-2'}>
-      {links.map((link) => (
-        <Link
-          aria-current={link.value === current ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-medium',
-            link.value === current
-              ? 'bg-primary text-primary-foreground border-transparent'
-              : 'bg-card hover:bg-accent',
-          )}
-          data-test={`${test}-${link.value}`}
-          href={link.href}
-          key={link.value}
-        >
-          {link.text}
-        </Link>
-      ))}
-    </nav>
   );
 }
 

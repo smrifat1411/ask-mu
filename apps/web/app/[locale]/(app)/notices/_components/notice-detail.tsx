@@ -4,6 +4,11 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { cn } from '@kit/ui/utils';
 
 import {
+  canVerifyNotices,
+  loadOptionalProfile,
+} from '~/lib/server/ask-mu-profile';
+
+import {
   BUTTON_SECONDARY,
   CARD,
   EYEBROW,
@@ -13,6 +18,7 @@ import {
   QuietBadge,
   WarnBanner,
 } from '../../_components/ui';
+import { NoticeReviewButtons } from '../../home/review/_components/notice-review-buttons';
 import {
   NoticeDetail as Notice,
   loadNoticeSources,
@@ -21,12 +27,19 @@ import { audience } from './notice-feed';
 import { TrustLabel } from './trust-label';
 
 export async function NoticeDetail({ notice }: { notice: Notice }) {
-  const [sources, format, t, departments] = await Promise.all([
+  const [sources, format, t, departments, viewer] = await Promise.all([
     loadNoticeSources(notice.id),
     getFormatter(),
     getTranslations('askMu.notices'),
     getTranslations('askMu.departments'),
+    notice.trust === 'unverified' ? loadOptionalProfile() : null,
   ]);
+
+  // Who may verify it, for showing the button; ask_mu_verify_notice decides for real
+  const canVerify =
+    viewer !== null &&
+    canVerifyNotices(viewer) &&
+    (viewer.role !== 'teacher' || viewer.department === notice.department);
 
   const date = notice.published_at ? new Date(notice.published_at) : null;
   const fullDate = date ? format.dateTime(date, { dateStyle: 'long' }) : null;
@@ -87,6 +100,8 @@ export async function NoticeDetail({ notice }: { notice: Notice }) {
           url={notice.attachment_url}
         />
       ) : null}
+
+      {canVerify ? <NoticeReviewButtons id={notice.id} onDetail /> : null}
 
       {notice.original_url ? (
         <a

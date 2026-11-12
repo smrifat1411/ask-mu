@@ -92,7 +92,11 @@ export function UpdateAccountDetailsForm({
           />
 
           <div>
-            <Button type="submit" disabled={updateAccountMutation.isPending}>
+            <Button
+              className={'w-full'}
+              type="submit"
+              disabled={updateAccountMutation.isPending}
+            >
               <Trans i18nKey={'account.updateProfileSubmitLabel'} />
             </Button>
           </div>

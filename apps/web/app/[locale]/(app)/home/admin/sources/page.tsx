@@ -1,29 +1,32 @@
 import { notFound } from 'next/navigation';
 
-import { getTranslations } from 'next-intl/server';
+import { Check, Clock, Globe, Pause, Send, Users } from 'lucide-react';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { Badge } from '@kit/ui/badge';
 
+import pathsConfig from '~/config/paths.config';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
+import {
+  BADGE_QUIET,
+  BADGE_SUCCESS,
+  BADGE_UNVERIFIED,
+  ICON,
+  INITIALS,
+  LIST,
+  ROW,
+  ROW_SUB,
+  ROW_TITLE,
+} from '../../../_components/ui';
+import { SourcesBehind } from '../../../notices/_components/sources-behind';
 
 export const generateMetadata = async () => {
   const t = await getTranslations('askMu.admin');
 
   return { title: t('sources') };
 };
-
-function formatTime(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat('en-GB', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Dhaka',
-      }).format(new Date(value))
-    : null;
-}
 
 async function SourcesPage() {
   const profile = await loadAskMuProfile();
@@ -32,78 +35,93 @@ async function SourcesPage() {
     notFound();
   }
 
-  const t = await getTranslations('askMu');
-  const { data, error } = await getSupabaseServerClient().rpc(
-    'ask_mu_source_health',
-  );
+  const [t, format, { data, error }] = await Promise.all([
+    getTranslations('askMu'),
+    getFormatter(),
+    getSupabaseServerClient().rpc('ask_mu_source_health'),
+  ]);
 
   if (error) {
     throw error;
   }
 
+  const time = (value: string | null) =>
+    value
+      ? format.dateTime(new Date(value), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })
+      : t('admin.never');
+
   return (
     <AppPage
+      backHref={pathsConfig.app.home}
       description={t('admin.sourcesDescription')}
       title={t('admin.sources')}
     >
-      <ul className={'flex flex-col gap-3'}>
-        {data.map((source) => (
-          <li
-            className={
-              'bg-card flex flex-col gap-2 rounded-2xl border p-4 text-sm'
-            }
-            data-test={'source-row'}
-            key={source.id}
-          >
-            <div className={'flex flex-wrap items-center gap-2'}>
-              <span className={'font-medium'}>{source.name}</span>
+      <ul className={LIST}>
+        {data.map((source) => {
+          const Icon = source.forwarded
+            ? Users
+            : source.kind === 'website'
+              ? Globe
+              : Send;
 
-              {source.forwarded ? (
-                <Badge variant={'outline'}>{t('admin.forwarded')}</Badge>
-              ) : source.behind ? (
-                <Badge data-test={'source-behind'} variant={'destructive'}>
-                  {t('admin.behind')}
-                </Badge>
-              ) : source.is_active ? (
-                <Badge variant={'secondary'}>{t('admin.healthy')}</Badge>
-              ) : (
-                <Badge variant={'outline'}>{t('admin.inactive')}</Badge>
-              )}
-            </div>
+          const sub = [
+            source.forwarded ? t('admin.forwarded') : null,
+            t('admin.itemCount', { count: source.item_count }),
+            source.forwarded
+              ? null
+              : `${t('admin.lastSuccess')} ${time(source.last_success_at)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ');
 
-            <dl className={'text-muted-foreground grid gap-1 sm:grid-cols-3'}>
-              <div>
-                <dt className={'text-xs'}>{t('admin.items')}</dt>
-                <dd className={'text-foreground'}>{source.item_count}</dd>
+          return (
+            <li className={ROW} data-test={'source-row'} key={source.id}>
+              <span aria-hidden className={INITIALS}>
+                <Icon {...ICON} className={'size-5'} />
+              </span>
+
+              <div className={'min-w-0 flex-1'}>
+                <h2 className={ROW_TITLE}>{source.name}</h2>
+
+                <p className={ROW_SUB}>{sub}</p>
+
+                {source.last_error ? (
+                  <p
+                    className={
+                      'text-stamp-ink text-[13px] leading-[18px] wrap-anywhere'
+                    }
+                  >
+                    {t('admin.lastFailure')} {time(source.last_failure_at)}:{' '}
+                    {source.last_error}
+                  </p>
+                ) : null}
               </div>
 
-              {source.forwarded ? null : (
-                <>
-                  <div>
-                    <dt className={'text-xs'}>{t('admin.lastSuccess')}</dt>
-                    <dd className={'text-foreground'}>
-                      {formatTime(source.last_success_at) ?? t('admin.never')}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt className={'text-xs'}>{t('admin.lastFailure')}</dt>
-                    <dd className={'text-foreground'}>
-                      {formatTime(source.last_failure_at) ?? t('admin.never')}
-                    </dd>
-                  </div>
-                </>
+              {source.forwarded ? null : source.behind ? (
+                <span className={BADGE_UNVERIFIED}>
+                  <Clock {...ICON} className={'size-3.5'} />
+                  {t('admin.behind')}
+                </span>
+              ) : source.is_active ? (
+                <span className={BADGE_SUCCESS}>
+                  <Check {...ICON} className={'size-3.5'} />
+                  {t('admin.healthy')}
+                </span>
+              ) : (
+                <span className={BADGE_QUIET}>
+                  <Pause {...ICON} className={'size-3.5'} />
+                  {t('admin.inactive')}
+                </span>
               )}
-            </dl>
-
-            {source.last_error ? (
-              <p className={'text-destructive break-words'}>
-                {source.last_error}
-              </p>
-            ) : null}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
+
+      <SourcesBehind />
     </AppPage>
   );
 }

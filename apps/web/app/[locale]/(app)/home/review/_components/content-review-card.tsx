@@ -2,16 +2,30 @@
 
 import { useId, useState } from 'react';
 
+import { Check, ChevronDown, Pencil, RefreshCw, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 
-import { Badge } from '@kit/ui/badge';
-import { Button } from '@kit/ui/button';
-import { Input } from '@kit/ui/input';
-import { Label } from '@kit/ui/label';
 import { toast } from '@kit/ui/sonner';
-import { Textarea } from '@kit/ui/textarea';
+import { cn } from '@kit/ui/utils';
 
+import { Sheet } from '../../../_components/sheet';
+import {
+  BADGE_QUIET,
+  BADGE_REJECTED,
+  BADGE_SUCCESS,
+  BADGE_UNVERIFIED,
+  BUTTON_GHOST,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  Field,
+  HINT,
+  ICON,
+  INPUT,
+  LINK,
+  SMALL,
+  TEXTAREA,
+} from '../../../_components/ui';
 import {
   approveContentAction,
   editContentAction,
@@ -47,10 +61,18 @@ function stateOf(row: ReviewRow) {
   return row.needs_review ? 'flagged' : 'approved';
 }
 
+const STATE_BADGE = {
+  draft: [BADGE_QUIET, null],
+  flagged: [BADGE_UNVERIFIED, RefreshCw],
+  approved: [BADGE_SUCCESS, Check],
+  rejected: [BADGE_REJECTED, X],
+} as const;
+
 export function ContentReviewCard({ row }: { row: ReviewRow }) {
   const t = useTranslations('askMu');
   const [editing, setEditing] = useState(false);
   const state = stateOf(row);
+  const [badge, Icon] = STATE_BADGE[state];
 
   const onError = ({ error }: { error: { serverError?: string } }) => {
     toast.error(t(`errors.${error.serverError ?? 'ask_mu_unknown'}`));
@@ -69,142 +91,164 @@ export function ContentReviewCard({ row }: { row: ReviewRow }) {
   const busy = approve.isPending || reject.isPending || edit.isPending;
 
   return (
-    <article
-      className={'bg-card flex flex-col gap-4 rounded-2xl border p-4'}
+    <li
+      className={
+        'border-line flex flex-col gap-2 border-t px-4 py-3.5 first:border-t-0'
+      }
       data-key={row.key}
       data-state={state}
       data-test={'review-content'}
     >
-      <div className={'flex flex-wrap items-center gap-2 text-sm'}>
-        <Badge variant={state === 'approved' ? 'secondary' : 'outline'}>
+      <div className={'flex items-start justify-between gap-2'}>
+        <div className={'min-w-0'}>
+          <h3
+            className={'text-[15px] leading-[22px] font-semibold'}
+            lang={'en'}
+          >
+            {row.title_en ?? <Missing />}
+          </h3>
+
+          <p className={'text-ink-muted text-sm leading-[22px]'} lang={'bn'}>
+            {row.title_bn ?? <Missing />}
+          </p>
+        </div>
+
+        <span className={badge}>
+          {Icon ? <Icon {...ICON} className={'size-3.5'} /> : null}
           {t(`review.states.${state}`)}
-        </Badge>
-
-        {row.edited_at ? (
-          <Badge variant={'outline'}>{t('review.edited')}</Badge>
-        ) : null}
-
-        <span className={'text-muted-foreground'}>
-          {[
-            t(`review.kinds.${row.kind}`),
-            row.topic ? t(`topics.${row.topic}`) : null,
-            row.office,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
         </span>
       </div>
 
-      {editing ? (
+      <p className={'text-ink-muted text-xs leading-4 font-medium'}>
+        {/* A Set, because a topic and its office often share a name, such as Library */}
+        {[
+          ...new Set([
+            t(`review.kinds.${row.kind}`),
+            row.topic ? t(`topics.${row.topic}`) : null,
+            row.office,
+            row.edited_at ? t('review.edited') : null,
+          ]),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+
+      <details className={'group'}>
+        <summary
+          className={cn(
+            LINK,
+            'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+          )}
+        >
+          {t('review.readBoth')}
+          <ChevronDown
+            {...ICON}
+            className={'size-4 transition-transform group-open:rotate-180'}
+          />
+        </summary>
+
+        <div className={'flex flex-col gap-3 pt-1'}>
+          <div className={'grid gap-3 sm:grid-cols-2'}>
+            <Side body={row.body_en} lang={'en'} />
+            <Side body={row.body_bn} lang={'bn'} />
+          </div>
+
+          {row.contact ? (
+            <p className={HINT}>
+              {t('knowledge.contact')}: {row.contact}
+            </p>
+          ) : null}
+
+          {row.source_url ? (
+            <a
+              className={cn(LINK, 'wrap-anywhere')}
+              href={row.source_url}
+              rel={'noreferrer'}
+              target={'_blank'}
+            >
+              {t('knowledge.source')}: {row.source_url}
+            </a>
+          ) : null}
+        </div>
+      </details>
+
+      <div className={'flex flex-wrap gap-2'}>
+        <button
+          className={cn(BUTTON_SECONDARY, SMALL)}
+          data-test={'review-edit'}
+          disabled={busy}
+          onClick={() => setEditing(true)}
+          type={'button'}
+        >
+          <Pencil {...ICON} className={'size-4'} />
+          {t('review.edit')}
+        </button>
+
+        {state !== 'approved' ? (
+          <button
+            className={cn(BUTTON_PRIMARY, SMALL)}
+            data-test={'review-approve'}
+            disabled={busy}
+            onClick={() => approve.execute({ key: row.key })}
+            type={'button'}
+          >
+            <Check {...ICON} className={'size-4'} />
+            {t('review.approve')}
+          </button>
+        ) : null}
+
+        {state !== 'rejected' ? (
+          <button
+            className={cn(BUTTON_GHOST, SMALL)}
+            data-test={'review-reject'}
+            disabled={busy}
+            onClick={() => reject.execute({ key: row.key })}
+            type={'button'}
+          >
+            {t('review.reject')}
+          </button>
+        ) : null}
+      </div>
+
+      <Sheet
+        closeLabel={t('review.cancel')}
+        onClose={() => setEditing(false)}
+        open={editing}
+        title={t('review.edit')}
+      >
         <EditForm
           busy={busy}
           row={row}
-          onCancel={() => setEditing(false)}
           onSave={(values) => edit.execute(values)}
         />
-      ) : (
-        <>
-          <div className={'grid gap-4 sm:grid-cols-2'}>
-            <Side body={row.body_en} lang={'en'} title={row.title_en} />
-            <Side body={row.body_bn} lang={'bn'} title={row.title_bn} />
-          </div>
-
-          <dl className={'grid gap-1 text-sm'}>
-            {row.contact ? (
-              <div className={'flex gap-2'}>
-                <dt className={'text-muted-foreground'}>
-                  {t('knowledge.contact')}
-                </dt>
-                <dd className={'break-all'}>{row.contact}</dd>
-              </div>
-            ) : null}
-
-            {row.source_url ? (
-              <div className={'flex gap-2'}>
-                <dt className={'text-muted-foreground'}>
-                  {t('knowledge.source')}
-                </dt>
-                <dd className={'min-w-0'}>
-                  <a
-                    className={'break-all underline underline-offset-4'}
-                    href={row.source_url}
-                    rel={'noreferrer'}
-                    target={'_blank'}
-                  >
-                    {row.source_url}
-                  </a>
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-
-          <div className={'flex flex-wrap gap-2'}>
-            {state === 'draft' ||
-            state === 'flagged' ||
-            state === 'rejected' ? (
-              <Button
-                data-test={'review-approve'}
-                disabled={busy}
-                onClick={() => approve.execute({ key: row.key })}
-              >
-                {t('review.approve')}
-              </Button>
-            ) : null}
-
-            <Button
-              data-test={'review-edit'}
-              disabled={busy}
-              variant={'outline'}
-              onClick={() => setEditing(true)}
-            >
-              {t('review.edit')}
-            </Button>
-
-            {state !== 'rejected' ? (
-              <Button
-                data-test={'review-reject'}
-                disabled={busy}
-                variant={'ghost'}
-                onClick={() => reject.execute({ key: row.key })}
-              >
-                {t('review.reject')}
-              </Button>
-            ) : null}
-          </div>
-        </>
-      )}
-    </article>
+      </Sheet>
+    </li>
   );
 }
 
-function Side({
-  title,
-  body,
-  lang,
-}: {
-  title: string | null;
-  body: string | null;
-  lang: 'en' | 'bn';
-}) {
+function Missing() {
+  const t = useTranslations('askMu.review');
+
+  return <span className={'text-stamp-ink'}>{t('missing')}</span>;
+}
+
+function Side({ body, lang }: { body: string | null; lang: 'en' | 'bn' }) {
   const t = useTranslations('askMu');
 
   return (
-    <div className={'flex min-w-0 flex-col gap-1'} lang={lang}>
-      <span className={'text-muted-foreground text-xs'}>
+    <div
+      className={
+        'bg-surface-sunken flex min-w-0 flex-col gap-1 rounded-[8px] p-3'
+      }
+      lang={lang}
+    >
+      <span className={'text-ink-muted text-xs leading-4 font-semibold'}>
         {t(`knowledge.languages.${lang}`)}
       </span>
 
-      {title ? (
-        <h3 className={'font-semibold'}>{title}</h3>
-      ) : (
-        <p className={'text-destructive text-sm'}>{t('review.missing')}</p>
-      )}
-
-      {body ? (
-        <p className={'text-sm break-words whitespace-pre-line'}>{body}</p>
-      ) : (
-        <p className={'text-destructive text-sm'}>{t('review.missing')}</p>
-      )}
+      <p className={'text-sm leading-[22px] break-words whitespace-pre-line'}>
+        {body ?? <Missing />}
+      </p>
     </div>
   );
 }
@@ -222,12 +266,10 @@ function EditForm({
   row,
   busy,
   onSave,
-  onCancel,
 }: {
   row: ReviewRow;
   busy: boolean;
   onSave: (values: EditValues) => void;
-  onCancel: () => void;
 }) {
   const t = useTranslations('askMu.review');
   const id = useId();
@@ -251,83 +293,75 @@ function EditForm({
         });
       }}
     >
-      <p className={'text-muted-foreground text-sm'}>{t('editHint')}</p>
+      <p className={HINT}>{t('editHint')}</p>
 
-      <div className={'grid gap-4 sm:grid-cols-2'}>
-        <div className={'flex flex-col gap-2'}>
-          <Label htmlFor={`${id}-title-en`}>{t('titleEn')}</Label>
-          <Input
-            defaultValue={row.title_en ?? ''}
-            id={`${id}-title-en`}
-            maxLength={300}
-            name={'titleEn'}
-            required
-          />
-        </div>
+      <Field id={`${id}-title-en`} label={t('titleEn')}>
+        <input
+          className={INPUT}
+          defaultValue={row.title_en ?? ''}
+          id={`${id}-title-en`}
+          maxLength={300}
+          name={'titleEn'}
+          required
+        />
+      </Field>
 
-        <div className={'flex flex-col gap-2'}>
-          <Label htmlFor={`${id}-title-bn`}>{t('titleBn')}</Label>
-          <Input
-            defaultValue={row.title_bn ?? ''}
-            id={`${id}-title-bn`}
-            lang={'bn'}
-            maxLength={300}
-            name={'titleBn'}
-            required
-          />
-        </div>
+      <Field id={`${id}-title-bn`} label={t('titleBn')}>
+        <input
+          className={INPUT}
+          defaultValue={row.title_bn ?? ''}
+          id={`${id}-title-bn`}
+          lang={'bn'}
+          maxLength={300}
+          name={'titleBn'}
+          required
+        />
+      </Field>
 
-        <div className={'flex flex-col gap-2'}>
-          <Label htmlFor={`${id}-body-en`}>{t('bodyEn')}</Label>
-          <Textarea
-            data-test={'review-body-en'}
-            defaultValue={row.body_en ?? ''}
-            id={`${id}-body-en`}
-            maxLength={5000}
-            name={'bodyEn'}
-            required
-            rows={8}
-          />
-        </div>
+      <Field id={`${id}-body-en`} label={t('bodyEn')}>
+        <textarea
+          className={TEXTAREA}
+          data-test={'review-body-en'}
+          defaultValue={row.body_en ?? ''}
+          id={`${id}-body-en`}
+          maxLength={5000}
+          name={'bodyEn'}
+          required
+          rows={6}
+        />
+      </Field>
 
-        <div className={'flex flex-col gap-2'}>
-          <Label htmlFor={`${id}-body-bn`}>{t('bodyBn')}</Label>
-          <Textarea
-            defaultValue={row.body_bn ?? ''}
-            id={`${id}-body-bn`}
-            lang={'bn'}
-            maxLength={5000}
-            name={'bodyBn'}
-            required
-            rows={8}
-          />
-        </div>
-      </div>
+      <Field id={`${id}-body-bn`} label={t('bodyBn')}>
+        <textarea
+          className={TEXTAREA}
+          defaultValue={row.body_bn ?? ''}
+          id={`${id}-body-bn`}
+          lang={'bn'}
+          maxLength={5000}
+          name={'bodyBn'}
+          required
+          rows={6}
+        />
+      </Field>
 
-      <div className={'flex flex-col gap-2'}>
-        <Label htmlFor={`${id}-contact`}>{t('contact')}</Label>
-        <Input
+      <Field id={`${id}-contact`} label={t('contact')}>
+        <input
+          className={INPUT}
           defaultValue={row.contact ?? ''}
           id={`${id}-contact`}
           maxLength={300}
           name={'contact'}
         />
-      </div>
+      </Field>
 
-      <div className={'flex flex-wrap gap-2'}>
-        <Button data-test={'review-save'} disabled={busy} type={'submit'}>
-          {t('save')}
-        </Button>
-
-        <Button
-          disabled={busy}
-          type={'button'}
-          variant={'ghost'}
-          onClick={onCancel}
-        >
-          {t('cancel')}
-        </Button>
-      </div>
+      <button
+        className={BUTTON_PRIMARY}
+        data-test={'review-save'}
+        disabled={busy}
+        type={'submit'}
+      >
+        {t('save')}
+      </button>
     </form>
   );
 }

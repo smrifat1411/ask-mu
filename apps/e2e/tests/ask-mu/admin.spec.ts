@@ -119,7 +119,7 @@ test.describe('Review queue and admin pages', () => {
     await test.step('a rejected row moves to the rejected list', async () => {
       await card('edit').getByTestId('review-reject').click();
       await expect(card('edit')).toBeHidden();
-      await staff.page.getByTestId('review-state-rejected').click();
+      await staff.page.getByTestId('chip-review-state-rejected').click();
       await expect(card('edit')).toBeVisible();
       await expect(card('edit')).toHaveAttribute('data-state', 'rejected');
     });
@@ -142,6 +142,7 @@ test.describe('Review queue and admin pages', () => {
       const user = boss.page.getByTestId('user-row');
 
       await expect(user).toHaveCount(1);
+      await user.getByTestId('user-open').click();
       await user.getByTestId('user-status').selectOption('suspended');
       await user.getByTestId('user-save').click();
       await expect(user.getByText('Suspended', { exact: true })).toBeVisible();

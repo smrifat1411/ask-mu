@@ -55,18 +55,25 @@
     "role": "Role",
     "department": "Department",
     "batch": "Batch",
-    "studentId": "Student ID"
+    "studentId": "Student ID",
+    "dept": "Dept",
+    "email": "Email"
   },
   "approvals": {
     "title": "Approvals",
     "description": "Check that each person is who they say they are before approving.",
-    "empty": "Nobody is waiting for approval.",
+    "empty": "Nobody is waiting for approval",
     "waiting": "{count, plural, one {# person is} other {# people are}} waiting for approval",
-    "review": "Review",
     "approve": "Approve",
     "reject": "Reject",
-    "batch": "Batch {batch}",
-    "duplicate": "Same Student ID as another request"
+    "duplicate": "Same Student ID as another request",
+    "emptyText": "New requests from your department appear here.",
+    "approvedName": "Approved: {name}",
+    "approvedToast": "Approved.",
+    "rejectedToast": "Rejected. They can fix their details and submit again.",
+    "scopeRep": "{department}, batch {batch, number}: your department and batch.",
+    "scopeTeacher": "{department}: your department, every batch.",
+    "scopeAdmin": "Everyone, every department."
   },
   "errors": {
     "invalidStudentId": "Enter a valid Student ID",
@@ -251,7 +258,8 @@
       "facebook": "Facebook",
       "classroom": "Google Classroom",
       "other": "Another channel"
-    }
+    },
+    "chooseFile": "Choose a file"
   },
   "topics": {
     "routine_today": "Today's routine",
@@ -289,9 +297,7 @@
     "title": "Review",
     "description": "Check each answer against its source page, in both languages, before you approve it.",
     "descriptionOffice": "Answers of {office}. Check each one against its source page, in both languages, before you approve it.",
-    "notices": "Unverified notices",
     "noticesEmpty": "No Unverified notice is waiting for you.",
-    "content": "Answers",
     "stateLabel": "Filter by state",
     "kindLabel": "Filter by section",
     "count": "{count, plural, one {# answer} other {# answers}}",
@@ -324,7 +330,16 @@
     "save": "Save as draft",
     "cancel": "Cancel",
     "saved": "Saved as a draft. Approve it to publish.",
-    "savedLater": "Saved as a draft. Chat can find it after the next content run, because the model service did not answer."
+    "savedLater": "Saved as a draft. Chat can find it after the next content run, because the model service did not answer.",
+    "verifyTitle": "Verify notices",
+    "tabs": {
+      "answers": "Answers ({count})",
+      "notices": "Unverified notices ({count})"
+    },
+    "noticesScope": "Every Unverified notice.",
+    "noticesScopeTeacher": "Unverified notices for {department}, your department.",
+    "readBoth": "Read the answer in both languages",
+    "markedOfficial": "Marked Official."
   },
   "admin": {
     "users": "Users",
@@ -350,7 +365,6 @@
     "behind": "Behind",
     "healthy": "Up to date",
     "inactive": "Off",
-    "items": "Items",
     "lastSuccess": "Last success",
     "lastFailure": "Last failure",
     "never": "Never",
@@ -382,7 +396,11 @@
     "audit": "Audit log",
     "auditDescription": "Every change: who made it, when, and what it was before and after.",
     "noActor": "System or loader",
-    "older": "Older entries"
+    "older": "Older entries",
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "officeIs": "Office: {office}",
+    "before": "Before",
+    "after": "After"
   },
   "privacy": {
     "title": "Privacy",
@@ -416,5 +434,18 @@
   "signIn": {
     "title": "Sign in to Ask MU",
     "text": "Sign in to add notices, approve classmates or review answers. Chat and notices work without an account."
+  },
+  "account": {
+    "yourTools": "Your tools",
+    "more": "More",
+    "settings": "Settings",
+    "privacy": "Privacy",
+    "signOut": "Sign out"
+  },
+  "settings": {
+    "language": "Language",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark"
   }
 }

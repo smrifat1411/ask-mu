@@ -1,22 +1,26 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import {
-  Activity,
   ChevronRight,
-  ClipboardCheck,
-  History,
+  Database,
+  Hourglass,
+  Inbox,
+  List,
+  Lock,
+  LogOut,
   MessageCircleQuestion,
   Plus,
   Settings,
-  UserCheck,
+  ShieldCheck,
+  SquarePen,
+  TriangleAlert,
   Users,
 } from 'lucide-react';
+import { useFormatter } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 
-import { requireUser } from '@kit/supabase/require-user';
+import { Link } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { Trans } from '@kit/ui/trans';
 
 import pathsConfig from '~/config/paths.config';
 import {
@@ -24,14 +28,33 @@ import {
   canReview,
   canReviewContent,
   canVerifyNotices,
+  countContentToReview,
   isAdmin,
   loadAskMuProfile,
   loadPendingReviews,
+  loadUnverifiedNotices,
 } from '~/lib/server/ask-mu-profile';
 
-import { AccountMenu } from '../_components/account-menu';
 import { AppPage } from '../_components/app-page';
-import { AccountStatus } from './_components/account-status';
+import {
+  BADGE_PENDING,
+  BUTTON_PRIMARY,
+  Banner,
+  CARD,
+  EYEBROW,
+  Facts,
+  ICON,
+  INITIALS,
+  initialsOf,
+  LIST,
+  ROW_LINK,
+  ROW_TITLE,
+  WarnBanner,
+} from '../_components/ui';
+import { RoleBadge, StatusBadge } from './_components/badges';
+import { SignOutButton } from './_components/sign-out-button';
+
+type Profile = Awaited<ReturnType<typeof loadAskMuProfile>>;
 
 export const generateMetadata = async () => {
   const t = await getTranslations('askMu.nav');
@@ -39,16 +62,53 @@ export const generateMetadata = async () => {
   return { title: t('account') };
 };
 
-const ADMIN_LINKS = [
-  { key: 'users', href: pathsConfig.app.adminUsers, Icon: Users },
-  { key: 'sources', href: pathsConfig.app.adminSources, Icon: Activity },
-  {
-    key: 'questions',
-    href: pathsConfig.app.adminQuestions,
-    Icon: MessageCircleQuestion,
-  },
-  { key: 'audit', href: pathsConfig.app.adminAudit, Icon: History },
-] as const;
+/** What waits for this person: the numbers beside their tools */
+async function loadCounts(profile: Profile) {
+  const client = getSupabaseServerClient();
+  const count = async (query: PromiseLike<{ count: number | null }>) =>
+    (await query).count ?? 0;
+
+  const [approvals, review, notices, unanswered, reports] = await Promise.all([
+    canReview(profile) ? loadPendingReviews().then((rows) => rows.length) : 0,
+    canReviewContent(profile)
+      ? countContentToReview(
+          profile.role === 'staff' ? (profile.office ?? '') : null,
+        )
+      : 0,
+    // Shown only when Review is about notices alone
+    canVerifyNotices(profile) && !canReviewContent(profile)
+      ? loadUnverifiedNotices().then((rows) => rows.length)
+      : 0,
+    isAdmin(profile)
+      ? count(
+          client
+            .from('chat_unanswered')
+            .select('id', { count: 'exact', head: true })
+            .is('assigned_topic', null),
+        )
+      : 0,
+    isAdmin(profile)
+      ? count(
+          client
+            .from('chat_reports')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'open'),
+        )
+      : 0,
+  ]);
+
+  return { approvals, review, notices, questions: unanswered + reports };
+}
+
+async function loadAccount(id: string) {
+  const { data } = await getSupabaseServerClient()
+    .from('accounts')
+    .select('name, email')
+    .eq('id', id)
+    .single();
+
+  return data;
+}
 
 async function UserHomePage() {
   const profile = await loadAskMuProfile();
@@ -57,109 +117,228 @@ async function UserHomePage() {
     redirect(pathsConfig.app.onboarding);
   }
 
-  const [pending, user] = await Promise.all([
-    canReview(profile) ? loadPendingReviews() : [],
-    requireUser(getSupabaseServerClient()),
+  const [counts, account, t] = await Promise.all([
+    loadCounts(profile),
+    loadAccount(profile.account_id),
+    getTranslations('askMu'),
   ]);
 
+  const name = account?.name || account?.email || '';
+  const department = profile.department?.toUpperCase();
+
+  const facts = profile.student_id
+    ? [
+        { label: t('profile.studentId'), value: profile.student_id },
+        { label: t('profile.dept'), value: department ?? '—' },
+        { label: t('profile.batch'), value: profile.batch ?? '—' },
+      ]
+    : [
+        profile.role === 'staff'
+          ? { label: t('admin.office'), value: profile.office ?? '—' }
+          : { label: t('profile.department'), value: department ?? '—' },
+        { label: t('profile.email'), value: account?.email ?? '—' },
+      ];
+
+  const tools: ToolProps[] = [];
+
+  if (canReview(profile)) {
+    tools.push({
+      href: pathsConfig.app.approvals,
+      Icon: Inbox,
+      label: t('approvals.title'),
+      count: counts.approvals,
+      test: 'approvals-link',
+    });
+  }
+
+  if (canReviewContent(profile)) {
+    tools.push({
+      href: pathsConfig.app.review,
+      Icon: SquarePen,
+      label: t('review.title'),
+      count: counts.review,
+      test: 'review-link',
+    });
+  } else if (canVerifyNotices(profile)) {
+    tools.push({
+      href: pathsConfig.app.review,
+      Icon: ShieldCheck,
+      label: t('review.verifyTitle'),
+      count: counts.notices,
+      test: 'review-link',
+    });
+  }
+
+  if (canPostNotice(profile)) {
+    tools.push({
+      href: pathsConfig.app.addNotice,
+      Icon: Plus,
+      label: t('notices.add'),
+      test: 'add-notice-link',
+    });
+  }
+
+  if (isAdmin(profile)) {
+    tools.push(
+      {
+        href: pathsConfig.app.adminUsers,
+        Icon: Users,
+        label: t('admin.users'),
+        test: 'admin-users-link',
+      },
+      {
+        href: pathsConfig.app.adminSources,
+        Icon: Database,
+        label: t('admin.sources'),
+        test: 'admin-sources-link',
+      },
+      {
+        href: pathsConfig.app.adminQuestions,
+        Icon: MessageCircleQuestion,
+        label: t('admin.questions'),
+        count: counts.questions,
+        test: 'admin-questions-link',
+      },
+      {
+        href: pathsConfig.app.adminAudit,
+        Icon: List,
+        label: t('admin.audit'),
+        test: 'admin-audit-link',
+      },
+    );
+  }
+
   return (
-    <AppPage
-      actions={<AccountMenu user={user.data ?? null} />}
-      title={<Trans i18nKey={'askMu.nav.account'} />}
-    >
-      <AccountStatus profile={profile} />
+    <AppPage title={t('nav.account')}>
+      <section
+        className={`${CARD} flex flex-col gap-3 p-4`}
+        data-test={`account-status-${profile.status}`}
+      >
+        <div className={'flex min-w-0 items-center gap-3'}>
+          <span aria-hidden className={INITIALS}>
+            {initialsOf(name)}
+          </span>
 
-      <ul className={'bg-card divide-y rounded-2xl'}>
-        {pending.length > 0 ? (
-          <li data-test={'approvals-waiting'}>
-            <ActionLink
-              data-test={'approvals-link'}
-              href={pathsConfig.app.approvals}
-              Icon={UserCheck}
-            >
-              <Trans
-                i18nKey={'askMu.approvals.waiting'}
-                values={{ count: pending.length }}
-              />
-            </ActionLink>
-          </li>
-        ) : null}
+          <div className={'min-w-0 flex-1'}>
+            <h2 className={'text-base leading-6 font-semibold wrap-anywhere'}>
+              {name}
+            </h2>
 
-        {canReviewContent(profile) || canVerifyNotices(profile) ? (
-          <li>
-            <ActionLink
-              data-test={'review-link'}
-              href={pathsConfig.app.review}
-              Icon={ClipboardCheck}
-            >
-              <Trans i18nKey={'askMu.review.title'} />
-            </ActionLink>
-          </li>
-        ) : null}
+            <div className={'mt-1 flex flex-wrap gap-1.5'}>
+              <RoleBadge role={profile.role} />
+              <StatusBadge status={profile.status} />
+            </div>
+          </div>
+        </div>
 
-        {isAdmin(profile)
-          ? ADMIN_LINKS.map(({ key, href, Icon }) => (
-              <li key={key}>
-                <ActionLink
-                  data-test={`admin-${key}-link`}
-                  href={href}
-                  Icon={Icon}
-                >
-                  <Trans i18nKey={`askMu.admin.${key}`} />
-                </ActionLink>
-              </li>
-            ))
-          : null}
+        <Facts items={facts} wide={!profile.student_id} />
+      </section>
 
-        {canPostNotice(profile) ? (
-          <li>
-            <ActionLink
-              data-test={'add-notice-link'}
-              href={pathsConfig.app.addNotice}
-              Icon={Plus}
-            >
-              <Trans i18nKey={'askMu.notices.add'} />
-            </ActionLink>
-          </li>
-        ) : null}
+      {profile.status === 'pending' ? (
+        <Banner icon={<Hourglass {...ICON} />} tone={'info'}>
+          <b>{t('status.pending.title')}.</b>{' '}
+          {t(
+            profile.role === 'student'
+              ? 'status.pending.student'
+              : 'status.pending.other',
+          )}{' '}
+          {t('status.pending.wrongDetails')}
+        </Banner>
+      ) : null}
 
-        <li>
-          <ActionLink
-            href={pathsConfig.app.personalAccountSettings}
-            Icon={Settings}
+      {profile.status === 'rejected' ? (
+        <div className={`${CARD} flex flex-col gap-3 p-4`}>
+          <WarnBanner>
+            <b>{t('status.rejected.title')}.</b>{' '}
+            {t('status.rejected.description')}
+          </WarnBanner>
+
+          <Link
+            className={BUTTON_PRIMARY}
+            data-test={'account-status-resubmit'}
+            href={pathsConfig.app.onboarding}
           >
-            <Trans i18nKey={'common.routes.settings'} />
-          </ActionLink>
+            {t('status.rejected.resubmit')}
+          </Link>
+        </div>
+      ) : null}
+
+      {profile.status === 'suspended' ? (
+        <Banner icon={<TriangleAlert {...ICON} />} tone={'warn'}>
+          <b>{t('status.suspended.title')}.</b>{' '}
+          {t('status.suspended.description')}
+        </Banner>
+      ) : null}
+
+      {tools.length ? (
+        <>
+          <h2 className={`${EYEBROW} mt-1`}>{t('account.yourTools')}</h2>
+
+          <ul className={LIST}>
+            {tools.map((tool) => (
+              <Tool key={tool.href} {...tool} />
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      <h2 className={`${EYEBROW} mt-1`}>{t('account.more')}</h2>
+
+      <ul className={LIST}>
+        <Tool
+          href={pathsConfig.app.personalAccountSettings}
+          Icon={Settings}
+          label={t('account.settings')}
+          test={'settings-link'}
+        />
+
+        <Tool
+          href={pathsConfig.app.privacy}
+          Icon={Lock}
+          label={t('account.privacy')}
+        />
+
+        <li className={'border-line border-t'}>
+          <SignOutButton className={`${ROW_LINK} w-full text-left`}>
+            <span aria-hidden className={INITIALS}>
+              <LogOut {...ICON} className={'size-5'} />
+            </span>
+
+            <span className={ROW_TITLE}>{t('account.signOut')}</span>
+          </SignOutButton>
         </li>
       </ul>
     </AppPage>
   );
 }
 
-function ActionLink({
-  href,
-  Icon,
-  children,
-  ...props
-}: React.PropsWithChildren<{
+type ToolProps = {
   href: string;
-  Icon: React.ComponentType<{ className?: string }>;
-  'data-test'?: string;
-}>) {
+  Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  label: string;
+  count?: number;
+  test?: string;
+};
+
+function Tool({ href, Icon, label, count, test }: ToolProps) {
+  const format = useFormatter();
+
   return (
-    <Link
-      className={
-        'hover:bg-accent flex items-center gap-3 px-4 py-3.5 text-sm font-medium first:rounded-t-2xl last:rounded-b-2xl'
-      }
-      href={href}
-      {...props}
-    >
-      <Icon className={'text-muted-foreground size-5'} />
+    <li className={'border-line border-t first:border-t-0'}>
+      <Link className={ROW_LINK} data-test={test} href={href}>
+        <span aria-hidden className={INITIALS}>
+          <Icon {...ICON} className={'size-5'} />
+        </span>
 
-      <span className={'flex-1'}>{children}</span>
+        <span className={`${ROW_TITLE} min-w-0 flex-1`}>{label}</span>
 
-      <ChevronRight className={'text-muted-foreground size-4'} />
-    </Link>
+        {count ? (
+          <span className={BADGE_PENDING}>{format.number(count)}</span>
+        ) : null}
+
+        <ChevronRight {...ICON} className={'text-ink-muted size-4'} />
+      </Link>
+    </li>
   );
 }
 

@@ -1,22 +1,27 @@
 import { redirect } from 'next/navigation';
 
-import { requireUser } from '@kit/supabase/require-user';
-import { getSupabaseServerClient } from '@kit/supabase/server-client';
-import { Card, CardContent, CardDescription, CardHeader } from '@kit/ui/card';
-import { Trans } from '@kit/ui/trans';
+import { LogOut } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
 import pathsConfig from '~/config/paths.config';
 import { loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
-import { AccountMenu } from '../../_components/account-menu';
-import { AppBar } from '../../_components/app-bar';
+import { AppPage } from '../../_components/app-page';
+import { ICON } from '../../_components/ui';
+import { SignOutButton } from '../_components/sign-out-button';
 import { OnboardingForm } from './_components/onboarding-form';
 import { JOINABLE_ROLES } from './_lib/onboarding.schema';
 
+export const generateMetadata = async () => {
+  const t = await getTranslations('askMu.onboarding');
+
+  return { title: t('title') };
+};
+
 async function OnboardingPage() {
-  const [profile, user] = await Promise.all([
+  const [profile, t] = await Promise.all([
     loadAskMuProfile(),
-    requireUser(getSupabaseServerClient()),
+    getTranslations('askMu'),
   ]);
 
   if (profile.onboarded_at && profile.status !== 'rejected') {
@@ -25,35 +30,35 @@ async function OnboardingPage() {
 
   const role = JOINABLE_ROLES.find((item) => item === profile.role);
 
-  // Signing out must work before the form is sent, so the account menu sits in the bar
+  // A first visit has no Account to go back to, so the bar offers sign out instead
   return (
-    <>
-      <AppBar title={<Trans i18nKey={'askMu.onboarding.title'} />}>
-        <AccountMenu user={user.data ?? null} />
-      </AppBar>
-
-      <div className={'flex flex-1 flex-col items-center px-4 py-4'}>
-        <Card className={'w-full max-w-md'}>
-          <CardHeader>
-            <CardDescription>
-              <Trans i18nKey={'askMu.onboarding.description'} />
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            <OnboardingForm
-              defaultValues={{
-                role: role ?? 'student',
-                department: profile.department ?? undefined,
-                studentId: profile.student_id ?? '',
-                batch: profile.batch ?? '',
-                consent: false,
-              }}
-            />
-          </CardContent>
-        </Card>
-      </div>
-    </>
+    <AppPage
+      actions={
+        profile.onboarded_at ? null : (
+          <SignOutButton
+            aria-label={t('account.signOut')}
+            className={
+              'active:bg-brand-soft grid size-11 shrink-0 place-items-center rounded-full'
+            }
+          >
+            <LogOut {...ICON} className={'size-5'} />
+          </SignOutButton>
+        )
+      }
+      backHref={profile.onboarded_at ? pathsConfig.app.home : undefined}
+      description={t('onboarding.description')}
+      title={t('onboarding.title')}
+    >
+      <OnboardingForm
+        defaultValues={{
+          role: role ?? 'student',
+          department: profile.department ?? undefined,
+          studentId: profile.student_id ?? '',
+          batch: profile.batch ?? '',
+          consent: false,
+        }}
+      />
+    </AppPage>
   );
 }
 

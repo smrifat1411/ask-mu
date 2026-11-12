@@ -19,6 +19,7 @@ import {
   PAGE_SIZE,
   noticeHref,
   noticesHref,
+  parseNoticeFilters,
 } from '../_lib/notice-filters';
 import { NoticeListItem, loadNotices } from '../_lib/server/notices.loader';
 import { KeepInView } from './keep-in-view';
@@ -126,16 +127,17 @@ export async function NoticeFeed({
   );
 }
 
-async function NoticeCard({
+/** A notice in a list; Review shows the same card over its Mark Official button. */
+export async function NoticeCard({
   notice,
-  filters,
-  open,
-  current,
+  filters = parseNoticeFilters({}),
+  open = false,
+  current = false,
 }: {
   notice: NoticeListItem;
-  filters: NoticeFilters;
-  open: boolean;
-  current: boolean;
+  filters?: NoticeFilters;
+  open?: boolean;
+  current?: boolean;
 }) {
   const [format, t] = await Promise.all([
     getFormatter(),

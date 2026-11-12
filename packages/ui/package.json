@@ -11,10 +11,8 @@
   },
   "exports": {
     "./alert-dialog": "./src/shadcn/alert-dialog.tsx",
-    "./avatar": "./src/shadcn/avatar.tsx",
     "./button": "./src/shadcn/button.tsx",
     "./card": "./src/shadcn/card.tsx",
-    "./dropdown-menu": "./src/shadcn/dropdown-menu.tsx",
     "./form": "./src/components/form.tsx",
     "./input": "./src/shadcn/input.tsx",
     "./label": "./src/shadcn/label.tsx",
@@ -35,8 +33,6 @@
     "./spinner": "./src/components/spinner.tsx",
     "./global-loader": "./src/components/global-loader.tsx",
     "./loading-overlay": "./src/components/loading-overlay.tsx",
-    "./profile-avatar": "./src/components/profile-avatar.tsx",
-    "./mode-toggle": "./src/components/mode-toggle.tsx",
     "./oauth-provider-logo-image": "./src/components/oauth-provider-logo-image.tsx",
     "./error-boundary": "./src/components/error-boundary.tsx",
     "./csp-provider": "./src/base-ui/csp-provider.tsx"

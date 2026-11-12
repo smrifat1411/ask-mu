@@ -3,28 +3,24 @@
 import { useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Paperclip } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 import { useForm } from 'react-hook-form';
 import type * as z from 'zod';
 
 import { useSupabase } from '@kit/supabase/hooks/use-supabase';
-import { Alert, AlertDescription } from '@kit/ui/alert';
-import { Button } from '@kit/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@kit/ui/form';
-import { Input } from '@kit/ui/input';
-import { NativeSelect, NativeSelectOption } from '@kit/ui/native-select';
-import { Textarea } from '@kit/ui/textarea';
-import { Trans } from '@kit/ui/trans';
 
+import {
+  BUTTON_PRIMARY,
+  Field,
+  ICON,
+  INPUT,
+  LABEL,
+  TEXTAREA,
+  WarnBanner,
+  invalid,
+} from '../../../../_components/ui';
 import {
   CHANNELS,
   DEPARTMENTS,
@@ -37,6 +33,8 @@ import {
 import { addNoticeAction } from '../_lib/server/server-actions';
 
 const BUCKET = 'notice_files';
+
+type Values = z.input<typeof NoticeSchema>;
 
 export function NoticeForm({
   userId,
@@ -52,6 +50,7 @@ export function NoticeForm({
   lockedDepartment?: (typeof DEPARTMENTS)[number];
 }) {
   const t = useTranslations('askMu');
+  const tr = useTranslations();
   const client = useSupabase();
   const { execute, isPending, result } = useAction(addNoticeAction);
 
@@ -59,7 +58,7 @@ export function NoticeForm({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  const form = useForm<z.input<typeof NoticeSchema>>({
+  const form = useForm<Values>({
     resolver: zodResolver(NoticeSchema),
     defaultValues: {
       title: '',
@@ -73,6 +72,13 @@ export function NoticeForm({
       attachmentUrl: '',
     },
   });
+
+  const errors = form.formState.errors;
+  const error = (name: keyof Values) => {
+    const message = errors[name]?.message;
+
+    return message ? tr(message) : undefined;
+  };
 
   const onFileChange = (selected: File | null) => {
     setFile(null);
@@ -107,7 +113,7 @@ export function NoticeForm({
     return bucket.getPublicUrl(path).data.publicUrl;
   };
 
-  const onSubmit = async (data: z.input<typeof NoticeSchema>) => {
+  const onSubmit = async (data: Values) => {
     setFileError(null);
 
     try {
@@ -115,7 +121,12 @@ export function NoticeForm({
 
       const attachmentUrl = file ? await upload(file) : '';
 
-      execute({ ...data, attachmentUrl });
+      // A disabled select sends nothing, so the locked department goes in by hand
+      execute({
+        ...data,
+        department: lockedDepartment ?? data.department,
+        attachmentUrl,
+      });
     } catch (error) {
       console.error(error);
       setFileError('fileUpload');
@@ -128,246 +139,187 @@ export function NoticeForm({
   const channels = forwardOnly ? FORWARD_CHANNELS : CHANNELS;
 
   return (
-    <Form {...form}>
-      <form
-        className={'bg-card flex flex-col gap-4 rounded-2xl p-4 sm:p-6'}
-        data-test={'notice-form'}
-        onSubmit={form.handleSubmit(onSubmit)}
+    <form
+      className={'flex flex-col gap-4'}
+      data-test={'notice-form'}
+      noValidate
+      onSubmit={form.handleSubmit(onSubmit)}
+    >
+      {result.serverError ? (
+        <WarnBanner data-test={'notice-form-error'}>
+          {t(`errors.${result.serverError}`)}
+        </WarnBanner>
+      ) : null}
+
+      <Field
+        error={error('title')}
+        id={'nf-title'}
+        label={t('noticeForm.title')}
       >
-        {result.serverError ? (
-          <Alert data-test={'notice-form-error'} variant={'destructive'}>
-            <AlertDescription>
-              <Trans i18nKey={`askMu.errors.${result.serverError}`} />
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        <FormField
-          name={'title'}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                <Trans i18nKey={'askMu.noticeForm.title'} />
-              </FormLabel>
-
-              <FormControl>
-                <Input data-test={'notice-form-title'} {...field} />
-              </FormControl>
-
-              <FormMessage />
-            </FormItem>
-          )}
+        <input
+          className={INPUT}
+          data-test={'notice-form-title'}
+          id={'nf-title'}
+          {...invalid('nf-title', errors.title)}
+          {...form.register('title')}
         />
+      </Field>
 
-        <FormField
-          name={'body'}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                <Trans i18nKey={'askMu.noticeForm.body'} />
-              </FormLabel>
-
-              <FormControl>
-                <Textarea data-test={'notice-form-body'} rows={6} {...field} />
-              </FormControl>
-
-              <FormMessage />
-            </FormItem>
-          )}
+      <Field error={error('body')} id={'nf-body'} label={t('noticeForm.body')}>
+        <textarea
+          className={TEXTAREA}
+          data-test={'notice-form-body'}
+          id={'nf-body'}
+          rows={6}
+          {...invalid('nf-body', errors.body)}
+          {...form.register('body')}
         />
+      </Field>
 
-        <div className={'grid gap-4 sm:grid-cols-2'}>
-          <FormField
-            name={'category'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.category'} />
-                </FormLabel>
+      <Field id={'nf-category'} label={t('noticeForm.category')}>
+        <select
+          className={INPUT}
+          data-test={'notice-form-category'}
+          id={'nf-category'}
+          {...form.register('category')}
+        >
+          {NOTICE_CATEGORIES.map((category) => (
+            <option key={category} value={category}>
+              {t(`notices.categories.${category}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
 
-                <FormControl>
-                  <NativeSelect
-                    className={'w-full'}
-                    data-test={'notice-form-category'}
-                    {...field}
-                  >
-                    {NOTICE_CATEGORIES.map((category) => (
-                      <NativeSelectOption key={category} value={category}>
-                        {t(`notices.categories.${category}`)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </FormControl>
+      <Field id={'nf-channel'} label={t('noticeForm.channel')}>
+        <select
+          className={INPUT}
+          data-test={'notice-form-channel'}
+          id={'nf-channel'}
+          {...form.register('channel')}
+        >
+          {channels.map((channel) => (
+            <option key={channel} value={channel}>
+              {t(`noticeForm.channels.${channel}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
 
-                <FormMessage />
-              </FormItem>
-            )}
+      <Field id={'nf-department'} label={t('noticeForm.department')}>
+        <select
+          className={INPUT}
+          data-test={'notice-form-department'}
+          disabled={Boolean(lockedDepartment)}
+          id={'nf-department'}
+          {...form.register('department')}
+        >
+          <option value={''}>{t('notices.forEveryone')}</option>
+
+          {DEPARTMENTS.map((department) => (
+            <option key={department} value={department}>
+              {t(`departments.${department}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className={'grid grid-cols-2 gap-3'}>
+        <Field
+          error={error('batch')}
+          id={'nf-batch'}
+          label={t('noticeForm.batch')}
+        >
+          <input
+            className={INPUT}
+            data-test={'notice-form-batch'}
+            id={'nf-batch'}
+            inputMode={'numeric'}
+            maxLength={3}
+            placeholder={t('notices.batchPlaceholder')}
+            {...invalid('nf-batch', errors.batch)}
+            {...form.register('batch')}
           />
+        </Field>
 
-          <FormField
-            name={'channel'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.channel'} />
-                </FormLabel>
-
-                <FormControl>
-                  <NativeSelect
-                    className={'w-full'}
-                    data-test={'notice-form-channel'}
-                    {...field}
-                  >
-                    {channels.map((channel) => (
-                      <NativeSelectOption key={channel} value={channel}>
-                        {t(`noticeForm.channels.${channel}`)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
-            )}
+        <Field
+          error={error('publishedOn')}
+          id={'nf-date'}
+          label={t('noticeForm.date')}
+        >
+          <input
+            className={INPUT}
+            data-test={'notice-form-date'}
+            id={'nf-date'}
+            max={today}
+            type={'date'}
+            {...invalid('nf-date', errors.publishedOn)}
+            {...form.register('publishedOn')}
           />
+        </Field>
+      </div>
 
-          <FormField
-            name={'department'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.department'} />
-                </FormLabel>
+      <Field
+        error={error('originalUrl')}
+        id={'nf-link'}
+        label={t('noticeForm.link')}
+      >
+        <input
+          className={INPUT}
+          data-test={'notice-form-link'}
+          id={'nf-link'}
+          inputMode={'url'}
+          placeholder={'https://'}
+          {...invalid('nf-link', errors.originalUrl)}
+          {...form.register('originalUrl')}
+        />
+      </Field>
 
-                <FormControl>
-                  <NativeSelect
-                    className={'w-full'}
-                    data-test={'notice-form-department'}
-                    disabled={Boolean(lockedDepartment)}
-                    {...field}
-                  >
-                    <NativeSelectOption value={''}>
-                      {t('notices.forEveryone')}
-                    </NativeSelectOption>
+      <div className={'flex flex-col gap-1.5'}>
+        <span className={LABEL}>{t('noticeForm.file')}</span>
 
-                    {DEPARTMENTS.map((department) => (
-                      <NativeSelectOption key={department} value={department}>
-                        {t(`departments.${department}`)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </FormControl>
+        {/* The whole box is the file input's label, so a tap anywhere opens the picker */}
+        <label
+          className={
+            'border-line-strong bg-surface-raised text-ink-muted has-focus-visible:outline-ring flex cursor-pointer items-center gap-3 rounded-[14px] border border-dashed p-4 text-sm leading-[22px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2'
+          }
+        >
+          <Paperclip {...ICON} className={'size-5 shrink-0'} />
 
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <span className={'min-w-0 wrap-anywhere'}>
+            {file
+              ? file.name
+              : `${t('noticeForm.chooseFile')} · ${t('noticeForm.fileHint')}`}
+          </span>
 
-          <FormField
-            name={'batch'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.batch'} />
-                </FormLabel>
-
-                <FormControl>
-                  <Input
-                    data-test={'notice-form-batch'}
-                    inputMode={'numeric'}
-                    maxLength={3}
-                    placeholder={t('notices.batchPlaceholder')}
-                    {...field}
-                  />
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            name={'publishedOn'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.date'} />
-                </FormLabel>
-
-                <FormControl>
-                  <Input
-                    data-test={'notice-form-date'}
-                    max={today}
-                    type={'date'}
-                    {...field}
-                  />
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            name={'originalUrl'}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey={'askMu.noticeForm.link'} />
-                </FormLabel>
-
-                <FormControl>
-                  <Input
-                    data-test={'notice-form-link'}
-                    inputMode={'url'}
-                    placeholder={'https://'}
-                    {...field}
-                  />
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className={'flex flex-col gap-1.5'}>
-          <label className={'text-sm font-medium'} htmlFor={'notice-file'}>
-            <Trans i18nKey={'askMu.noticeForm.file'} />
-          </label>
-
-          <Input
+          <input
             accept={Object.keys(FILE_TYPES).join(',')}
+            className={'sr-only'}
             data-test={'notice-form-file'}
-            id={'notice-file'}
             onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
             type={'file'}
           />
+        </label>
 
-          {fileError ? (
-            <p
-              className={'text-destructive text-sm'}
-              data-test={'notice-form-file-error'}
-              role={'alert'}
-            >
-              <Trans i18nKey={`askMu.errors.${fileError}`} />
-            </p>
-          ) : (
-            <FormDescription>
-              <Trans i18nKey={'askMu.noticeForm.fileHint'} />
-            </FormDescription>
-          )}
-        </div>
+        {fileError ? (
+          <span
+            className={'text-stamp-ink text-[13px] leading-[18px] font-medium'}
+            data-test={'notice-form-file-error'}
+            role={'alert'}
+          >
+            {t(`errors.${fileError}`)}
+          </span>
+        ) : null}
+      </div>
 
-        <Button
-          className={'w-fit'}
-          data-test={'notice-form-submit'}
-          disabled={busy}
-          type={'submit'}
-        >
-          <Trans i18nKey={'askMu.noticeForm.submit'} />
-        </Button>
-      </form>
-    </Form>
+      <button
+        className={BUTTON_PRIMARY}
+        data-test={'notice-form-submit'}
+        disabled={busy}
+        type={'submit'}
+      >
+        {t('noticeForm.submit')}
+      </button>
+    </form>
   );
 }

@@ -29,6 +29,12 @@ test.describe('Ask MU accounts', () => {
 
     await test.step('valid details leave the student pending', async () => {
       await student.fillStudentForm(studentId, batch);
+
+      // The Submitted sheet, with Doel's success, leads to Account
+      const submitted = studentPage.getByTestId('onboarding-submitted');
+
+      await expect(submitted).toBeVisible();
+      await submitted.getByRole('link').click();
       await studentPage.waitForURL(/\/home$/);
       await expect(
         studentPage.getByTestId('account-status-pending'),

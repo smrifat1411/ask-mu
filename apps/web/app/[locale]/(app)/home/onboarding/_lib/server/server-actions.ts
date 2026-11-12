@@ -1,12 +1,8 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-
 import { authActionClient } from '@kit/next/safe-action';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
-import pathsConfig from '~/config/paths.config';
 import { toActionError } from '~/lib/server/ask-mu-profile';
 
 import { OnboardingSchema } from '../onboarding.schema';
@@ -29,6 +25,5 @@ export const submitOnboardingAction = authActionClient
       throw toActionError(error);
     }
 
-    revalidatePath('/', 'layout');
-    redirect(pathsConfig.app.home);
+    // No redirect: the form shows the Submitted sheet, which leads to Account
   });

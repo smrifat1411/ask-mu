@@ -20,18 +20,9 @@ export class AuthPageObject {
   }
 
   async signOut() {
-    // The profile menu lives on the Account screen
+    // Sign out is the last row on the Account screen
     await this.page.goto('/home');
-
-    const trigger = this.page.locator('[data-test="account-dropdown-trigger"]');
-
-    await trigger.click();
-
-    const signOutButton = this.page.locator(
-      '[data-test="workspace-sign-out"], [data-test="account-dropdown-sign-out"]',
-    );
-
-    await signOutButton.click();
+    await this.page.getByTestId('sign-out').click();
   }
 
   async signIn(params: { email: string; password: string }) {

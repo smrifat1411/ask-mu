@@ -42,6 +42,35 @@ export const loadOptionalProfile = cache(async () => {
   return data;
 });
 
+/** Answers waiting for a reviewer: drafts, and approved ones whose source changed */
+export async function countContentToReview(office: string | null) {
+  let query = getSupabaseServerClient()
+    .from('content')
+    .select('key', { count: 'exact', head: true })
+    .is('rejected_at', null)
+    .or('last_reviewed_at.is.null,needs_review.is.true');
+
+  if (office !== null) {
+    query = query.eq('office', office);
+  }
+
+  const { count } = await query;
+
+  return count ?? 0;
+}
+
+export const loadUnverifiedNotices = cache(async () => {
+  const { data, error } = await getSupabaseServerClient().rpc(
+    'ask_mu_unverified_notices',
+  );
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+});
+
 export const loadPendingReviews = cache(async () => {
   const { data, error } = await getSupabaseServerClient().rpc(
     'ask_mu_pending_reviews',
