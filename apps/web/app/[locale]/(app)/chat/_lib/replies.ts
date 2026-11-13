@@ -68,7 +68,8 @@ export const REPLIES = {
       'Hello! I’m Ask MU, the assistant for Metropolitan University. Ask me about admission, fees, services, teachers or notices.',
     thanks: 'You’re welcome! Ask me any time.',
     bot_identity:
-      'I’m Ask MU, the assistant for Metropolitan University, Sylhet. I answer from information the university has reviewed, and I show where each answer comes from.',
+      'I’m Ask MU, an assistant for Metropolitan University, Sylhet. I answer from the university’s public information, checked by a person, and I show where each answer comes from. I was built by MD Rifat Hossain, a CSE student at Metropolitan University, as a project for the Artificial Intelligence Lab course, supervised by Bushra Azmat Hussain, Lecturer, Department of CSE.',
+    builder: 'MD Rifat Hossain on GitHub',
     decline:
       'Sorry, I can only help with Metropolitan University: admission, services, teachers, offices and notices.',
     unsure:
@@ -137,7 +138,8 @@ export const REPLIES = {
       'হ্যালো! আমি Ask MU, মেট্রোপলিটন ইউনিভার্সিটির সহকারী। ভর্তি, ফি, সেবা, শিক্ষক বা নোটিশ নিয়ে যা জানতে চান, জিজ্ঞেস করুন।',
     thanks: 'আপনাকেও ধন্যবাদ! আর কিছু জানতে চাইলে জিজ্ঞেস করবেন।',
     bot_identity:
-      'আমি Ask MU, মেট্রোপলিটন ইউনিভার্সিটি, সিলেটের সহকারী। ইউনিভার্সিটির যাচাই করা তথ্য থেকে উত্তর দিই, আর প্রতিটি উত্তরের সূত্র দেখাই।',
+      'আমি Ask MU, মেট্রোপলিটন ইউনিভার্সিটি, সিলেটের সহকারী। ইউনিভার্সিটির প্রকাশিত তথ্য থেকে, একজন মানুষের যাচাই করা উত্তর দিই, আর প্রতিটি উত্তরের সূত্র দেখাই। আমাকে বানিয়েছেন মেট্রোপলিটন ইউনিভার্সিটির সিএসই শিক্ষার্থী মো. রিফাত হোসেন, আর্টিফিশিয়াল ইন্টেলিজেন্স ল্যাব কোর্সের প্রজেক্ট হিসেবে, সিএসই বিভাগের প্রভাষক বুশরা আজমত হোসেনের তত্ত্বাবধানে।',
+    builder: 'MD Rifat Hossain-এর GitHub',
     decline:
       'দুঃখিত, আমি শুধু মেট্রোপলিটন ইউনিভার্সিটির বিষয়ে সাহায্য করতে পারি: ভর্তি, সেবা, শিক্ষক, অফিস আর নোটিশ।',
     unsure: 'এ বিষয়ে আমি নিশ্চিত নই, তাই অনুমান করে কিছু বলব না। অফিসে জিজ্ঞেস করুন:',
@@ -202,7 +204,8 @@ export const REPLIES = {
       'Hello! Ami Ask MU, Metropolitan University-r assistant. Admission, fee, service, teacher ba notice niye ja jante chan, jiggesh korun.',
     thanks: 'Apnakeo dhonnobad! Ar kichu jante chaile jiggesh korben.',
     bot_identity:
-      'Ami Ask MU, Metropolitan University, Sylhet-er assistant. University-r jachai kora tottho theke uttor dei, ar protita uttorer source dekhai.',
+      'Ami Ask MU, Metropolitan University, Sylhet-er assistant. University-r publish kora tottho theke, ekjon manusher jachai kora uttor dei, ar protita uttorer source dekhai. Amake baniyechen Metropolitan University-r CSE student MD Rifat Hossain, Artificial Intelligence Lab course-er project hishebe, CSE department-er Lecturer Bushra Azmat Hussain-er tottwabodhane.',
+    builder: 'MD Rifat Hossain-er GitHub',
     decline:
       'Dukkhito, ami shudhu Metropolitan University-r bishoye help korte pari: admission, service, teacher, office ar notice.',
     unsure:

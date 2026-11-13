@@ -49,3 +49,14 @@ const STATED = /\p{Nd}|\b(?:ssc|hsc)\b|এসএসসি|এইচএসসি/
 export function asksOwnResult(text: string) {
   return OWN_RESULT.test(text) && !STATED.test(text);
 }
+
+// "developer ke?" went to the teacher directory. "who made you" and "tomake ke banaise"
+// already reach the introduction. ponytail: "who is the IT office's developer" would too.
+const BUILDER =
+  /(?<![\p{L}])(?:developers?|builders?|creators?|makers?)(?![\p{L}])|ডেভেলপার|নির্মাতা/iu;
+const WHO =
+  /(?<![\p{L}])(?:who|whose|ke|kara?)(?![\p{L}])|(?<![\p{L}\p{M}])(?:কে|কারা?)(?![\p{L}\p{M}])/iu;
+
+export function asksWhoBuilt(text: string) {
+  return BUILDER.test(text) && WHO.test(text);
+}

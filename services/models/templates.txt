@@ -809,6 +809,7 @@ banglish: [tomar|apnar] nam ki
 banglish: [tumi|apni] ki korte [paro|paren]
 banglish: [tumi|apni] [ki|] [manush|robot|bot|ai|chatbot]
 banglish: tomake ke [banaise|banaiche|toiri korse]
+banglish: [ask mu|eta|ei app|tomar] [er|] [developer|creator] ke
 banglish: [ask mu|eta] ki [jinish|app|kore]
 banglish: ki ki [jiggesh|prosno|question] korte pari [tomake|ekhane|]
 banglish: [ki ki|kon kon] bishoye [help|sahajjo] korte paro
@@ -818,6 +819,7 @@ bangla: [তোমার|আপনার] নাম কী
 bangla: [তুমি|আপনি] কী করতে [পারো|পারেন]
 bangla: [তুমি|আপনি] কি [মানুষ|রোবট|বট|এআই]
 bangla: তোমাকে কে [বানিয়েছে|তৈরি করেছে]
+bangla: [Ask MU|এই অ্যাপ|তোমার] [এর|] ডেভেলপার কে
 bangla: [Ask MU|এটা] কী [জিনিস|অ্যাপ|করে]
 bangla: কী কী [প্রশ্ন|জিজ্ঞেস] করতে পারি
 bangla: কোন কোন বিষয়ে সাহায্য করতে পারো
@@ -827,6 +829,7 @@ english: what is your name
 english: what can you do
 english: are you a [human|robot|bot|real person]
 english: who [made|built|created] you
+english: who is the [developer|creator] of [ask mu|this app|this]
 english: what is [ask mu|this app|this]
 english: what can I ask [you|here]
 english: how do I use [this|this app|ask mu]

@@ -8,7 +8,7 @@ import pathsConfig from '~/config/paths.config';
 import { Database } from '~/lib/database.types';
 import { askModel } from '~/lib/server/model-service';
 
-import { asksOwnResult, levelFirst } from '../asked';
+import { asksOwnResult, asksWhoBuilt, levelFirst } from '../asked';
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
 import {
   AskedDay,
@@ -60,6 +60,7 @@ const KIND_PAGES: Partial<Record<ContentRow['kind'], string>> = {
 
 const GENERAL_CONTACT = 'contact-general';
 const EXAM_CONTACT = 'contact-exam';
+const BUILDER_PROFILE = 'https://github.com/smrifat1411';
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
 const KNOWLEDGE_FILES = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/knowledge_files/`;
 
@@ -792,13 +793,24 @@ async function answerBus(message: RoutedMessage) {
 }
 
 async function route(message: RoutedMessage, confident: boolean) {
+  if (asksWhoBuilt(message.text)) {
+    message.topic = 'bot_identity';
+  }
+
   const { language, topic } = message;
   const labels = REPLIES[language];
 
   const fixed = FIXED_TOPICS.find((name) => name === topic);
 
   if (fixed) {
-    return emptyReply(language, labels[fixed]);
+    return {
+      ...emptyReply(language, labels[fixed]),
+      // People ask who built Ask MU ("developer aura", live on 2026-11-13)
+      links:
+        fixed === 'bot_identity'
+          ? [{ href: BUILDER_PROFILE, label: labels.builder }]
+          : [],
+    };
   }
 
   if (asksOwnResult(message.text)) {

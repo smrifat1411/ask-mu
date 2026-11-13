@@ -370,6 +370,27 @@ test.describe('Ask MU chat', () => {
     await expect(await ask(page, 'tumi ke?')).toContainText('Ami Ask MU');
   });
 
+  test('the introduction names who built Ask MU and who supervised it, with a link', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    for (const [question, builder, supervisor] of [
+      ['who made you?', 'MD Rifat Hossain', 'Bushra Azmat Hussain'],
+      ['তোমাকে কে বানিয়েছে?', 'মো. রিফাত হোসেন', 'বুশরা আজমত হোসেন'],
+      // The model sends this one to the Directory; the word rule brings it here
+      ['developer ke?', 'MD Rifat Hossain', 'Bushra Azmat Hussain'],
+    ] as const) {
+      const reply = await ask(page, question);
+
+      await expect(reply.getByTestId('chat-text')).toContainText(builder);
+      await expect(reply.getByTestId('chat-text')).toContainText(supervisor);
+      await expect(
+        reply.getByTestId('chat-link').getByRole('link'),
+      ).toHaveAttribute('href', 'https://github.com/smrifat1411');
+    }
+  });
+
   test('a low-confidence message gives a contact and logs no identity', async ({
     page,
   }) => {

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   asksOwnResult,
+  asksWhoBuilt,
   levelFirst,
 } from '../../../web/app/[locale]/(app)/chat/_lib/asked';
 
@@ -105,5 +106,27 @@ test('results asked about a rule, or stated, still go to search', () => {
     'my resultant fee',
   ]) {
     expect(asksOwnResult(text), text).toBe(false);
+  }
+});
+
+test('asking who built Ask MU reaches the introduction', () => {
+  for (const text of [
+    'developer ke?',
+    'ask mu er developer ke',
+    'who is the developer?',
+    'Who are the creators of this app',
+    'তোমার ডেভেলপার কে?',
+    'এই অ্যাপের নির্মাতা কারা?',
+  ]) {
+    expect(asksWhoBuilt(text), text).toBe(true);
+  }
+
+  for (const text of [
+    'developer aura',
+    'software developer job ache?',
+    'তোমাকে কে বানিয়েছে?',
+    'who is vc?',
+  ]) {
+    expect(asksWhoBuilt(text), text).toBe(false);
   }
 });
