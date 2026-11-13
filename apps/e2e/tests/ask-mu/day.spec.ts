@@ -5,6 +5,7 @@ import {
   covers,
   dhakaToday,
   mentions,
+  namesWeeklyHolidays,
 } from '../../../web/app/[locale]/(app)/chat/_lib/day';
 
 // No browser: the day a question asks about, and the calendar lines that mention it.
@@ -90,6 +91,12 @@ test.describe('The lines that mention a day', () => {
       'Weekly holidays: Friday and Saturday',
     ]);
     expect(mentions(WEEKLY, '2026-11-15')).toEqual([]);
+  });
+
+  test('only a weekly line with a weekday names the weekly holidays', () => {
+    expect(namesWeeklyHolidays(WEEKLY)).toBe(true);
+    expect(namesWeeklyHolidays(HOLIDAYS)).toBe(false);
+    expect(namesWeeklyHolidays('সাপ্তাহিক ছুটি: শুক্রবার ও শনিবার')).toBe(true);
   });
 
   test('a calendar covers the days between its first and last date', () => {

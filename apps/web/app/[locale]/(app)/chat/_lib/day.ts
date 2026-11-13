@@ -296,3 +296,12 @@ export function covers(text: string, date: string) {
 
   return dates.length > 0 && dates[0]! <= date && date <= dates.at(-1)!;
 }
+
+/** Whether a text names the weekly holidays: a "weekly" line with a weekday in it. */
+export function namesWeeklyHolidays(text: string) {
+  return clean(text)
+    .split('\n')
+    .some(
+      (line) => WEEKLY.test(line) && WEEKDAYS.some((day) => day.test(line)),
+    );
+}

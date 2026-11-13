@@ -9,7 +9,14 @@ import { Database } from '~/lib/database.types';
 import { askModel } from '~/lib/server/model-service';
 
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
-import { AskedDay, askedDay, covers, dhakaToday, mentions } from '../day';
+import {
+  AskedDay,
+  askedDay,
+  covers,
+  dhakaToday,
+  mentions,
+  namesWeeklyHolidays,
+} from '../day';
 import {
   ChatAnswer,
   ChatLink,
@@ -647,7 +654,9 @@ async function answerDay(message: RoutedMessage, day: AskedDay) {
     parts.push(labels.noticesSay);
   } else if (quoted.length === 0) {
     parts.push(
-      rows.some(({ body_en }) => covers(body_en, day.date))
+      // Without the weekly holidays a Friday would read as a working day
+      rows.some(({ body_en }) => namesWeeklyHolidays(body_en)) &&
+        rows.some(({ body_en }) => covers(body_en, day.date))
         ? labels.nothingListed
         : labels.notCovered,
     );
