@@ -129,6 +129,27 @@ test.describe('Ask MU on another website', () => {
     await context.close();
   });
 
+  // Live, the chat took 3.3 s from the click until React held the box, and a question
+  // typed sooner stayed in the box with Send off for good
+  test('a question typed before the chat finished loading can be sent', async ({
+    page,
+  }) => {
+    // Scripts only: a slow stylesheet would hold back the box itself
+    await page.route('**/_next/static/chunks/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+
+    await openSite(page, ALLOWED);
+    await page.getByRole('button', { name: 'Ask MU a question' }).click();
+
+    const chat = page.frameLocator('iframe');
+
+    await chat.getByTestId('chat-input').pressSequentially('fees');
+
+    await expect(chat.getByTestId('chat-send')).toBeEnabled();
+  });
+
   test('only the chat may be framed, and only by the listed sites', async ({
     page,
     request,

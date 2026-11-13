@@ -120,6 +120,10 @@ export function Chat({ embedded = false }: { embedded?: boolean }) {
   // The renderer and the thinking animation load while the person reads the welcome
   useEffect(() => preloadDoel(['think', 'idle', 'empty']), []);
 
+  // Text typed before the page finished loading sits in the box but not in state, and Send
+  // would stay off until the next key. The widget loads on the click, so people type early.
+  useEffect(() => setDraft(input.current?.value ?? ''), []);
+
   function afterThinking(update: () => void) {
     const left = MIN_THINK_MS - (performance.now() - sentAt.current);
 
