@@ -35,6 +35,13 @@ type Extracted = {
 };
 
 const MAX_HTML = 2 * 1024 * 1024;
+
+// The model service reads files; when it cannot, the page says so in its own words
+function extract(path: string, body: BodyInit, contentType: string) {
+  return readWithModel<Extracted>(path, body, contentType).catch(() => {
+    throw new Error('ask_mu_reader_down');
+  });
+}
 const FETCH_TIMEOUT_MS = 15_000;
 const UNIVERSITY = new Set(['metrouni.edu.bd', 'www.metrouni.edu.bd']);
 const TELEGRAM_POST = /^\/([A-Za-z][A-Za-z0-9_]{3,31})\/(\d{1,9})\/?$/;
@@ -148,7 +155,7 @@ export const readKnowledgeAction = authActionClient
           throw new Error('ask_mu_invalid_input');
         }
 
-        found = await readWithModel<Extracted>(
+        found = await extract(
           '/extract/pdf',
           await file.arrayBuffer(),
           'application/pdf',
@@ -164,7 +171,7 @@ export const readKnowledgeAction = authActionClient
         try {
           const page = await fetchPage(input.url);
 
-          found = await readWithModel<Extracted>(
+          found = await extract(
             '/extract/html',
             JSON.stringify({
               html: page.html,

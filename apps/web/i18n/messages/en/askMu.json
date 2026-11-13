@@ -99,7 +99,8 @@
     "ask_mu_email_taken": "An account with this email already exists. Find it in the list and give it a new password instead.",
     "currentPasswordRequired": "Enter your current password",
     "passwordLength": "Use {min, number} to {max, number} characters",
-    "passwordMismatch": "The two new passwords are not the same"
+    "passwordMismatch": "The two new passwords are not the same",
+    "ask_mu_reader_down": "The reader is not answering, so nothing was read. Try again in a minute."
   },
   "nav": {
     "main": "Main",

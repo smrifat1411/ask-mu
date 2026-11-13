@@ -123,7 +123,11 @@ export function KnowledgeForm({
 
   const onError = ({ error }: { error: { serverError?: string } }) => {
     setReading(null);
-    toast.error(tAll(`errors.${error.serverError ?? 'ask_mu_unknown'}`));
+    const code = error.serverError?.startsWith('ask_mu_')
+      ? error.serverError
+      : 'ask_mu_unknown';
+
+    toast.error(tAll(`errors.${code}`));
   };
 
   const read = useAction(readKnowledgeAction, {
