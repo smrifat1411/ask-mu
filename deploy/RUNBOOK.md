@@ -130,7 +130,7 @@ HF_TOKEN=$(cat ~/.config/askmu/hf-token) uvx --from huggingface_hub==2.4.0 hf up
   smrifat1411/ask-mu-models generated . --commit-message "What changed" \
   --include run.json --include '*.joblib' --include embedder/model.int8.onnx \
   --include 'embedder/*.json' --include topics/model.int8.onnx \
-  --include 'topics/*.json' --include 'banglish/*'
+  --include 'topics/*.json' --include 'banglish/*' --include vocabulary.json
 ```
 
 Put the commit id it prints into `MODELS_REVISION`, commit, and push: CI runs, then Coolify builds the new image. Every revision stays on the Hub, so a rollback is the old id back in the Dockerfile.

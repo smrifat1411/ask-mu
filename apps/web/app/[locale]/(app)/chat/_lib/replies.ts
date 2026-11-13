@@ -68,7 +68,20 @@ export const REPLIES = {
     unsure:
       'I’m not sure about this one, and I don’t want to guess. Please ask the office:',
     notYet:
-      'I don’t have routines, rooms, exams or buses yet. You can check the Notice Hub, or ask the office:',
+      'I don’t have routines, rooms or exams yet. You can check the Notice Hub, or ask the office:',
+    bus: 'I don’t have bus times or where a bus is now: the university has not published them. Here is what I have:',
+    dayIs: '{day}: {date}.',
+    dayToday: 'Today',
+    dayTomorrow: 'Tomorrow',
+    dayAfter: 'The day after tomorrow',
+    dayYesterday: 'Yesterday',
+    dayThat: 'That day',
+    calendarSays: 'The academic calendar says:',
+    noticesSay: 'These notices mention that day:',
+    nothingListed:
+      'The academic calendar and the notices of the last two months list no holiday or closure for it.',
+    notCovered:
+      'The academic calendar I have does not reach that day yet, so check the latest notices.',
     serviceDown:
       'I can’t answer right now because part of the system is down. Please try again soon. In the meantime:',
     tooLong: 'That message is too long. Please keep it within 500 characters.',
@@ -117,7 +130,20 @@ export const REPLIES = {
       'দুঃখিত, আমি শুধু মেট্রোপলিটন ইউনিভার্সিটির বিষয়ে সাহায্য করতে পারি: ভর্তি, সেবা, শিক্ষক, অফিস আর নোটিশ।',
     unsure: 'এ বিষয়ে আমি নিশ্চিত নই, তাই অনুমান করে কিছু বলব না। অফিসে জিজ্ঞেস করুন:',
     notYet:
-      'রুটিন, রুম, পরীক্ষা আর বাসের তথ্য এখনো আমার কাছে নেই। নোটিশ হাব দেখতে পারেন, অথবা অফিসে জিজ্ঞেস করুন:',
+      'রুটিন, রুম আর পরীক্ষার তথ্য এখনো আমার কাছে নেই। নোটিশ হাব দেখতে পারেন, অথবা অফিসে জিজ্ঞেস করুন:',
+    bus: 'বাসের সময় বা বাস এখন কোথায়, সে তথ্য আমার কাছে নেই: বিশ্ববিদ্যালয় তা প্রকাশ করেনি। যা আছে:',
+    dayIs: '{day}: {date}।',
+    dayToday: 'আজ',
+    dayTomorrow: 'আগামীকাল',
+    dayAfter: 'পরশু',
+    dayYesterday: 'গতকাল',
+    dayThat: 'সেই দিন',
+    calendarSays: 'একাডেমিক ক্যালেন্ডারে আছে:',
+    noticesSay: 'এই নোটিশগুলোতে দিনটির কথা আছে:',
+    nothingListed:
+      'একাডেমিক ক্যালেন্ডারে আর গত দুই মাসের নোটিশে এই দিনের কোনো ছুটি বা বন্ধের কথা নেই।',
+    notCovered:
+      'আমার কাছে থাকা একাডেমিক ক্যালেন্ডার এখনো এই দিন পর্যন্ত পৌঁছায়নি, তাই সর্বশেষ নোটিশ দেখে নিন।',
     serviceDown:
       'এখন উত্তর দিতে পারছি না, সিস্টেমের একটা অংশ বন্ধ আছে। একটু পরে আবার চেষ্টা করুন। এর মধ্যে:',
     tooLong: 'মেসেজটি অনেক বড়। ৫০০ অক্ষরের মধ্যে লিখুন।',
@@ -164,7 +190,20 @@ export const REPLIES = {
     unsure:
       'Eta niye ami sure na, tai onuman kore kichu bolbo na. Office-e jiggesh korun:',
     notYet:
-      'Routine, room, exam ar bus-er tottho ekhono amar kache nai. Notice Hub dekhte paren, othoba office-e jiggesh korun:',
+      'Routine, room ar exam-er tottho ekhono amar kache nai. Notice Hub dekhte paren, othoba office-e jiggesh korun:',
+    bus: 'Bus-er time ba bus ekhon kothay, sei tottho amar kache nai: university eta publish kore nai. Ja ache:',
+    dayIs: '{day}: {date}.',
+    dayToday: 'Aj',
+    dayTomorrow: 'Kal',
+    dayAfter: 'Porshu',
+    dayYesterday: 'Gotokal',
+    dayThat: 'Oi din',
+    calendarSays: 'Academic calendar-e ache:',
+    noticesSay: 'Ei notice gulote oi diner kotha ache:',
+    nothingListed:
+      'Academic calendar ar gotho dui masher notice-e oi diner kono chuti ba bondho-r kotha nai.',
+    notCovered:
+      'Amar kache thaka academic calendar ekhono oi din porjonto jay nai, tai latest notice dekhe nin.',
     serviceDown:
       'Ekhon uttor dite parchi na, system-er ekta ongsho bondho ache. Ektu pore abar try korun. Ei fake:',
     tooLong: 'Message-ta onek boro. 500 okkhorer moddhe likhun.',

@@ -29,6 +29,7 @@ import train
 import train_notices
 from audience import AUDIENCE_CATEGORIES, audience
 from predict import Models
+from spelling import Speller, one_edit
 from text import MAX_TEXT, OUT_OF_SCOPE, STYLES, TOPICS, is_bangla, normalize
 
 BANGLA_WORD = "কোথায়"  # holds a letter with two valid encodings
@@ -287,6 +288,16 @@ class PredictTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "again"):
                     predict.load(folder)
 
+    def test_the_vocabulary_loads_when_present(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            self.saved(folder)
+            with mock.patch.object(predict, "Network"):
+                self.assertIsNone(predict.load(folder).speller)
+                Speller({"library": 1}).save(folder / predict.VOCABULARY)
+                speller = predict.load(folder).speller
+            self.assertEqual(speller.word("libary"), "library")
+
     def test_a_notice_model_from_another_embedder_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
@@ -357,6 +368,27 @@ class PredictTests(unittest.TestCase):
         models = dataclasses.replace(self.models, topics=network)
         self.assertEqual(models.understand("library kothay")["topic"], "library")
 
+    def test_a_mistyped_word_is_read_as_the_known_word(self):
+        models = dataclasses.replace(
+            self.models, speller=Speller.from_texts(["where is the library"])
+        )
+        result = models.understand("Where is the libary")
+        self.assertEqual(result["reading"], "where is the library")
+        self.assertEqual(result["topic"], "library")
+        self.assertEqual(result["language"], "english")
+
+    def test_a_reading_the_model_is_less_sure_of_is_not_kept(self):
+        # "library" is missing from this vocabulary, so the speller turns it into nonsense
+        models = dataclasses.replace(self.models, speller=Speller({"librarx": 1}))
+        self.assertEqual(models.speller("library kothay"), "librarx kothay")
+        self.assertEqual(models.understand("library kothay")["reading"], "library kothay")
+
+    def test_text_the_speller_leaves_alone_is_read_once(self):
+        models = dataclasses.replace(self.models, speller=Speller({"library": 1}))
+        with mock.patch.object(Models, "topic_scores", wraps=models.topic_scores) as read:
+            models.understand("library kothay")
+        read.assert_called_once()
+
     def test_a_question_network_reads_cleaned_text(self):
         network = mock.Mock(
             return_value=np.array([0.0, 5.0]),
@@ -365,6 +397,42 @@ class PredictTests(unittest.TestCase):
         models = dataclasses.replace(self.models, topics=network)
         models.understand(f"  THANK  {unicodedata.normalize('NFD', BANGLA_WORD)} ")
         network.assert_called_once_with(f"thank {BANGLA_WORD}")
+
+
+class SpellingTests(unittest.TestCase):
+    def setUp(self):
+        self.speller = Speller.from_texts(
+            ["transcript fee koto", "transcript lagbe", "ক্লাস কখন শুরু", "jabo"],
+            keep={"jano"},
+        )
+
+    def test_each_kind_of_slip_is_put_back(self):
+        for typed in ("transcrpt", "transcirpt", "transscript", "transcripr"):
+            self.assertEqual(self.speller.word(typed), "transcript")
+        self.assertEqual(self.speller("ক্লাশ কখন শুরু"), "ক্লাস কখন শুরু")
+
+    def test_short_known_and_kept_words_stay(self):
+        self.assertEqual(self.speller("fe koto"), "fe koto")  # too short to guess
+        self.assertEqual(self.speller.word("jano"), "jano")  # real, one edit from jabo
+
+    def test_numbers_and_words_with_nothing_near_stay(self):
+        self.assertEqual(self.speller("CSE 58 batch"), "cse 58 batch")
+
+    def test_two_edits_is_another_word(self):
+        self.assertTrue(one_edit("ab", "ba"))
+        self.assertFalse(one_edit("abxd", "aybd"))
+        self.assertFalse(one_edit("same", "same"))
+
+    def test_saved_it_keeps_only_the_kept_words_that_matter(self):
+        speller = Speller({"jabo": 1}, keep={"jano", "hello"})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "vocabulary.json"
+            speller.save(path)
+            self.assertEqual(json.loads(path.read_text("utf-8"))["keep"], ["jano"])
+            loaded = Speller.load(path, keep={"jaba"})
+        self.assertEqual(loaded.word("jano"), "jano")
+        self.assertEqual(loaded.word("jaba"), "jaba")
+        self.assertEqual(loaded.word("jabi"), "jabo")
 
 
 class ServiceTests(unittest.TestCase):
@@ -397,7 +465,9 @@ class ServiceTests(unittest.TestCase):
         response = self.post({"text": "library kothay"})
         self.assertEqual(response.status_code, 200)
         answer = response.json()
-        self.assertEqual(set(answer), {"language", "topic", "confidence", "confident"})
+        self.assertEqual(
+            set(answer), {"language", "topic", "confidence", "confident", "reading"}
+        )
         self.assertEqual(answer["topic"], "library")
         self.assertIn(answer["language"], STYLES)
         self.assertIsInstance(answer["confident"], bool)

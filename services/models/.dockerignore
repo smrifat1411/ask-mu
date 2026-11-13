@@ -13,3 +13,4 @@ generate.py
 export.py
 compare_models.py
 measure_content.py
+measure_typos.py

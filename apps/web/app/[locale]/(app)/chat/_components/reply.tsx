@@ -47,7 +47,7 @@ const PRESS = 'transition-transform duration-[120ms] active:scale-[.97]';
 const FORWARD = ['nav-forward'];
 
 const BUBBLE =
-  'bg-surface-raised shadow-elev-1 self-start rounded-[22px] rounded-bl-[6px] px-3.5 py-2.5 leading-[26px] wrap-anywhere';
+  'bg-surface-raised shadow-elev-1 self-start rounded-[22px] rounded-bl-[6px] px-3.5 py-2.5 leading-[26px] wrap-anywhere whitespace-pre-line';
 
 const ICON = { 'aria-hidden': true, strokeWidth: 1.75 } as const;
 
@@ -210,7 +210,9 @@ export function Reply({
   ].filter(Boolean);
 
   // Doel shrugs once at a reply that is not sure, in any of the three styles
-  const doubtful = reply.text === labels.unsure || reply.text === labels.notYet;
+  const doubtful = [labels.unsure, labels.notYet, labels.bus].includes(
+    reply.text ?? '',
+  );
 
   return (
     <BotMessage

@@ -20,10 +20,12 @@ from audience import audience
 from banglish import FILES as BANGLISH_FILES
 from banglish import Romanizer, to_banglish
 from duplicates import different_audience, features
+from spelling import Speller
 from text import MAX_TOKENS, is_bangla, normalize, notice_text, passage_text, query_text
 
 GENERATED = Path(__file__).parent / "generated"
 NETWORK_FILE = "model.int8.onnx"
+VOCABULARY = "vocabulary.json"
 FALLBACK_CATEGORY = "general"
 
 
@@ -75,6 +77,7 @@ class Models:
     embedder: Network | None = None
     topics: Network | None = None  # the fine-tuned question model
     banglish: Romanizer | None = None  # the word model, absent until it beats the rules
+    speller: Speller | None = None  # absent in a model folder from before Batch 18
 
     def language_of(self, text):
         """The script settles Bangla exactly, so the model only sees Latin text."""
@@ -91,8 +94,23 @@ class Models:
         network = softmax(self.topics(normalize(text)))
         return meta["labels"], average(tfidf[columns], network), meta["threshold"]
 
+    def readings(self, text):
+        """As typed, then with mistyped words put back, if that changes anything."""
+        typed = normalize(text)
+        corrected = self.speller(text) if self.speller else typed
+        return [typed] if corrected == typed else [typed, corrected]
+
     def understand(self, text):
-        labels, scores, threshold = self.topic_scores(text)
+        """The reading the model is surer of, and as typed on a tie.
+
+        A real word the speller does not know can still be "corrected" into another
+        word, which usually leaves the model less sure, so this keeps the right reading.
+        The language comes from the text as typed. `reading` is what to search with.
+        """
+        scored = [(self.topic_scores(reading), reading) for reading in self.readings(text)]
+        (labels, scores, threshold), reading = max(
+            scored, key=lambda item: item[0][1].max()
+        )
         best = scores.argmax()
         confidence = float(scores[best])
         return {
@@ -100,6 +118,7 @@ class Models:
             "topic": str(labels[best]),
             "confidence": round(confidence, 4),
             "confident": confidence >= threshold,
+            "reading": reading,
         }
 
     def read_notice(self, title, body, category=None):
@@ -182,6 +201,10 @@ def load(folder=GENERATED):
     # Without it the service still runs, and the web app replies in Bangla (AI spec, 6)
     words = folder / "banglish"
     banglish = Romanizer(words) if all((words / f).exists() for f in BANGLISH_FILES) else None
+    # Words the network's tokenizer has whole are real, so the speller leaves them alone
+    whole = {w.lower() for w in topics.tokenizer.get_vocab() if not w.startswith("##")} if topics else ()
+    vocabulary = folder / VOCABULARY
+    speller = Speller.load(vocabulary, whole) if vocabulary.exists() else None
     return Models(
         joblib.load(folder / "intent.joblib"),
         joblib.load(folder / "language.joblib"),
@@ -191,4 +214,5 @@ def load(folder=GENERATED):
         Network(folder / "embedder"),
         topics,
         banglish,
+        speller,
     )

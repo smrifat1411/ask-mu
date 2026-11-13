@@ -9,6 +9,7 @@ import { Database } from '~/lib/database.types';
 import { askModel } from '~/lib/server/model-service';
 
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
+import { AskedDay, askedDay, covers, dhakaToday, mentions } from '../day';
 import {
   ChatAnswer,
   ChatLink,
@@ -61,10 +62,24 @@ const NOT_YET_TOPICS = [
   'free_room',
   'exam_date',
   'exam_seat',
-  'next_bus',
-  'live_bus',
-  'bus_route',
 ];
+
+const BUS_TOPICS = ['next_bus', 'live_bus', 'bus_route'];
+
+// Bus notices, by their titles. "bus" alone, because "business" holds it; বাস alone,
+// because বাসা is a home and বিশ্বাস is trust.
+const BUS_WORDS =
+  /\b(?:bus|buses|shuttle|transport)\b|(?<![\p{L}\p{M}])(?:বাস(?:ের|গুলো|ে)?|পরিবহন)(?![\p{L}\p{M}])/iu;
+
+// A question about a day goes to the day answer when its topic is the calendar, or when it
+// asks whether something is open or closed, which "kalke versity khula?" does at 0.51.
+const DAY_TOPICS = ['academic_calendar'];
+const OPEN_WORDS =
+  /\b(?:open|opened|close|closed|off|holiday|holidays|khola|khula|khole|bondho|bondo|bandho|chuti|chhuti|suti|shuti)\b|খোলা|খোলে|বন্ধ|ছুটি/iu;
+
+// Notices this recent are read for a day; older ones rarely speak of a coming day
+const NOTICE_DAYS = 60;
+const NOTICES_READ = 120;
 
 const NOTICES_SHOWN = 3;
 
@@ -90,12 +105,39 @@ type UnansweredReason =
   | 'no_content'
   | 'service_down';
 
-type Understood = { language: Language; topic: string; confident: boolean };
+// `reading` is the text with mistyped words put back, when the model was surer of it
+type Understood = {
+  language: Language;
+  topic: string;
+  confident: boolean;
+  reading?: string;
+};
 
 type ContentRow =
   Database['public']['Functions']['ask_mu_search_content']['Returns'][number];
 
-type Message = { text: string; language: Language; topic: string | null };
+// `reading` is what content search embeds; directory and notice search take the text
+type Message = {
+  text: string;
+  reading: string;
+  language: Language;
+  topic: string | null;
+};
+
+// The fields an answer card shows
+type ShownRow = Pick<
+  ContentRow,
+  | 'key'
+  | 'kind'
+  | 'title_en'
+  | 'title_bn'
+  | 'body_en'
+  | 'body_bn'
+  | 'source_url'
+  | 'last_reviewed_at'
+  | 'needs_review'
+  | 'contact'
+>;
 
 type RoutedMessage = Message & { topic: string };
 
@@ -182,7 +224,7 @@ async function withContact(
 }
 
 async function toAnswer(
-  row: ContentRow,
+  row: ShownRow,
   language: Language,
 ): Promise<ChatAnswer> {
   // A name must stay as the person writes it, and conversion can only guess a spelling.
@@ -230,7 +272,7 @@ async function toAnswer(
 }
 
 async function answerFromRows(
-  rows: ContentRow[],
+  rows: ShownRow[],
   language: Language,
   links: ChatLink[] = [],
 ): Promise<ChatReply> {
@@ -278,7 +320,7 @@ async function unsure(message: Message, rows: ContentRow[]) {
 }
 
 async function searchContent(message: RoutedMessage) {
-  const data = await findRows(message.text, message.topic);
+  const data = await findRows(message.reading, message.topic);
   const [best, ...others] = data;
 
   if (!best || best.score < SEARCH_THRESHOLD) {
@@ -490,21 +532,179 @@ async function findNotices({ text, language, topic }: RoutedMessage) {
 
   return {
     ...emptyReply(language, intro),
-    notices: (matches.length > 0 ? matches : data)
-      .slice(0, NOTICES_SHOWN)
-      .map((notice) => ({
-        id: notice.id,
-        title: notice.title,
-        date: notice.published_at && formatDate(notice.published_at, language),
-        day:
-          notice.published_at &&
-          formatDate(notice.published_at, language, { day: '2-digit' }),
-        month:
-          notice.published_at &&
-          formatDate(notice.published_at, language, { month: 'short' }),
-        unverified: notice.trust === 'unverified',
-      })),
+    notices: noticeCards(matches.length > 0 ? matches : data, language),
     links: [{ href: pathsConfig.app.notices, label: labels.allNotices }],
+  };
+}
+
+function noticeCards(notices: NoticeRow[], language: Language) {
+  return notices.slice(0, NOTICES_SHOWN).map((notice) => ({
+    id: notice.id,
+    title: notice.title,
+    date: notice.published_at && formatDate(notice.published_at, language),
+    day:
+      notice.published_at &&
+      formatDate(notice.published_at, language, { day: '2-digit' }),
+    month:
+      notice.published_at &&
+      formatDate(notice.published_at, language, { month: 'short' }),
+    unverified: notice.trust === 'unverified',
+  }));
+}
+
+/** Approved rows of these topics. Every approved row has all its fields. */
+async function approvedRows(topics: string[]) {
+  const { data, error } = await getSupabaseServerAdminClient()
+    .from('content')
+    .select(
+      'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, needs_review, contact',
+    )
+    .in('topic', topics)
+    .not('last_reviewed_at', 'is', null)
+    .order('key')
+    .abortSignal(databaseTimeout());
+
+  if (error) {
+    throw new Error(`Row lookup failed: ${error.code}`);
+  }
+
+  return data as ShownRow[];
+}
+
+/**
+ * What the reviewed calendar and the recent notices say about the day asked. Nothing is
+ * worked out beyond the date: the lines are quoted, so the person reads "Victory Day" or
+ * "classes closed" in the university's own words, with the source under it. Banglish
+ * quotes the English text, which is in its script.
+ */
+async function answerDay(message: RoutedMessage, day: AskedDay) {
+  const { language } = message;
+  const labels = REPLIES[language];
+  const since = new Date(Date.now() - NOTICE_DAYS * 86_400_000).toISOString();
+
+  const [rows, notices] = await Promise.all([
+    approvedRows(DAY_TOPICS),
+    getSupabaseServerClient()
+      .from('notices')
+      .select('id, title, body, published_at, trust')
+      .gte('published_at', since)
+      .order('published_at', { ascending: false })
+      .order('id')
+      .limit(NOTICES_READ)
+      .abortSignal(databaseTimeout())
+      .then(({ data, error }) => {
+        if (error) {
+          throw new Error(`Notice lookup failed: ${error.code}`);
+        }
+
+        return data;
+      }),
+  ]);
+
+  const quoted = rows
+    .map((row) => ({
+      row,
+      lines: mentions(
+        language === 'bangla' ? row.body_bn : row.body_en,
+        day.date,
+      ),
+    }))
+    .filter(({ lines }) => lines.length > 0);
+
+  const noticed = notices.filter(
+    ({ title, body }) =>
+      mentions(`${title}\n${body ?? ''}`, day.date).length > 0,
+  );
+
+  const name = {
+    today: labels.dayToday,
+    tomorrow: labels.dayTomorrow,
+    dayAfter: labels.dayAfter,
+    yesterday: labels.dayYesterday,
+  };
+
+  const parts = [
+    labels.dayIs
+      .replace('{day}', day.relative ? name[day.relative] : labels.dayThat)
+      .replace(
+        '{date}',
+        formatDate(`${day.date}T12:00:00+06:00`, language, {
+          dateStyle: 'full',
+        }),
+      ),
+  ];
+
+  if (quoted.length > 0) {
+    parts.push(
+      [
+        labels.calendarSays,
+        ...quoted.flatMap(({ lines }) => lines.map((line) => `• ${line}`)),
+      ].join('\n'),
+    );
+  }
+
+  if (noticed.length > 0) {
+    parts.push(labels.noticesSay);
+  } else if (quoted.length === 0) {
+    parts.push(
+      rows.some(({ body_en }) => covers(body_en, day.date))
+        ? labels.nothingListed
+        : labels.notCovered,
+    );
+  }
+
+  return {
+    ...(await answerFromRows(
+      quoted.map(({ row }) => row),
+      language,
+    )),
+    text: parts.join('\n\n'),
+    notices: noticeCards(noticed, language),
+    links: [{ href: pathsConfig.app.notices, label: labels.allNotices }],
+  };
+}
+
+/**
+ * No bus times or live location exist to give, so the reply says so and shows what is
+ * public: approved bus rows (the transport office) and the newest bus notices. A schedule
+ * from the Transport Pool becomes rows of these topics and shows here.
+ */
+async function answerBus(message: RoutedMessage) {
+  const { language } = message;
+  const labels = REPLIES[language];
+
+  logUnanswered(message, 'no_content');
+
+  const [rows, notices] = await Promise.all([
+    approvedRows(BUS_TOPICS),
+    getSupabaseServerClient()
+      .from('notices')
+      .select('id, title, published_at, trust')
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('id')
+      .limit(NOTICES_SEARCHED)
+      .abortSignal(databaseTimeout())
+      .then(({ data, error }) => {
+        if (error) {
+          throw new Error(`Notice lookup failed: ${error.code}`);
+        }
+
+        return data.filter(({ title }) => BUS_WORDS.test(title));
+      }),
+  ]);
+
+  const links = [{ href: pathsConfig.app.notices, label: labels.allNotices }];
+
+  // A bus row carries the transport office, so a general contact would only repeat it
+  const reply =
+    rows.length > 0
+      ? await answerFromRows(rows, language, links)
+      : await withContact(message, labels.bus, links);
+
+  return {
+    ...reply,
+    text: labels.bus,
+    notices: noticeCards(notices, language),
   };
 }
 
@@ -522,10 +722,20 @@ async function route(message: RoutedMessage, confident: boolean) {
     return emptyReply(language, labels.decline);
   }
 
+  const day = askedDay(message.text, dhakaToday());
+
+  if (
+    day &&
+    (DAY_TOPICS.includes(topic) || OPEN_WORDS.test(message.text)) &&
+    !BUS_TOPICS.includes(topic)
+  ) {
+    return answerDay(message, day);
+  }
+
   if (!confident) {
     logUnanswered(message, 'low_confidence');
 
-    return unsure(message, await findRows(message.text, null));
+    return unsure(message, await findRows(message.reading, null));
   }
 
   if (topic === 'find_teacher' && COUNT_WORDS.test(message.text)) {
@@ -538,6 +748,10 @@ async function route(message: RoutedMessage, confident: boolean) {
 
   if (topic === 'latest_notice' || topic === 'notice_search') {
     return findNotices(message);
+  }
+
+  if (BUS_TOPICS.includes(topic)) {
+    return answerBus(message);
   }
 
   if (NOT_YET_TOPICS.includes(topic)) {
@@ -602,11 +816,12 @@ export async function answerMessage(
   }
 
   if (!understood) {
-    return serviceDown({ text, language, topic: null });
+    return serviceDown({ text, reading: text, language, topic: null });
   }
 
   const message = {
     text,
+    reading: understood.reading ?? text,
     language: understood.language,
     topic: understood.topic,
   };

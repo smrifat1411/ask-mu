@@ -22,11 +22,14 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
 from generate import DATASET, SEED
-from predict import GENERATED, sha256
+from predict import GENERATED, VOCABULARY, sha256
+from spelling import Speller
 from text import OUT_OF_SCOPE, STYLES, normalize
 
 HERE = Path(__file__).parent
 TEST_SET = HERE / "test_questions.csv"
+CONTENT = HERE.parent / "collectors" / "content"
+LEXICON = GENERATED / "dakshina"  # train_banglish.py --download fetches it
 
 INTENT_NGRAMS = (2, 5)
 LANGUAGE_NGRAMS = (1, 4)
@@ -201,6 +204,34 @@ def without_test_questions(rows):
     return [row for row in rows if normalize(row["text"]) not in locked]
 
 
+def vocabulary_texts(rows, content):
+    """What the speller may correct towards: the questions training may use, and the rows."""
+    return [row["text"] for row in rows] + [
+        row[field] for row in content for field in ("title_en", "title_bn", "body_en", "body_bn")
+    ]
+
+
+def lexicon_words(folder=LEXICON):
+    """Every Bangla word of the Dakshina lexicon and every Latin spelling people gave it."""
+    files = sorted(folder.glob("bn.translit.sampled.*.tsv"))
+    if not files:
+        raise SystemExit("No Dakshina lexicon. Run train_banglish.py --download first.")
+    return {
+        normalize(word)
+        for path in files
+        for line in path.read_text("utf-8").splitlines()
+        for word in line.split("\t")[:2]
+    }
+
+
+def content_rows(folder=CONTENT):
+    return [
+        json.loads(line)
+        for path in sorted(folder.glob("*.jsonl"))
+        for line in path.read_text("utf-8").splitlines()
+    ]
+
+
 def dataset_rows():
     """Every dataset row, and the rows training may use."""
     with DATASET.open(encoding="utf-8") as dataset:
@@ -312,6 +343,9 @@ def main():
     GENERATED.mkdir(exist_ok=True)
     joblib.dump(intent, GENERATED / "intent.joblib")
     joblib.dump(language, GENERATED / "language.joblib")
+    Speller.from_texts(vocabulary_texts(kept, content_rows()), lexicon_words()).save(
+        GENERATED / VOCABULARY
+    )
     (GENERATED / "run.json").write_text(json.dumps(run, indent=2) + "\n", "utf-8")
     print(
         json.dumps(

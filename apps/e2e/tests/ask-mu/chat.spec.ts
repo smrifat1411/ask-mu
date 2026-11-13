@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { Locator, Page, expect, test } from '@playwright/test';
 
+import { dhakaToday } from '../../../web/app/[locale]/(app)/chat/_lib/day';
 import { AccountsPageObject } from './accounts.po';
 
 import { execFileSync } from 'node:child_process';
@@ -71,6 +72,49 @@ const PERSON = {
     'জুবায়েরুল করিমউদ্দিন, সফটওয়্যার ইঞ্জিনিয়ারিং\nপদবি: প্রভাষক\nইমেইল: zubayerul@metrouni.edu.bd',
 };
 
+const BUS = {
+  key: `${TAG}-bus`,
+  kind: 'service',
+  topic: 'bus_route',
+  title_en: 'University buses and the transport office',
+  title_bn: 'বিশ্ববিদ্যালয়ের বাস ও পরিবহন অফিস',
+  body_en: 'For bus times, ask the transport office: transport@metrouni.edu.bd',
+  body_bn: 'বাসের সময় জানতে পরিবহন অফিসে জিজ্ঞেস করুন: transport@metrouni.edu.bd',
+  contact: 'transport@metrouni.edu.bd',
+};
+
+const toBangla = (text: string) =>
+  text.replace(/\d/g, (digit) => String.fromCharCode(0x09e6 + Number(digit)));
+
+// Tomorrow in Dhaka as the calendar writes it, so the test holds at any hour, anywhere
+const TOMORROW = dhakaToday(new Date(Date.now() + 86_400_000))
+  .split('-')
+  .reverse()
+  .join('.');
+
+// One line for tomorrow, and a term in 2031 that no real notice mentions
+const CALENDAR = {
+  key: `${TAG}-calendar`,
+  kind: 'service',
+  topic: 'academic_calendar',
+  title_en: 'Test calendar',
+  title_bn: 'পরীক্ষামূলক ক্যালেন্ডার',
+  body_en: [
+    'Test calendar:',
+    `• ${TOMORROW}: ${TAG} Foundation Day holiday`,
+    `• 10.03.2031 (Monday): ${TAG} first day`,
+    `• 20.03.2031 (Thursday): ${TAG} last day`,
+    '• Weekly holidays: Friday and Saturday',
+  ].join('\n'),
+  body_bn: [
+    'পরীক্ষামূলক ক্যালেন্ডার:',
+    `• ${toBangla(TOMORROW)}: ${TAG} প্রতিষ্ঠা দিবসের ছুটি`,
+    `• ${toBangla('10.03.2031')} (সোমবার): ${TAG} প্রথম দিন`,
+    `• ${toBangla('20.03.2031')} (বৃহস্পতিবার): ${TAG} শেষ দিন`,
+    '• সাপ্তাহিক ছুটি: শুক্রবার ও শনিবার',
+  ].join('\n'),
+};
+
 async function vector(title: string, body: string) {
   const response = await fetch(`${MODEL_URL}/embed`, {
     method: 'POST',
@@ -84,7 +128,9 @@ async function vector(title: string, body: string) {
 }
 
 // The same vectors the loader writes, so search meets these rows as it meets real ones
-async function withVectors<T extends typeof FEES | typeof DRAFT>(row: T) {
+async function withVectors<
+  T extends typeof FEES | typeof DRAFT | typeof CALENDAR,
+>(row: T) {
   return {
     ...row,
     source_url: SOURCE,
@@ -177,6 +223,8 @@ test.describe('Ask MU chat', () => {
       { ...(await withVectors(FEES)), ...approval },
       { ...(await withVectors(LIBRARY)), ...approval },
       { ...(await withVectors(PERSON)), ...approval },
+      { ...(await withVectors(BUS)), ...approval },
+      { ...(await withVectors(CALENDAR)), ...approval },
       await withVectors(DRAFT),
     ];
 
@@ -596,13 +644,11 @@ test.describe('Ask MU chat', () => {
     );
   });
 
-  test('routine, room, exam and bus are not available yet', async ({
-    page,
-  }) => {
+  test('routine, room and exam are not available yet', async ({ page }) => {
     await openChat(page);
 
-    const marker = `${TAG}bus`;
-    const reply = await ask(page, `next bus kokhon ${marker}?`);
+    const marker = `${TAG}routine`;
+    const reply = await ask(page, `ajker routine dao ${marker}`);
 
     await expect(reply).toContainText('ekhono amar kache nai');
     await expect(reply.getByRole('link', { name: 'Notice' })).toHaveAttribute(
@@ -611,6 +657,90 @@ test.describe('Ask MU chat', () => {
     );
 
     await expect.poll(() => unanswered(marker)).toHaveLength(1);
+  });
+
+  test('a bus question says what is missing and shows the transport office', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const marker = `${TAG}bus`;
+    const reply = await ask(page, `when is the next university bus ${marker}?`);
+
+    await expect(reply.getByTestId('chat-text')).toHaveText(
+      'I don’t have bus times or where a bus is now: the university has not published them. Here is what I have:',
+    );
+    await expect(reply.getByTestId('chat-answer')).toContainText(BUS.title_en);
+    await expect(reply.getByTestId('chat-answer')).toContainText(BUS.contact);
+    await expect(
+      reply.getByRole('link', { name: 'All notices' }),
+    ).toBeVisible();
+    // The row holds the transport office, so no general contact repeats it
+    await expect(
+      reply.getByRole('link', { name: 'Contact the university' }),
+    ).toHaveCount(0);
+
+    // Still unanswered, so the admin sees people ask for it
+    await expect.poll(() => unanswered(marker)).toHaveLength(1);
+  });
+
+  test('a day question quotes the calendar for that day, in Dhaka time', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const text = async (question: string) =>
+      (await ask(page, question)).getByTestId('chat-text');
+
+    await test.step('English, tomorrow, with the row under it', async () => {
+      const reply = await ask(page, 'is the university open tomorrow?');
+
+      await expect(reply.getByTestId('chat-text')).toContainText('Tomorrow:');
+      await expect(reply.getByTestId('chat-text')).toContainText(
+        `• ${TOMORROW}: ${TAG} Foundation Day holiday`,
+      );
+      await expect(reply.getByTestId('chat-answer').first()).toBeVisible();
+    });
+
+    await test.step('Bangla quotes the Bangla line', async () => {
+      const reply = await text('আগামীকাল কি বিশ্ববিদ্যালয় খোলা?');
+
+      await expect(reply).toContainText('আগামীকাল:');
+      await expect(reply).toContainText(`${TAG} প্রতিষ্ঠা দিবসের ছুটি`);
+    });
+
+    await test.step('Banglish, the question that once got only a contact', async () => {
+      const reply = await text('kalke versity khula?');
+
+      await expect(reply).toContainText('Kal:');
+      await expect(reply).toContainText(`${TAG} Foundation Day holiday`);
+    });
+
+    await test.step('a Friday is a weekly holiday', async () => {
+      await expect(
+        await text('is the university open on 14 March 2031?'),
+      ).toContainText('Weekly holidays: Friday and Saturday');
+    });
+
+    await test.step('a day the calendar covers and says nothing about', async () => {
+      await expect(
+        await text('is the university open on 12 March 2031?'),
+      ).toContainText('list no holiday or closure for it');
+    });
+
+    await test.step('a day past the calendar says so', async () => {
+      await expect(
+        await text('is the university open on 3 June 2031?'),
+      ).toContainText('does not reach that day yet');
+    });
+  });
+
+  test('a mistyped question still finds its answer', async ({ page }) => {
+    await openChat(page);
+
+    const reply = await ask(page, 'What are the undergradute tuition fess?');
+
+    await expect(reply.getByTestId('chat-answer-text')).toContainText('3,250');
   });
 
   test('Shift+Enter makes a new line and Enter sends', async ({ page }) => {

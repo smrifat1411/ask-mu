@@ -29,6 +29,7 @@ TOPICS = {
     "admission_steps",
     "admission_deadline",
     "academic_calendar",
+    "bus_route",
     "certificate",
     "transcript",
     "one_stop",
