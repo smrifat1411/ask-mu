@@ -3,7 +3,7 @@ BEGIN;
 select no_plan();
 
 select tables_are('public', array[
-  'accounts', 'app_settings', 'ask_mu_profiles', 'audit_log', 'chat_reports', 'chat_unanswered', 'content', 'knowledge_sources',
+  'accounts', 'app_settings', 'ask_mu_profiles', 'audit_log', 'chat_event_salts', 'chat_events', 'chat_reports', 'chat_unanswered', 'content', 'knowledge_sources',
   'notice_sources', 'notices', 'sources'
 ], 'Only Ask MU tables remain');
 

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 
 import {
+  ChartColumn,
   ChevronRight,
   Database,
   FileText,
@@ -184,6 +185,13 @@ async function UserHomePage() {
 
   if (isAdmin(profile)) {
     tools.push(
+      {
+        href: pathsConfig.app.adminAnalytics,
+        Icon: ChartColumn,
+        label: t('analytics.title'),
+        note: t('analytics.toolNote'),
+        test: 'admin-analytics-link',
+      },
       {
         href: pathsConfig.app.adminUsers,
         Icon: Users,

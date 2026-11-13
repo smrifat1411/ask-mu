@@ -47,6 +47,11 @@
   --ring: #3d49c4;
   --scrim: rgba(11, 14, 42, 0.5);
   --mascot-plate: #e3e6fb;
+  /* Analytics series, checked for colour-blind separation and contrast on both surfaces */
+  --chart-yes: #3d49c4;
+  --chart-no: #ea1d22;
+  --chart-other: #c9cde0;
+  --chart-guest: #c2620a;
 
   --elev-1: 0 1px 2px rgba(20, 25, 75, 0.06), 0 1px 1px rgba(20, 25, 75, 0.04);
   --elev-2: 0 6px 18px rgba(20, 25, 75, 0.1);
@@ -98,6 +103,10 @@
   --ring: #8f99f5;
   --scrim: rgba(0, 0, 0, 0.6);
   --mascot-plate: #c5caec;
+  --chart-yes: #7c86f0;
+  --chart-no: #f2555b;
+  --chart-other: #3a4080;
+  --chart-guest: #c86a1e;
 
   --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --elev-2: 0 6px 18px rgba(0, 0, 0, 0.5);

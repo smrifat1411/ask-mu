@@ -114,6 +114,31 @@ type UnansweredReason =
   | 'no_content'
   | 'service_down';
 
+// How a reply ended, for the analytics event (Batch 21)
+export type ChatOutcome =
+  | 'answered'
+  | 'unsure'
+  | 'not_yet'
+  | 'declined'
+  | 'small_talk'
+  | 'refused'
+  | 'service_down';
+
+// What the event records about a reply: never the message
+export type ChatEventFacts = {
+  language: Language;
+  topic: string | null;
+  outcome: ChatOutcome;
+  contentKey: string | null;
+};
+
+const MISSED: Record<UnansweredReason, ChatOutcome> = {
+  low_confidence: 'unsure',
+  no_match: 'unsure',
+  no_content: 'not_yet',
+  service_down: 'service_down',
+};
+
 // `reading` is the text with mistyped words put back, when the model was surer of it
 type Understood = {
   language: Language;
@@ -127,12 +152,14 @@ type ContentRow =
 
 // `reading` is what content search embeds; directory and notice search take the text,
 // with short forms written out. `said` is the message as typed, which is what is logged.
+// `missed` is set when the question is logged as unanswered, so the event says why.
 type Message = {
   text: string;
   said: string;
   reading: string;
   language: Language;
   topic: string | null;
+  missed?: UnansweredReason;
 };
 
 // The fields an answer card shows
@@ -175,10 +202,11 @@ function formatNumber(value: number, language: Language) {
 }
 
 // After the reply, because a slow or failing write must never touch it (FR-CHT-07)
-function logUnanswered(
-  { said, language, topic }: Message,
-  reason: UnansweredReason,
-) {
+function logUnanswered(message: Message, reason: UnansweredReason) {
+  const { said, language, topic } = message;
+
+  message.missed = reason;
+
   after(async () => {
     const { error } = await getSupabaseServerAdminClient()
       .from('chat_unanswered')
@@ -852,7 +880,7 @@ export function refuse(language: Language, text: string): ChatReply {
 export async function answerMessage(
   text: string,
   language: Language,
-): Promise<ChatReply> {
+): Promise<{ reply: ChatReply; event: ChatEventFacts }> {
   const tooLong = messageLength(text) > MAX_MESSAGE;
   const expanded = expandShortForms(text);
 
@@ -868,30 +896,39 @@ export async function answerMessage(
   if (tooLong) {
     const style = understood?.language ?? language;
 
-    return refuse(style, REPLIES[style].tooLong);
+    return {
+      reply: refuse(style, REPLIES[style].tooLong),
+      event: {
+        language: style,
+        topic: null,
+        outcome: 'refused',
+        contentKey: null,
+      },
+    };
   }
 
-  if (!understood) {
-    return serviceDown({
-      text: expanded,
-      said: text,
-      reading: expanded,
-      language,
-      topic: null,
-    });
-  }
+  const message: Message = understood
+    ? {
+        text: expanded,
+        said: text,
+        reading: understood.reading ?? expanded,
+        language: understood.language,
+        topic: understood.topic,
+      }
+    : { text: expanded, said: text, reading: expanded, language, topic: null };
 
-  const message = {
-    text: expanded,
-    said: text,
-    reading: understood.reading ?? expanded,
-    language: understood.language,
-    topic: understood.topic,
-  };
+  const reply = understood
+    ? await answerUnderstood(message as RoutedMessage, understood.confident)
+    : await serviceDown(message);
 
+  return { reply, event: eventFacts(message, reply) };
+}
+
+// The model understood it, so it has a topic
+async function answerUnderstood(message: RoutedMessage, confident: boolean) {
   try {
-    const reply = await route(message, understood.confident);
-    const asked = text.trim().toLowerCase();
+    const reply = await route(message, confident);
+    const asked = message.said.trim().toLowerCase();
     const next = NEXT[reply.count === null ? message.topic : 'count'];
 
     return {
@@ -906,4 +943,22 @@ export async function answerMessage(
 
     return serviceDown(message);
   }
+}
+
+function eventFacts(message: Message, reply: ChatReply): ChatEventFacts {
+  const { language, topic, missed } = message;
+  const fixed = FIXED_TOPICS.some((name) => name === topic);
+
+  return {
+    language,
+    topic,
+    outcome: missed
+      ? MISSED[missed]
+      : fixed
+        ? 'small_talk'
+        : topic === 'out_of_scope'
+          ? 'declined'
+          : 'answered',
+    contentKey: reply.answers[0]?.key ?? null,
+  };
 }

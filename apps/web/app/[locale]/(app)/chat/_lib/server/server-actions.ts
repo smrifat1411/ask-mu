@@ -1,6 +1,7 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 
 import { createSafeActionClient } from 'next-safe-action';
 
@@ -8,9 +9,9 @@ import { requireUser } from '@kit/supabase/require-user';
 import { getSupabaseServerAdminClient } from '@kit/supabase/server-admin-client';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
-import { MessageSchema, ReportSchema } from '../chat.schema';
+import { Channel, MessageSchema, ReportSchema } from '../chat.schema';
 import { REPLIES, styleWithoutModel } from '../replies';
-import { answerMessage, refuse } from './answer';
+import { ChatEventFacts, answerMessage, refuse } from './answer';
 import { maskPrivate } from './mask';
 import { allowMessage } from './rate-limit';
 
@@ -32,16 +33,50 @@ const publicActionClient = createSafeActionClient({
  * there and the client_ip it parses. The length cap keeps a forged header from
  * growing the limiter.
  */
-async function senderKey() {
+async function sender() {
   const { data: user } = await requireUser(getSupabaseServerClient());
 
   if (user) {
-    return `user:${user.id}`;
+    return { key: `user:${user.id}`, account: user.id };
   }
 
   const forwarded = (await headers()).get('x-forwarded-for') ?? '';
 
-  return `address:${networkOf(forwarded.split(',').at(-1)!.trim().slice(0, 64))}`;
+  return {
+    key: `address:${networkOf(forwarded.split(',').at(-1)!.trim().slice(0, 64))}`,
+    account: null,
+  };
+}
+
+/**
+ * One analytics event per reply, after it is sent (FR-CHT-07). The database hashes the
+ * sender with the day's salt and keeps no account or address (Batch 21).
+ */
+function logChatEvent(
+  from: { key: string; account: string | null },
+  channel: Channel,
+  ms: number,
+  { language, topic, outcome, contentKey }: ChatEventFacts,
+) {
+  after(async () => {
+    const { error } = await getSupabaseServerAdminClient().rpc(
+      'ask_mu_log_chat_event',
+      {
+        p_sender: from.key,
+        p_account: from.account as string,
+        p_channel: channel,
+        p_language: language,
+        p_topic: topic as string,
+        p_outcome: outcome,
+        p_content_key: contentKey as string,
+        p_ms: ms,
+      },
+    );
+
+    if (error) {
+      console.error('Could not log a chat event', error.code);
+    }
+  });
 }
 
 /**
@@ -70,21 +105,28 @@ function networkOf(address: string) {
 
 export const sendMessageAction = publicActionClient
   .inputSchema(MessageSchema)
-  .action(async ({ parsedInput: { text, language } }) => {
+  .action(async ({ parsedInput: { text, language, channel } }) => {
     const style = styleWithoutModel(text, language);
+    const from = await sender();
 
-    if (!allowMessage(await senderKey())) {
+    // ponytail: a rate-limited message is not counted, so a flood writes no rows
+    if (!allowMessage(from.key)) {
       return refuse(style, REPLIES[style].rateLimited);
     }
 
-    return answerMessage(text, style);
+    const started = performance.now();
+    const { reply, event } = await answerMessage(text, style);
+
+    logChatEvent(from, channel, Math.round(performance.now() - started), event);
+
+    return reply;
   });
 
 export const reportAnswerAction = publicActionClient
   .inputSchema(ReportSchema)
   .action(async ({ parsedInput: { message, answer, contentKey } }) => {
     // Public and written to the database, so it shares the limit on messages
-    if (!allowMessage(await senderKey())) {
+    if (!allowMessage((await sender()).key)) {
       return { saved: false };
     }
 

@@ -168,6 +168,69 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_event_salts: {
+        Row: {
+          day: string
+          salt: string
+        }
+        Insert: {
+          day: string
+          salt: string
+        }
+        Update: {
+          day?: string
+          salt?: string
+        }
+        Relationships: []
+      }
+      chat_events: {
+        Row: {
+          asker: string
+          batch: string | null
+          channel: string
+          content_key: string | null
+          created_at: string
+          department: Database["public"]["Enums"]["ask_mu_department"] | null
+          id: number
+          language: string | null
+          ms: number
+          outcome: string
+          role: Database["public"]["Enums"]["ask_mu_role"] | null
+          signed_in: boolean
+          topic: string | null
+        }
+        Insert: {
+          asker: string
+          batch?: string | null
+          channel: string
+          content_key?: string | null
+          created_at?: string
+          department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          id?: never
+          language?: string | null
+          ms: number
+          outcome: string
+          role?: Database["public"]["Enums"]["ask_mu_role"] | null
+          signed_in: boolean
+          topic?: string | null
+        }
+        Update: {
+          asker?: string
+          batch?: string | null
+          channel?: string
+          content_key?: string | null
+          created_at?: string
+          department?: Database["public"]["Enums"]["ask_mu_department"] | null
+          id?: never
+          language?: string | null
+          ms?: number
+          outcome?: string
+          role?: Database["public"]["Enums"]["ask_mu_role"] | null
+          signed_in?: boolean
+          topic?: string | null
+        }
+        Relationships: []
+      }
       chat_reports: {
         Row: {
           answer: string | null
@@ -557,12 +620,28 @@ export type Database = {
           student_id: string
         }[]
       }
+      ask_mu_analytics: { Args: { p_days: number }; Returns: Json }
       ask_mu_assign_unanswered: {
         Args: { p_id: string; p_topic: string }
         Returns: undefined
       }
+      ask_mu_audit_actors: {
+        Args: never
+        Returns: {
+          email: string
+          id: string
+          name: string
+        }[]
+      }
       ask_mu_audit_entries: {
-        Args: { p_before?: number; p_limit?: number }
+        Args: {
+          p_actor?: string
+          p_area?: string
+          p_before?: number
+          p_from?: string
+          p_limit?: number
+          p_to?: string
+        }
         Returns: {
           action: string
           actor_email: string
@@ -573,6 +652,7 @@ export type Database = {
           id: number
           new_value: Json
           old_value: Json
+          total: number
         }[]
       }
       ask_mu_auto_approve_state: {
@@ -754,6 +834,19 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      ask_mu_log_chat_event: {
+        Args: {
+          p_account: string
+          p_channel: string
+          p_content_key: string
+          p_language: string
+          p_ms: number
+          p_outcome: string
+          p_sender: string
+          p_topic: string
+        }
+        Returns: undefined
       }
       ask_mu_my_role: {
         Args: never

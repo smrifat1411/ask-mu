@@ -1,18 +1,39 @@
+import Form from 'next/form';
 import { notFound } from 'next/navigation';
 
-import { ChevronRight } from 'lucide-react';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { ChevronRight, Download, ListFilter } from 'lucide-react';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
-import { Link } from '@kit/i18n/navigation';
+import { Link, getPathname } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
+import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 import { Json } from '~/lib/database.types';
 import { isAdmin, loadAskMuProfile } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../../_components/app-page';
-import { HINT, ICON, LINK, LIST } from '../../../_components/ui';
-import { AdminParamsSchema } from '../_lib/admin.schema';
+import {
+  BADGE_PENDING,
+  BUTTON_GHOST,
+  BUTTON_PRIMARY,
+  CARD,
+  EmptyState,
+  Field,
+  HINT,
+  ICON,
+  INPUT,
+  LINK,
+  LIST,
+  SMALL,
+} from '../../../_components/ui';
+import {
+  AUDIT_AREAS,
+  AuditParamsSchema,
+  auditQuery,
+} from '../_lib/admin.schema';
+
+const PATH = pathsConfig.app.adminAudit;
 
 const PAGE_SIZE = 50;
 
@@ -52,25 +73,32 @@ async function AuditPage({
     notFound();
   }
 
-  const { before } = AdminParamsSchema.parse(await searchParams);
-  const [t, format] = await Promise.all([
+  const params = AuditParamsSchema.parse(await searchParams);
+  const { before, who, area, from, to } = params;
+  const client = getSupabaseServerClient();
+  const [t, format, locale, entries, actors] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
-  ]);
-
-  const { data, error } = await getSupabaseServerClient().rpc(
-    'ask_mu_audit_entries',
-    {
+    getLocale(),
+    client.rpc('ask_mu_audit_entries', {
       p_before: before,
       p_limit: PAGE_SIZE,
-    },
-  );
+      p_actor: who,
+      p_area: area,
+      p_from: from,
+      p_to: to,
+    }),
+    client.rpc('ask_mu_audit_actors'),
+  ]);
 
-  if (error) {
-    throw error;
+  if (entries.error || actors.error) {
+    throw entries.error ?? actors.error;
   }
 
+  const data = entries.data;
   const last = data.at(-1);
+  const query = auditQuery(params);
+  const active = [who, area, from, to].filter(Boolean).length;
 
   return (
     <AppPage
@@ -78,8 +106,114 @@ async function AuditPage({
       description={t('admin.auditDescription')}
       title={t('admin.audit')}
     >
+      <details className={`${CARD} group`} open={active > 0}>
+        <summary
+          className={
+            'flex min-h-12 cursor-pointer list-none items-center gap-2 px-3.5 text-[15px] leading-5 font-semibold [&::-webkit-details-marker]:hidden'
+          }
+          data-test={'audit-filters'}
+        >
+          <ListFilter {...ICON} className={'size-5'} />
+          {t('admin.filters')}
+          {active > 0 ? (
+            <span className={BADGE_PENDING}>{format.number(active)}</span>
+          ) : null}
+        </summary>
+
+        <Form
+          action={getPathname({ href: PATH, locale })}
+          className={'flex flex-col gap-3 px-3.5 pb-3.5'}
+          key={query}
+        >
+          <Field id={'audit-who'} label={t('admin.filterWho')}>
+            <select
+              className={INPUT}
+              defaultValue={who ?? ''}
+              id={'audit-who'}
+              name={'who'}
+            >
+              <option value={''}>{t('admin.everyone')}</option>
+              {actors.data.map((actor) => (
+                <option key={actor.id} value={actor.id}>
+                  {actor.name || actor.email}
+                </option>
+              ))}
+              <option value={'system'}>{t('admin.noActor')}</option>
+            </select>
+          </Field>
+
+          <Field id={'audit-area'} label={t('admin.filterArea')}>
+            <select
+              className={INPUT}
+              defaultValue={area ?? ''}
+              id={'audit-area'}
+              name={'area'}
+            >
+              <option value={''}>{t('admin.allAreas')}</option>
+              {AUDIT_AREAS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`admin.areas.${value}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <div className={'grid grid-cols-2 gap-2.5'}>
+            <Field id={'audit-from'} label={t('admin.filterFrom')}>
+              <input
+                className={INPUT}
+                defaultValue={from}
+                id={'audit-from'}
+                name={'from'}
+                type={'date'}
+              />
+            </Field>
+            <Field id={'audit-to'} label={t('admin.filterTo')}>
+              <input
+                className={INPUT}
+                defaultValue={to}
+                id={'audit-to'}
+                name={'to'}
+                type={'date'}
+              />
+            </Field>
+          </div>
+
+          <div className={'flex gap-2'}>
+            <button
+              className={cn(BUTTON_PRIMARY, SMALL)}
+              data-test={'audit-apply'}
+              type={'submit'}
+            >
+              {t('admin.apply')}
+            </button>
+            <Link className={cn(BUTTON_GHOST, SMALL)} href={PATH}>
+              {t('admin.clear')}
+            </Link>
+          </div>
+        </Form>
+      </details>
+
+      <div className={'flex items-center justify-between gap-3'}>
+        <p className={HINT} data-test={'audit-count'}>
+          {before ? null : t('admin.matches', { n: data[0]?.total ?? 0 })}
+        </p>
+        <a
+          className={`${LINK} shrink-0`}
+          data-test={'audit-csv'}
+          download
+          href={`${getPathname({ href: `${PATH}/csv`, locale })}${query ? `?${query}` : ''}`}
+        >
+          <Download {...ICON} className={'size-4'} />
+          {t('admin.downloadCsv')}
+        </a>
+      </div>
+
       {data.length === 0 ? (
-        <p className={HINT}>{t('admin.nothingHere')}</p>
+        <EmptyState
+          data-test={'audit-empty'}
+          title={active > 0 ? t('admin.noMatches') : t('admin.nothingHere')}
+        />
       ) : (
         <ol className={LIST}>
           {data.map((entry) => {
@@ -169,7 +303,7 @@ async function AuditPage({
         <Link
           className={`${LINK} self-end`}
           data-test={'audit-older'}
-          href={`${pathsConfig.app.adminAudit}?before=${last.id}`}
+          href={`${PATH}?${query ? `${query}&` : ''}before=${last.id}`}
         >
           {t('admin.older')}
         </Link>

@@ -23,6 +23,10 @@
   --color-success-surface: var(--success-surface);
   --color-scrim: var(--scrim);
   --color-mascot-plate: var(--mascot-plate);
+  --color-chart-yes: var(--chart-yes);
+  --color-chart-no: var(--chart-no);
+  --color-chart-other: var(--chart-other);
+  --color-chart-guest: var(--chart-guest);
 
   --shadow-elev-1: var(--elev-1);
   --shadow-elev-2: var(--elev-2);

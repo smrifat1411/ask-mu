@@ -15,6 +15,7 @@ const SECTIONS = [
   'collect',
   'why',
   'chat',
+  'counting',
   'notCollected',
   'who',
   'delete',

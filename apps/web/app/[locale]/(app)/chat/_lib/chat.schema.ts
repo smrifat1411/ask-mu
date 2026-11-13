@@ -9,10 +9,16 @@ export const LANGUAGES = ['english', 'bangla', 'banglish'] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 
+export const CHANNELS = ['app', 'widget'] as const;
+
+export type Channel = (typeof CHANNELS)[number];
+
 export const MessageSchema = z.object({
   text: z.string().trim().min(1),
   // The style of the last reply, for replies that must not wait for the model
   language: z.enum(LANGUAGES).optional(),
+  // The widget's copy (/embed) or the app, for analytics only
+  channel: z.enum(CHANNELS).default('app'),
 });
 
 export const ReportSchema = z.object({

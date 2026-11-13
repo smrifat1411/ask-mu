@@ -87,3 +87,41 @@ export const AdminParamsSchema = z.object({
   before: z.coerce.number().int().min(1).optional().catch(undefined),
   show: z.enum(['open', 'all']).catch('open'),
 });
+
+export const AUDIT_AREAS = [
+  'answers',
+  'notices',
+  'accounts',
+  'questions',
+  'knowledge',
+  'settings',
+] as const;
+
+const DAY = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .optional()
+  .catch(undefined);
+
+// The audit filters. An empty form field arrives as '' and falls back to no filter.
+export const AuditParamsSchema = z.object({
+  before: z.coerce.number().int().min(1).optional().catch(undefined),
+  who: z
+    .union([z.literal('system'), z.uuid()])
+    .optional()
+    .catch(undefined),
+  area: z.enum(AUDIT_AREAS).optional().catch(undefined),
+  from: DAY,
+  to: DAY,
+});
+
+export type AuditParams = z.infer<typeof AuditParamsSchema>;
+
+/** The filters as a query string, for the next page and the CSV link */
+export function auditQuery({ who, area, from, to }: AuditParams) {
+  return new URLSearchParams(
+    Object.entries({ who, area, from, to }).filter(
+      (entry): entry is [string, string] => Boolean(entry[1]),
+    ),
+  ).toString();
+}

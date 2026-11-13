@@ -180,7 +180,11 @@ export function Chat({ embedded = false }: { embedded?: boolean }) {
     setWaiting(true);
     setEntries((list) => [...list, { from: 'person', text: message }]);
     setDraft('');
-    execute({ text: message, language: lastReply?.language });
+    execute({
+      text: message,
+      language: lastReply?.language,
+      channel: embedded ? 'widget' : 'app',
+    });
   }
 
   function retry(index: number, text: string) {
