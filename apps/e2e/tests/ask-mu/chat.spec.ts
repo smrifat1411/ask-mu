@@ -547,6 +547,149 @@ test.describe('Ask MU chat', () => {
     }
   });
 
+  test('of two close rows, the level the question names goes first, else undergraduate', async ({
+    page,
+  }) => {
+    // Worded so search alone puts graduate first for the Bangla question (0.821 against
+    // 0.794) and undergraduate first for the MBA one (0.860 against 0.828), as live
+    const undergraduate = {
+      key: `${TAG}-eligibility-undergraduate`,
+      kind: 'admission',
+      topic: 'eligibility',
+      title_en: 'Requirements for undergraduate admission',
+      title_bn: 'স্নাতক ভর্তি: এসএসসি ও এইচএসসির ফল',
+      body_en:
+        'To be admitted to an undergraduate programme at Metropolitan University, you need SSC and HSC with a GPA of at least 2.50 in each.',
+      body_bn:
+        'মেট্রোপলিটন ইউনিভার্সিটির স্নাতক প্রোগ্রামে ভর্তির জন্য এসএসসি ও এইচএসসিতে আলাদাভাবে অন্তত জিপিএ ২.৫০ লাগবে।',
+    };
+
+    const graduate = {
+      ...undergraduate,
+      key: `${TAG}-eligibility-graduate`,
+      title_en: 'Admission requirements for graduate programmes',
+      title_bn: 'ভর্তির যোগ্যতা: স্নাতকোত্তর প্রোগ্রাম',
+      body_en:
+        'Graduate admission eligibility at Metropolitan University: a four-year bachelor degree with a CGPA of at least 2.50.',
+      body_bn:
+        'মেট্রোপলিটন ইউনিভার্সিটিতে স্নাতকোত্তর ভর্তির যোগ্যতা: চার বছরের স্নাতক ডিগ্রি, সিজিপিএ অন্তত ২.৫০।',
+    };
+
+    const approval = await admin.auth.admin.listUsers().then(({ data }) => ({
+      owner: data.users[0]!.id,
+      last_reviewed_at: REVIEWED,
+    }));
+
+    const { error } = await admin.from('content').insert(
+      [
+        { ...(await withVectors(undergraduate)), ...approval },
+        { ...(await withVectors(graduate)), ...approval },
+      ],
+      { defaultToNull: false },
+    );
+
+    expect(error).toBeNull();
+
+    try {
+      await openChat(page);
+
+      for (const [question, first, second] of [
+        ['ভর্তির যোগ্যতা কী?', undergraduate.title_bn, graduate.title_bn],
+        [
+          'mba admission requirements',
+          graduate.title_en,
+          undergraduate.title_en,
+        ],
+      ] as const) {
+        const reply = await ask(page, question);
+
+        await expect(reply.getByTestId('chat-answer')).toHaveCount(1);
+        await expect(reply.getByTestId('chat-answer')).toContainText(first);
+        await expect(reply.getByTestId('chat-related-row')).toHaveText([
+          second,
+        ]);
+      }
+    } finally {
+      await admin
+        .from('content')
+        .delete()
+        .in('key', [undergraduate.key, graduate.key]);
+    }
+  });
+
+  test('a person asking for their own result is told it is personal, with the exams office', async ({
+    page,
+  }) => {
+    // The real row, approved for this test and put back after
+    const { data: before } = await admin
+      .from('content')
+      .select('*')
+      .eq('key', 'contact-exam')
+      .maybeSingle();
+
+    const exam = {
+      key: 'contact-exam',
+      kind: 'directory',
+      topic: 'find_office',
+      title_en: 'Controller of Examinations contact',
+      title_bn: 'পরীক্ষা নিয়ন্ত্রকের যোগাযোগ',
+      body_en:
+        'Office of the Controller of Examinations\nEmail: exam@metrouni.edu.bd',
+      body_bn: 'পরীক্ষা নিয়ন্ত্রকের দপ্তর\nইমেইল: exam@metrouni.edu.bd',
+      contact: 'exam@metrouni.edu.bd, Ext: 116',
+    };
+
+    const approval = await admin.auth.admin.listUsers().then(({ data }) => ({
+      owner: data.users[0]!.id,
+      last_reviewed_at: REVIEWED,
+    }));
+
+    const { error } = before
+      ? await admin.from('content').update(approval).eq('key', exam.key)
+      : await admin
+          .from('content')
+          .insert({ ...(await withVectors(exam)), ...approval });
+
+    expect(error).toBeNull();
+
+    try {
+      await openChat(page);
+
+      for (const [question, opening] of [
+        // The live question, which the language model reads as Banglish, as it did live
+        ['Current cgpa', 'Apnar nijer result ba CGPA'],
+        ['What is my CGPA?', 'I can’t see your own results or CGPA'],
+        ['আমার সিজিপিএ কত?', 'আপনার নিজের রেজাল্ট বা সিজিপিএ'],
+      ] as const) {
+        const reply = await ask(page, question);
+
+        await expect(reply.getByTestId('chat-text')).toContainText(opening);
+        await expect(reply.getByTestId('chat-answer')).toContainText(
+          'exam@metrouni.edu.bd',
+        );
+        await expect(
+          reply.getByTestId('chat-link').getByRole('link'),
+        ).toHaveAttribute('href', /\/directory$/);
+        await expect(reply.getByTestId('chat-next-question')).toHaveCount(0);
+      }
+
+      // A result stated to ask about a rule still goes to search
+      const rule = await ask(page, 'my gpa is 4.5, waiver koto?');
+
+      await expect(rule).not.toContainText('I can’t see your own results');
+    } finally {
+      await (before
+        ? admin
+            .from('content')
+            .update({
+              owner: before.owner,
+              last_reviewed_at: before.last_reviewed_at,
+            })
+            .eq('key', exam.key)
+        : admin.from('content').delete().eq('key', exam.key));
+    }
+  });
+
   test('a row flagged as changed answers with the warning', async ({
     page,
   }) => {

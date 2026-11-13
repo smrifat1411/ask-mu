@@ -73,6 +73,8 @@ export const REPLIES = {
       'Sorry, I can only help with Metropolitan University: admission, services, teachers, offices and notices.',
     unsure:
       'I’m not sure about this one, and I don’t want to guess. Please ask the office:',
+    ownResult:
+      'I can’t see your own results or CGPA: they are personal, and I only know what the university publishes. The Controller of Examinations or your department office can tell you:',
     notYet:
       'I don’t have routines, rooms or exams yet. You can check the Notice Hub, or ask the office:',
     bus: 'I don’t have bus times or where a bus is now: the university has not published them. Here is what I have:',
@@ -139,6 +141,8 @@ export const REPLIES = {
     decline:
       'দুঃখিত, আমি শুধু মেট্রোপলিটন ইউনিভার্সিটির বিষয়ে সাহায্য করতে পারি: ভর্তি, সেবা, শিক্ষক, অফিস আর নোটিশ।',
     unsure: 'এ বিষয়ে আমি নিশ্চিত নই, তাই অনুমান করে কিছু বলব না। অফিসে জিজ্ঞেস করুন:',
+    ownResult:
+      'আপনার নিজের রেজাল্ট বা সিজিপিএ আমি দেখতে পারি না: এগুলো ব্যক্তিগত তথ্য, আর আমি শুধু ইউনিভার্সিটির প্রকাশিত তথ্য জানি। পরীক্ষা নিয়ন্ত্রকের অফিস বা আপনার বিভাগের অফিস জানাতে পারবে:',
     notYet:
       'রুটিন, রুম আর পরীক্ষার তথ্য এখনো আমার কাছে নেই। নোটিশ হাব দেখতে পারেন, অথবা অফিসে জিজ্ঞেস করুন:',
     bus: 'বাসের সময় বা বাস এখন কোথায়, সে তথ্য আমার কাছে নেই: বিশ্ববিদ্যালয় তা প্রকাশ করেনি। যা আছে:',
@@ -203,6 +207,8 @@ export const REPLIES = {
       'Dukkhito, ami shudhu Metropolitan University-r bishoye help korte pari: admission, service, teacher, office ar notice.',
     unsure:
       'Eta niye ami sure na, tai onuman kore kichu bolbo na. Office-e jiggesh korun:',
+    ownResult:
+      'Apnar nijer result ba CGPA ami dekhte pari na: egulo personal tottho, ar ami shudhu university-r publish kora tottho jani. Controller of Examinations-er office ba apnar department office janate parbe:',
     notYet:
       'Routine, room ar exam-er tottho ekhono amar kache nai. Notice Hub dekhte paren, othoba office-e jiggesh korun:',
     bus: 'Bus-er time ba bus ekhon kothay, sei tottho amar kache nai: university eta publish kore nai. Ja ache:',

@@ -8,6 +8,7 @@ import pathsConfig from '~/config/paths.config';
 import { Database } from '~/lib/database.types';
 import { askModel } from '~/lib/server/model-service';
 
+import { asksOwnResult, levelFirst } from '../asked';
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
 import {
   AskedDay,
@@ -58,6 +59,7 @@ const KIND_PAGES: Partial<Record<ContentRow['kind'], string>> = {
 };
 
 const GENERAL_CONTACT = 'contact-general';
+const EXAM_CONTACT = 'contact-exam';
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
 const KNOWLEDGE_FILES = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/knowledge_files/`;
 
@@ -152,7 +154,8 @@ type ContentRow =
 
 // `reading` is what content search embeds; directory and notice search take the text,
 // with short forms written out. `said` is the message as typed, which is what is logged.
-// `missed` is set when the question is logged as unanswered, so the event says why.
+// `missed` is set when the question is logged as unanswered, so the event says why;
+// `declined` when it asks for what Ask MU never holds, such as a person's own result.
 type Message = {
   text: string;
   said: string;
@@ -160,6 +163,7 @@ type Message = {
   language: Language;
   topic: string | null;
   missed?: UnansweredReason;
+  declined?: boolean;
 };
 
 // The fields an answer card shows
@@ -397,18 +401,21 @@ async function searchContent(message: RoutedMessage) {
     return unsure(message, data);
   }
 
-  return answerBest(message.language, data);
+  return answerBest(message, data);
 }
 
 /** The best row as the answer, with any as close under it. */
-async function answerBest(language: Language, data: ContentRow[]) {
+async function answerBest({ text, language }: Message, data: ContentRow[]) {
   const [best, ...others] = data as [ContentRow, ...ContentRow[]];
   const close = others.filter(
     ({ score }) =>
       score >= SEARCH_THRESHOLD && best.score - score < RELATED_MARGIN,
   );
 
-  const reply = await answerFromRows([best, ...close], language);
+  const reply = await answerFromRows(
+    levelFirst(text, [best, ...close]),
+    language,
+  );
 
   return {
     ...reply,
@@ -626,14 +633,14 @@ function noticeCards(notices: NoticeRow[], language: Language) {
   }));
 }
 
-/** Approved rows of these topics. Uploads have no topic, so these are the loader's, in both languages. */
-async function approvedRows(topics: string[]) {
+/** Approved rows of these topics (or keys). Uploads have no topic, so these are the loader's, in both languages. */
+async function approvedRows(values: string[], by: 'topic' | 'key' = 'topic') {
   const { data, error } = await getSupabaseServerAdminClient()
     .from('content')
     .select(
       'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, auto_approved, needs_review, contact',
     )
-    .in('topic', topics)
+    .in(by, values)
     .not('last_reviewed_at', 'is', null)
     .order('key')
     .abortSignal(databaseTimeout());
@@ -794,6 +801,10 @@ async function route(message: RoutedMessage, confident: boolean) {
     return emptyReply(language, labels[fixed]);
   }
 
+  if (asksOwnResult(message.text)) {
+    return ownResult(message);
+  }
+
   if (topic === 'out_of_scope') {
     return emptyReply(language, labels.decline);
   }
@@ -835,7 +846,7 @@ async function route(message: RoutedMessage, confident: boolean) {
     const rows = await findRows(message.reading, topic);
 
     if (rows[0] && rows[0].score >= SEARCH_THRESHOLD) {
-      return answerBest(language, rows);
+      return answerBest(message, rows);
     }
 
     logUnanswered(message, 'no_content');
@@ -846,6 +857,26 @@ async function route(message: RoutedMessage, confident: boolean) {
   }
 
   return searchContent(message);
+}
+
+/**
+ * A person's own result or CGPA is personal, and Ask MU holds none ("Current cgpa" was
+ * not sure live). The exams office's row, and the Directory for the department office.
+ */
+async function ownResult(message: RoutedMessage) {
+  const labels = REPLIES[message.language];
+  const links = [{ href: pathsConfig.app.directory, label: labels.directory }];
+
+  message.declined = true;
+
+  const rows = await approvedRows([EXAM_CONTACT], 'key');
+
+  return rows.length > 0
+    ? {
+        ...(await answerFromRows(rows, message.language, links)),
+        text: labels.ownResult,
+      }
+    : withContact(message, labels.ownResult, links);
 }
 
 async function serviceDown(message: Message): Promise<ChatReply> {
@@ -929,7 +960,10 @@ async function answerUnderstood(message: RoutedMessage, confident: boolean) {
   try {
     const reply = await route(message, confident);
     const asked = message.said.trim().toLowerCase();
-    const next = NEXT[reply.count === null ? message.topic : 'count'];
+    // A declined question has no topic to go on from
+    const next = message.declined
+      ? undefined
+      : NEXT[reply.count === null ? message.topic : 'count'];
 
     return {
       ...reply,
@@ -946,7 +980,7 @@ async function answerUnderstood(message: RoutedMessage, confident: boolean) {
 }
 
 function eventFacts(message: Message, reply: ChatReply): ChatEventFacts {
-  const { language, topic, missed } = message;
+  const { language, topic, missed, declined } = message;
   const fixed = FIXED_TOPICS.some((name) => name === topic);
 
   return {
@@ -956,7 +990,7 @@ function eventFacts(message: Message, reply: ChatReply): ChatEventFacts {
       ? MISSED[missed]
       : fixed
         ? 'small_talk'
-        : topic === 'out_of_scope'
+        : declined || topic === 'out_of_scope'
           ? 'declined'
           : 'answered',
     contentKey: reply.answers[0]?.key ?? null,
