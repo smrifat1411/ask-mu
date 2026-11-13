@@ -145,6 +145,17 @@ class FirstRun(PageTest):
         self.assertNotIn("page-test-new", self.flagged())
         self.assertEqual(self.flagged(), ["page-test-fees", "page-test-waiver"])
 
+    def test_an_uploaded_row_is_not_checked(self):
+        # Batch 19b: an admin re-reads their own links; a Telegram page changes daily
+        self.as_postgres(
+            "insert into public.content (key, kind, title_en, body_en, source_url) "
+            "values ('upload-page-test', 'general', 'Upload', 'Text.', 'https://t.me/x/1') "
+            "returning 1"
+        )
+        site = self.site()
+        self.run_site(site)
+        self.assertNotIn("https://t.me/x/1", site.requests)
+
     def test_requests_are_two_seconds_apart(self):
         with mock.patch("pages.time.sleep") as sleep:
             pages.run_once(self.conn, self.site())

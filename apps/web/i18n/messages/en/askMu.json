@@ -99,7 +99,8 @@
     "ask_mu_email_taken": "An account with this email already exists. Find it in the list and give it a new password instead.",
     "currentPasswordRequired": "Enter your current password",
     "passwordLength": "Use {min, number} to {max, number} characters",
-    "passwordMismatch": "The two new passwords are not the same"
+    "passwordMismatch": "The two new passwords are not the same",
+    "ask_mu_reader_down": "The reader is not answering, so nothing was read. Try again in a minute."
   },
   "nav": {
     "main": "Main",
@@ -330,7 +331,7 @@
       "service": "Services",
       "directory": "Directory",
       "faq": "FAQ",
-      "general": "General"
+      "general": "Chat"
     },
     "edited": "Edited here",
     "missing": "Missing. Edit to add it before approving.",
@@ -359,7 +360,18 @@
     "markedOfficial": "Marked Official.",
     "answersEmpty": "Nothing in this list",
     "answersEmptyText": "Choose another state or section above.",
-    "autoLine": "Automatic approval is on, so new answers go public without waiting here. Turned on by {name}, {date}."
+    "autoLine": "Automatic approval is on, so new answers go public without waiting here. Turned on by {name}, {date}.",
+    "oneLanguage": {
+      "en": "English only",
+      "bn": "Bangla only"
+    },
+    "noLanguage": {
+      "en": "No English yet. Add it with Edit, or approve it Bangla only.",
+      "bn": "No Bangla yet. Add it with Edit, or approve it English only."
+    },
+    "sourcePage": "{name}, page {page, number}",
+    "uploaded": "Uploaded here",
+    "editOneLanguage": "One language is enough: leave both fields of the other empty."
   },
   "admin": {
     "users": "Users",
@@ -434,7 +446,8 @@
     "copyFailed": "Could not copy. Select the password and copy it yourself.",
     "newPassword": "Make a new password",
     "newPasswordText": "For someone who lost theirs. Their current password stops working at once.",
-    "appSettings": "App settings"
+    "appSettings": "App settings",
+    "knowledge": "Add knowledge"
   },
   "privacy": {
     "title": "Privacy",
@@ -515,5 +528,112 @@
     "cancel": "Cancel",
     "onToast": "Automatic approval is on",
     "offToast": "Automatic approval is off"
+  },
+  "addKnowledge": {
+    "title": "Add knowledge",
+    "toolNote": "PDFs, links and text",
+    "description": "Teach Ask MU from a PDF, a web page or a Telegram post. Each part becomes an answer, in the language it is written in, and waits on Review.",
+    "modesLabel": "What to add",
+    "modes": {
+      "pdf": "PDF",
+      "link": "Link",
+      "text": "Text"
+    },
+    "choosePdf": "Choose a PDF",
+    "pdfHint": "Up to 10 MB, with text you can select (not a scan). Answers link to the file, so it is public.",
+    "link": "Link",
+    "linkHint": "A public page on metrouni.edu.bd, or a public Telegram post (t.me/…)",
+    "read": "Read it",
+    "textTitle": "Title",
+    "textBody": "Text",
+    "textSource": "Where it came from",
+    "textSourceHint": "A link, or a few words such as “Notice board, 12 November”",
+    "makeParts": "Make parts",
+    "added": "Added before",
+    "none": "Nothing added yet. What you add shows here, with how many answers wait on Review.",
+    "parts": "{count, plural, one {# part} other {# parts}}",
+    "waiting": "{count, number} waiting on Review",
+    "allApproved": "All approved",
+    "languages": {
+      "en": "English only",
+      "bn": "Bangla only",
+      "both": "English and Bangla"
+    },
+    "reading": "Reading {name}…",
+    "readingSub": "Finding the text and splitting it into parts.",
+    "found": "{count, plural, one {Found # part} other {Found # parts}}",
+    "foundSub": "Each part becomes one answer. Untick a part to leave it out; fix the wording on Review.",
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "page": "Page {page, number}",
+    "chars": "{count, number} characters",
+    "tooShort": "Too short to answer anything",
+    "cut": "Only the first {count, number} parts are shown. Split the file to add the rest.",
+    "send": "Send {count, number} to Review",
+    "sendAuto": "{count, plural, one {Add # answer to chat} other {Add # answers to chat}}",
+    "replace": "Replace with this version",
+    "cancel": "Cancel",
+    "autoLine": "Automatic approval is on, so these answers go to chat at once, marked “Approved automatically”.",
+    "sent": "{count, plural, one {# answer waits on Review} other {# answers wait on Review}}",
+    "sentAuto": "{count, plural, one {# answer is in chat} other {# answers are in chat}}",
+    "versionDone": "New version in: {same, number} same, {changed, number} changed, {new, number} new, {gone, number} gone.",
+    "notSearchable": "Saved. Chat can find them after the next content run, because the model service did not answer.",
+    "caught": {
+      "bijoy": {
+        "title": "This PDF uses an old Bangla font",
+        "text": "Its Bangla was typed with a Bijoy font (SutonnyMJ), so the text reads like “wkÿv_©x” instead of “শিক্ষার্থী”. Nothing was added. Save it again with a Unicode font such as Nikosh or Kalpurush, or paste the text."
+      },
+      "scan": {
+        "title": "This PDF is a scan",
+        "text": "Its pages are pictures, so there is no text to read. Nothing was added."
+      },
+      "unreadable": {
+        "title": "This PDF cannot be read",
+        "text": "It may be damaged or locked with a password. Nothing was added."
+      },
+      "empty": {
+        "title": "No text found",
+        "text": "The page has no text to add. Nothing was added."
+      },
+      "link": {
+        "title": "This link cannot be added",
+        "text": "Only public pages on metrouni.edu.bd and public Telegram posts can be added. Nothing was added."
+      },
+      "unreachable": {
+        "title": "The page did not open",
+        "text": "It did not answer, or it is not a public page. Nothing was added. Try again later."
+      }
+    },
+    "pasteInstead": "Paste the text instead",
+    "tryAnother": "Try another",
+    "addedBy": "Added by {name}, {date}",
+    "answers": "Answers",
+    "language": "Language",
+    "review": "Review",
+    "newVersion": "Upload a new version",
+    "readAgain": "Read the link again",
+    "openOriginal": "Open the original",
+    "seeReview": "See the answers on Review",
+    "remove": "Remove from chat",
+    "removeTitle": "Remove {name}?",
+    "removeText": "{count, plural, =0 {It has no answers left.} one {Its answer leaves chat at once.} other {Its # answers leave chat at once.}} The audit log keeps the record.",
+    "removeButton": "Remove",
+    "removed": "Removed from chat",
+    "compare": "Compared with the version of {date}",
+    "sum": {
+      "same": "same, stay approved",
+      "changed": "changed, back to Review",
+      "new": "new",
+      "gone": "gone, leave chat"
+    },
+    "states": {
+      "same": "Same",
+      "changed": "Changed",
+      "new": "New",
+      "gone": "Gone"
+    },
+    "versionOf": "New version of {name}",
+    "fileType": "Choose a PDF file.",
+    "fileSize": "The file is over 10 MB.",
+    "fileUpload": "The file did not upload. Try again."
   }
 }

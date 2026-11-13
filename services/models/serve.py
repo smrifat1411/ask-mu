@@ -16,7 +16,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
+from starlette.concurrency import run_in_threadpool
 
+from extract import read_html, read_pdf
 from knowledge import TOP, load_pages
 from predict import load
 from text import MAX_TEXT
@@ -28,6 +30,8 @@ MAX_TITLE = 300
 MAX_BODY = 8000
 MAX_CANDIDATES = 200
 MAX_PASSAGE = 4000
+MAX_PDF = 10 * 1024 * 1024  # the knowledge_files bucket's limit
+MAX_HTML = 2 * 1024 * 1024
 HERE = Path(__file__).parent
 
 
@@ -73,6 +77,11 @@ class EmbedRequest(BaseModel):
 class BanglaText(BaseModel):
     # Not stripped: the line breaks of an answer are part of it
     text: Annotated[str, StringConstraints(min_length=1, max_length=MAX_PASSAGE)]
+
+
+class Page(BaseModel):
+    html: Annotated[str, StringConstraints(min_length=1, max_length=MAX_HTML)]
+    telegram: bool = False
 
 
 @asynccontextmanager
@@ -139,6 +148,22 @@ def banglish(item: BanglaText, request: Request):
     if not models.banglish:
         raise HTTPException(status_code=503, detail="banglish model not loaded")
     return {"text": models.to_banglish(item.text)}
+
+
+# The admin's uploads (Batch 19b): parts to review, or what was caught instead
+@app.post("/extract/pdf")
+async def extract_pdf(request: Request):
+    if int(request.headers.get("content-length") or 0) > MAX_PDF:
+        raise HTTPException(status_code=413, detail="file too large")
+    data = await request.body()
+    if not data or len(data) > MAX_PDF:
+        raise HTTPException(status_code=422, detail="invalid request")
+    return await run_in_threadpool(read_pdf, data)
+
+
+@app.post("/extract/html")
+def extract_html(page: Page):
+    return read_html(page.html, page.telegram)
 
 
 def page_index(app):

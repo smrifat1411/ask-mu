@@ -8,6 +8,7 @@ export function AppPage({
   backHref,
   actions,
   tabs,
+  wide,
   children,
 }: React.PropsWithChildren<{
   title: React.ReactNode;
@@ -15,6 +16,8 @@ export function AppPage({
   backHref?: string;
   actions?: React.ReactNode;
   tabs?: React.ReactNode;
+  // Two columns on a laptop, such as a form beside its result
+  wide?: boolean;
 }>) {
   return (
     <PageMotion>
@@ -25,9 +28,7 @@ export function AppPage({
       {tabs}
 
       <div
-        className={
-          'mx-auto flex w-full max-w-[760px] flex-col gap-3.5 p-4 md:px-8 md:py-6'
-        }
+        className={`mx-auto flex w-full ${wide ? 'max-w-[1200px]' : 'max-w-[760px]'} flex-col gap-3.5 p-4 md:px-8 md:py-6`}
       >
         {description ? (
           <p className={'text-ink-muted text-sm leading-[22px]'}>

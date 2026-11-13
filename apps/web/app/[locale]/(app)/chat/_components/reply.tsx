@@ -633,6 +633,15 @@ function AnswerCard({
           {answer.title}
         </h2>
 
+        {answer.onlyIn ? (
+          <p
+            className={'text-ink-muted text-sm leading-[22px]'}
+            data-test={'chat-only-in'}
+          >
+            {answer.onlyIn === 'en' ? labels.onlyEn : labels.onlyBn}
+          </p>
+        ) : null}
+
         {answer.needsReview ? (
           <p
             className={
@@ -710,8 +719,12 @@ function AnswerCard({
             rel={'noopener noreferrer'}
             target={'_blank'}
           >
-            <ExternalLink {...ICON} className={'size-4'} />
-            {labels.source}
+            {answer.sourceLabel ? (
+              <FileText {...ICON} className={'size-4'} />
+            ) : (
+              <ExternalLink {...ICON} className={'size-4'} />
+            )}
+            {answer.sourceLabel ?? labels.source}
           </a>
         ) : null}
 

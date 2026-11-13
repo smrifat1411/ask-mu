@@ -52,7 +52,7 @@ def page_hash(text: str) -> str:
 def source_urls(conn):
     rows = conn.execute(
         "select distinct source_url from public.content "
-        "where source_url is not null order by source_url"
+        "where source_url is not null and key not like 'upload-%' order by source_url"
     ).fetchall()
     return [row[0] for row in rows]
 

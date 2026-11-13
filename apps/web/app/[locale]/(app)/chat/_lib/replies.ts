@@ -7,6 +7,10 @@ export type ChatAnswer = {
   // Bangla when a Banglish conversion failed
   lang: string;
   sourceUrl: string | null;
+  // An uploaded file's name and page, shown in place of "Source page"
+  sourceLabel: string | null;
+  // The row exists only in the other language, so the card says so
+  onlyIn: 'en' | 'bn' | null;
   reviewed: string;
   // Approved by the automatic rule, not read by a person
   auto: boolean;
@@ -98,6 +102,9 @@ export const REPLIES = {
     teacherCountIn: 'The Directory lists {count} teachers in the {department}.',
     contact: 'Contact',
     source: 'Source page',
+    page: 'page',
+    onlyEn: 'This answer is in English only.',
+    onlyBn: 'This answer is in Bangla only.',
     reviewed: 'Last reviewed',
     approvedAuto: 'Approved automatically',
     changed:
@@ -160,6 +167,9 @@ export const REPLIES = {
     teacherCountIn: 'ডিরেক্টরিতে এই বিভাগের {count} জন শিক্ষকের তথ্য আছে।',
     contact: 'যোগাযোগ',
     source: 'মূল পেজ',
+    page: 'পৃষ্ঠা',
+    onlyEn: 'এই উত্তরটি শুধু ইংরেজিতে আছে।',
+    onlyBn: 'এই উত্তরটি শুধু বাংলায় আছে।',
     reviewed: 'সর্বশেষ যাচাই',
     approvedAuto: 'স্বয়ংক্রিয়ভাবে অনুমোদিত',
     changed: 'যাচাইয়ের পরে মূল পেজটি বদলেছে, তাই এই তথ্য পুরনো হতে পারে।',
@@ -223,6 +233,9 @@ export const REPLIES = {
       'Directory-te ei department-er {count} jon teacher-er tottho ache.',
     contact: 'Jogajog',
     source: 'Source page',
+    page: 'page',
+    onlyEn: 'Ei uttor shudhu English-e ache.',
+    onlyBn: 'Ei uttor shudhu Banglay ache.',
     reviewed: 'Shesh jachai',
     approvedAuto: 'Automatic onumodito',
     changed:

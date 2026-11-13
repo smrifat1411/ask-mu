@@ -55,7 +55,17 @@ export type ReviewRow = {
   auto_approved: boolean;
   rejected_at: string | null;
   edited_at: string | null;
+  // Uploaded rows: the PDF, link or note they came from (admins only can read it)
+  source_page: number | null;
+  knowledge_sources: { name: string } | null;
 };
+
+// An uploaded row may hold one language: the other is absent, not missing
+function absent(row: ReviewRow, lang: 'en' | 'bn') {
+  return lang === 'en'
+    ? !row.title_en && !row.body_en
+    : !row.title_bn && !row.body_bn;
+}
 
 function stateOf(row: ReviewRow) {
   if (row.rejected_at) {
@@ -118,17 +128,25 @@ export function ContentReviewCard({ row }: { row: ReviewRow }) {
             className={'text-[15px] leading-[22px] font-semibold'}
             lang={'en'}
           >
-            {row.title_en ?? <Missing />}
+            {row.title_en ?? <Missing lang={absent(row, 'en') ? 'en' : null} />}
           </h3>
 
           <p className={'text-ink-muted text-sm leading-[22px]'} lang={'bn'}>
-            {row.title_bn ?? <Missing />}
+            {row.title_bn ?? <Missing lang={absent(row, 'bn') ? 'bn' : null} />}
           </p>
         </div>
 
-        <span className={badge}>
-          {Icon ? <Icon {...ICON} className={'size-3.5'} /> : null}
-          {t(`review.states.${state}`)}
+        <span className={'flex flex-wrap justify-end gap-1'}>
+          {absent(row, 'en') || absent(row, 'bn') ? (
+            <span className={BADGE_QUIET}>
+              {t(`review.oneLanguage.${absent(row, 'bn') ? 'en' : 'bn'}`)}
+            </span>
+          ) : null}
+
+          <span className={badge}>
+            {Icon ? <Icon {...ICON} className={'size-3.5'} /> : null}
+            {t(`review.states.${state}`)}
+          </span>
         </span>
       </div>
 
@@ -139,6 +157,14 @@ export function ContentReviewCard({ row }: { row: ReviewRow }) {
             t(`review.kinds.${row.kind}`),
             row.topic ? t(`topics.${row.topic}`) : null,
             row.office,
+            row.knowledge_sources
+              ? row.source_page
+                ? t('review.sourcePage', {
+                    name: row.knowledge_sources.name,
+                    page: row.source_page,
+                  })
+                : row.knowledge_sources.name
+              : null,
             row.edited_at ? t('review.edited') : null,
           ]),
         ]
@@ -162,8 +188,8 @@ export function ContentReviewCard({ row }: { row: ReviewRow }) {
 
         <div className={'flex flex-col gap-3 pt-1'}>
           <div className={'grid gap-3 sm:grid-cols-2'}>
-            <Side body={row.body_en} lang={'en'} />
-            <Side body={row.body_bn} lang={'bn'} />
+            <Side absent={absent(row, 'en')} body={row.body_en} lang={'en'} />
+            <Side absent={absent(row, 'bn')} body={row.body_bn} lang={'bn'} />
           </div>
 
           {row.contact ? (
@@ -239,13 +265,28 @@ export function ContentReviewCard({ row }: { row: ReviewRow }) {
   );
 }
 
-function Missing() {
+function Missing({ lang = null }: { lang?: 'en' | 'bn' | null }) {
   const t = useTranslations('askMu.review');
 
-  return <span className={'text-stamp-ink'}>{t('missing')}</span>;
+  // A language left out on purpose is a note; half of one is a mistake to fix
+  return lang ? (
+    <span className={'text-ink-muted text-sm font-normal'}>
+      {t(`noLanguage.${lang}`)}
+    </span>
+  ) : (
+    <span className={'text-stamp-ink'}>{t('missing')}</span>
+  );
 }
 
-function Side({ body, lang }: { body: string | null; lang: 'en' | 'bn' }) {
+function Side({
+  body,
+  lang,
+  absent: none,
+}: {
+  body: string | null;
+  lang: 'en' | 'bn';
+  absent: boolean;
+}) {
   const t = useTranslations('askMu');
 
   return (
@@ -260,7 +301,7 @@ function Side({ body, lang }: { body: string | null; lang: 'en' | 'bn' }) {
       </span>
 
       <p className={'text-sm leading-[22px] break-words whitespace-pre-line'}>
-        {body ?? <Missing />}
+        {body ?? <Missing lang={none ? lang : null} />}
       </p>
     </div>
   );
@@ -306,7 +347,9 @@ function EditForm({
         });
       }}
     >
-      <p className={HINT}>{t('editHint')}</p>
+      <p className={HINT}>
+        {t('editHint')} {t('editOneLanguage')}
+      </p>
 
       <Field id={`${id}-title-en`} label={t('titleEn')}>
         <input
@@ -315,7 +358,6 @@ function EditForm({
           id={`${id}-title-en`}
           maxLength={300}
           name={'titleEn'}
-          required
         />
       </Field>
 
@@ -327,7 +369,6 @@ function EditForm({
           lang={'bn'}
           maxLength={300}
           name={'titleBn'}
-          required
         />
       </Field>
 
@@ -339,7 +380,6 @@ function EditForm({
           id={`${id}-body-en`}
           maxLength={5000}
           name={'bodyEn'}
-          required
           rows={6}
         />
       </Field>
@@ -352,7 +392,6 @@ function EditForm({
           lang={'bn'}
           maxLength={5000}
           name={'bodyBn'}
-          required
           rows={6}
         />
       </Field>

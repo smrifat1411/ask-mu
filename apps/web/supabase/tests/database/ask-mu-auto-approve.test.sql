@@ -55,8 +55,9 @@ select tests.clear_authentication();
 set local role ask_mu_collector;
 insert into public.content (kind, key, title_en, title_bn, body_en, body_bn, office, source_url) values
   ('service', 'z-new', 'New', 'নতুন', 'Fresh text.', 'নতুন লেখা।', 'Library', 'https://metrouni.edu.bd/n');
-insert into public.content (kind, key, title_en, body_en, source_url) values
-  ('service', 'z-half', 'Half', 'English only.', 'https://metrouni.edu.bd/h');
+-- A Bangla title with no Bangla body (one whole language is enough since Batch 19b)
+insert into public.content (kind, key, title_en, title_bn, body_en, source_url) values
+  ('service', 'z-half', 'Half', 'অর্ধেক', 'English only.', 'https://metrouni.edu.bd/h');
 reset role;
 
 select is(
@@ -66,7 +67,7 @@ select is(
 select is(
   (select count(*)::int from public.audit_log where action = 'content.auto_approve' and entity_id = 'z-new' and actor is null),
   1, 'each automatic approval is an audit entry');
-select is((select last_reviewed_at from public.content where key = 'z-half'), null, 'an incomplete row stays a draft');
+select is((select last_reviewed_at from public.content where key = 'z-half'), null, 'a row with half a language stays a draft');
 
 -- Drafts that already waited stay drafts: filling a vector is no new text
 select tests.clear_authentication();
