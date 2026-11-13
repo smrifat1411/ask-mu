@@ -11,6 +11,7 @@ import {
   Flag,
   GraduationCap,
   Search,
+  Settings,
   TriangleAlert,
 } from 'lucide-react';
 import { useAction } from 'next-safe-action/hooks';
@@ -720,8 +721,13 @@ function AnswerCard({
           }
           data-test={'chat-reviewed'}
         >
-          <Seal />
-          {labels.reviewed} {answer.reviewed}
+          {answer.auto ? (
+            <Settings {...ICON} className={'size-3.5'} />
+          ) : (
+            <Seal />
+          )}
+          {answer.auto ? labels.approvedAuto : labels.reviewed}{' '}
+          {answer.reviewed}
         </span>
 
         <ReportButton answer={answer} language={language} question={question} />

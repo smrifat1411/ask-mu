@@ -7,6 +7,8 @@ export const ROLES = Constants.public.Enums.ask_mu_role;
 // The two states an admin sets. Pending and rejected come from the approval flow.
 export const ADMIN_STATUSES = ['approved', 'suspended'] as const;
 
+export const AutoApproveSchema = z.object({ on: z.boolean() });
+
 export const UpdateUserSchema = z.object({
   accountId: z.uuid(),
   role: z.enum(ROLES),

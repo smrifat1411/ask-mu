@@ -59,6 +59,24 @@ export async function countContentToReview(office: string | null) {
   return count ?? 0;
 }
 
+/**
+ * Automatic approval: whether it is on, who turned it on and when, and how many approved
+ * answers no person has read. The database shows it to admins and office staff only.
+ */
+export const loadAutoApprove = cache(async () => {
+  const { data, error } = await getSupabaseServerClient().rpc(
+    'ask_mu_auto_approve_state',
+  );
+
+  if (error) {
+    throw error;
+  }
+
+  return (
+    data[0] ?? { is_on: false, by_name: null, since: null, approved_count: 0 }
+  );
+});
+
 export const loadUnverifiedNotices = cache(async () => {
   const { data, error } = await getSupabaseServerClient().rpc(
     'ask_mu_unverified_notices',

@@ -20,6 +20,7 @@ export const EditContentSchema = z.object({
 export const REVIEW_STATES = [
   'draft',
   'flagged',
+  'auto',
   'approved',
   'rejected',
 ] as const;

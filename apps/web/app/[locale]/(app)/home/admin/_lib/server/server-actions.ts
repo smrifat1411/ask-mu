@@ -16,6 +16,7 @@ import {
 
 import {
   AssignTopicSchema,
+  AutoApproveSchema,
   CreateUserSchema,
   ReportStatusSchema,
   SetPasswordSchema,
@@ -25,6 +26,21 @@ import {
 import { randomInt } from 'node:crypto';
 
 // Each function checks admin itself, so these only pass the values on
+export const setAutoApproveAction = authActionClient
+  .inputSchema(AutoApproveSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_set_auto_approve',
+      { p_on: data.on },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminAppSettings);
+  });
+
 export const updateUserAction = authActionClient
   .inputSchema(UpdateUserSchema)
   .action(async ({ parsedInput: data }) => {

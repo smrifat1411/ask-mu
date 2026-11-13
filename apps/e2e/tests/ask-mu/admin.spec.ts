@@ -313,6 +313,77 @@ test.describe('Review queue and admin pages', () => {
     }
   });
 
+  test('admin turns automatic approval on and off', async ({ browser }) => {
+    const boss = await signInAs(browser, { role: 'admin', status: 'approved' });
+    const staff = await signInAs(browser, {
+      role: 'staff',
+      status: 'approved',
+      office: OFFICE,
+    });
+    const box = boss.page.getByTestId('auto-approve');
+
+    try {
+      await boss.page.goto('/home');
+      await boss.page.getByTestId('admin-app-settings-link').click();
+      await expect(box).toHaveAttribute('data-state', 'off');
+
+      await test.step('turning it on asks first', async () => {
+        await boss.page.getByTestId('auto-approve-switch').click();
+        const sheet = boss.page.getByTestId('auto-approve-confirm');
+
+        await expect(sheet).toBeVisible();
+        await sheet.getByTestId('auto-approve-turn-on').click();
+        await expect(box).toHaveAttribute('data-state', 'on');
+        await expect(box).toContainText(`${TAG} person`);
+      });
+
+      await test.step('a row the loader writes is approved, under the admin', async () => {
+        const { error } = await admin
+          .from('content')
+          .insert(row('auto', OFFICE));
+
+        expect(error).toBeNull();
+        expect((await content('auto')).last_reviewed_at).not.toBeNull();
+        expect((await content('auto')).owner).toBe(boss.id);
+      });
+
+      await test.step('office staff see the line, and approving makes it theirs', async () => {
+        const card = staff.page.locator(
+          `[data-test="review-content"][data-key="${TAG}-auto"]`,
+        );
+
+        await staff.page.goto('/home/review?state=auto');
+        await expect(staff.page.getByTestId('review-auto-line')).toBeVisible();
+        await expect(card).toHaveAttribute('data-state', 'auto');
+        await card.getByTestId('review-approve').click();
+        await expect(card).toBeHidden();
+        await expect
+          .poll(async () => (await content('auto')).owner)
+          .toBe(staff.id);
+      });
+
+      await test.step('turning it off happens at once', async () => {
+        await boss.page.getByTestId('auto-approve-switch').click();
+        await expect(box).toHaveAttribute('data-state', 'off');
+
+        const { error } = await admin
+          .from('content')
+          .insert(row('after', OFFICE));
+
+        expect(error).toBeNull();
+        expect((await content('after')).last_reviewed_at).toBeNull();
+      });
+    } finally {
+      // The rule is app-wide: never leave it on for the tests after this one
+      await boss.page.goto('/home/admin/app-settings');
+
+      if ((await box.getAttribute('data-state')) === 'on') {
+        await boss.page.getByTestId('auto-approve-switch').click();
+        await expect(box).toHaveAttribute('data-state', 'off');
+      }
+    }
+  });
+
   test('only an admin reaches the admin pages', async ({ browser }) => {
     const staff = await signInAs(browser, {
       role: 'staff',
@@ -320,7 +391,13 @@ test.describe('Review queue and admin pages', () => {
       office: OFFICE,
     });
 
-    for (const path of ['users', 'sources', 'questions', 'audit']) {
+    for (const path of [
+      'users',
+      'sources',
+      'questions',
+      'audit',
+      'app-settings',
+    ]) {
       await staff.page.goto(`/home/admin/${path}`);
       await expect(staff.page.getByText('Page not found')).toBeVisible();
     }

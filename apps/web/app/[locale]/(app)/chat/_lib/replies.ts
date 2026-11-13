@@ -8,6 +8,8 @@ export type ChatAnswer = {
   lang: string;
   sourceUrl: string | null;
   reviewed: string;
+  // Approved by the automatic rule, not read by a person
+  auto: boolean;
   needsReview: boolean;
   contact: string | null;
   // The page that lists every row of this kind (Admission or Services), or none
@@ -97,6 +99,7 @@ export const REPLIES = {
     contact: 'Contact',
     source: 'Source page',
     reviewed: 'Last reviewed',
+    approvedAuto: 'Approved automatically',
     changed:
       'The source page changed after this was reviewed, so this may be out of date.',
     checkSource: 'Check the source page',
@@ -158,6 +161,7 @@ export const REPLIES = {
     contact: 'যোগাযোগ',
     source: 'মূল পেজ',
     reviewed: 'সর্বশেষ যাচাই',
+    approvedAuto: 'স্বয়ংক্রিয়ভাবে অনুমোদিত',
     changed: 'যাচাইয়ের পরে মূল পেজটি বদলেছে, তাই এই তথ্য পুরনো হতে পারে।',
     checkSource: 'মূল পেজটি দেখে নিন',
     wrong: 'উত্তরটি ভুল',
@@ -220,6 +224,7 @@ export const REPLIES = {
     contact: 'Jogajog',
     source: 'Source page',
     reviewed: 'Shesh jachai',
+    approvedAuto: 'Automatic onumodito',
     changed:
       'Jachaier pore source page-ta bodleche, tai ei tottho purono hote pare.',
     checkSource: 'Source page-ta dekhe nin',

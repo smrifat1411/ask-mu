@@ -2,7 +2,14 @@
 
 import { useId, useState } from 'react';
 
-import { Check, ChevronDown, Pencil, RefreshCw, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Pencil,
+  RefreshCw,
+  Settings,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 
@@ -45,6 +52,7 @@ export type ReviewRow = {
   source_url: string | null;
   needs_review: boolean;
   last_reviewed_at: string | null;
+  auto_approved: boolean;
   rejected_at: string | null;
   edited_at: string | null;
 };
@@ -58,12 +66,17 @@ function stateOf(row: ReviewRow) {
     return 'draft';
   }
 
-  return row.needs_review ? 'flagged' : 'approved';
+  if (row.needs_review) {
+    return 'flagged';
+  }
+
+  return row.auto_approved ? 'auto' : 'approved';
 }
 
 const STATE_BADGE = {
   draft: [BADGE_QUIET, null],
   flagged: [BADGE_UNVERIFIED, RefreshCw],
+  auto: [BADGE_UNVERIFIED, Settings],
   approved: [BADGE_SUCCESS, Check],
   rejected: [BADGE_REJECTED, X],
 } as const;

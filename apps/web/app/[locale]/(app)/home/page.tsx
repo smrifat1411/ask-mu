@@ -30,6 +30,7 @@ import {
   canVerifyNotices,
   countContentToReview,
   isAdmin,
+  loadAutoApprove,
   loadAskMuProfile,
   loadPendingReviews,
   loadUnverifiedNotices,
@@ -48,6 +49,7 @@ import {
   initialsOf,
   LIST,
   ROW_LINK,
+  ROW_SUB,
   ROW_TITLE,
   WarnBanner,
 } from '../_components/ui';
@@ -117,10 +119,11 @@ async function UserHomePage() {
     redirect(pathsConfig.app.onboarding);
   }
 
-  const [counts, account, t] = await Promise.all([
+  const [counts, account, t, auto] = await Promise.all([
     loadCounts(profile),
     loadAccount(profile.account_id),
     getTranslations('askMu'),
+    isAdmin(profile) ? loadAutoApprove() : null,
   ]);
 
   const name = account?.name || account?.email || '';
@@ -204,6 +207,13 @@ async function UserHomePage() {
         Icon: List,
         label: t('admin.audit'),
         test: 'admin-audit-link',
+      },
+      {
+        href: pathsConfig.app.adminAppSettings,
+        Icon: ShieldCheck,
+        label: t('admin.appSettings'),
+        note: auto?.is_on ? t('review.states.auto') : undefined,
+        test: 'admin-app-settings-link',
       },
     );
   }
@@ -317,10 +327,12 @@ type ToolProps = {
   Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   label: string;
   count?: number;
+  // A short line under the label, such as a rule that is on
+  note?: string;
   test?: string;
 };
 
-function Tool({ href, Icon, label, count, test }: ToolProps) {
+function Tool({ href, Icon, label, count, note, test }: ToolProps) {
   const format = useFormatter();
 
   return (
@@ -330,7 +342,10 @@ function Tool({ href, Icon, label, count, test }: ToolProps) {
           <Icon {...ICON} className={'size-5'} />
         </span>
 
-        <span className={`${ROW_TITLE} min-w-0 flex-1`}>{label}</span>
+        <span className={'flex min-w-0 flex-1 flex-col'}>
+          <span className={ROW_TITLE}>{label}</span>
+          {note ? <span className={ROW_SUB}>{note}</span> : null}
+        </span>
 
         {count ? (
           <span className={BADGE_PENDING}>{format.number(count)}</span>

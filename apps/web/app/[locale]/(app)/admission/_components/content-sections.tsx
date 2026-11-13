@@ -1,4 +1,4 @@
-import { Building2, ExternalLink } from 'lucide-react';
+import { Building2, ExternalLink, Settings } from 'lucide-react';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { cn } from '@kit/ui/utils';
@@ -207,8 +207,12 @@ export async function ContentSource({
           }
           data-test={'content-reviewed'}
         >
-          <Seal />
-          {t('reviewed', {
+          {item.auto_approved ? (
+            <Settings {...ICON} className={'size-3.5'} />
+          ) : (
+            <Seal />
+          )}
+          {t(item.auto_approved ? 'approvedAuto' : 'reviewed', {
             date: format.dateTime(new Date(item.last_reviewed_at), {
               dateStyle: 'medium',
             }),

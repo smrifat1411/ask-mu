@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 
+import { Settings } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { Link } from '@kit/i18n/navigation';
@@ -10,15 +11,19 @@ import {
   canReviewContent,
   canVerifyNotices,
   countContentToReview,
+  isAdmin,
   loadAskMuProfile,
+  loadAutoApprove,
   loadUnverifiedNotices,
 } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../../_components/app-page';
 import {
+  Banner,
   ChipNav,
   EmptyState,
   HINT,
+  ICON,
   LINK,
   LIST,
   TAGLINE,
@@ -43,7 +48,7 @@ const PATH = pathsConfig.app.review;
 
 // Named because the column grants on content refuse select('*')
 const COLUMNS =
-  'key, kind, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at, rejected_at, edited_at';
+  'key, kind, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at, auto_approved, rejected_at, edited_at';
 
 const OUT_OF_RANGE = 'PGRST103';
 
@@ -72,8 +77,13 @@ async function loadQueue(params: ReviewParams, office: string | null) {
     query = query.is('last_reviewed_at', null).is('rejected_at', null);
   } else if (params.state === 'flagged') {
     query = query.eq('needs_review', true).not('last_reviewed_at', 'is', null);
+  } else if (params.state === 'auto') {
+    query = query.eq('auto_approved', true);
   } else if (params.state === 'approved') {
-    query = query.not('last_reviewed_at', 'is', null);
+    // Read by a person; the rule's approvals have their own chip
+    query = query
+      .not('last_reviewed_at', 'is', null)
+      .eq('auto_approved', false);
   } else {
     query = query.not('rejected_at', 'is', null);
   }
@@ -116,12 +126,13 @@ async function ReviewPage({
   // A teacher only verifies notices, so the page is that list with no tabs
   const tab = reviewsContent ? params.tab : 'notices';
 
-  const [t, format, notices, toReview, queue] = await Promise.all([
+  const [t, format, notices, toReview, queue, auto] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
     verifiesNotices ? loadUnverifiedNotices() : [],
     reviewsContent ? countContentToReview(office) : 0,
     reviewsContent && tab === 'answers' ? loadQueue(params, office) : null,
+    reviewsContent && tab === 'answers' ? loadAutoApprove() : null,
   ]);
 
   const tabs =
@@ -181,6 +192,32 @@ async function ReviewPage({
 
       {queue ? (
         <>
+          {auto?.is_on ? (
+            <Banner
+              data-test={'review-auto-line'}
+              icon={<Settings {...ICON} />}
+              tone={'warn'}
+            >
+              {t('review.autoLine', {
+                name: auto.by_name ?? '—',
+                date: auto.since
+                  ? format.dateTime(new Date(auto.since), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })
+                  : '—',
+              })}{' '}
+              {isAdmin(profile) ? (
+                <Link
+                  className={'font-semibold underline'}
+                  href={pathsConfig.app.adminAppSettings}
+                >
+                  {t('admin.appSettings')}
+                </Link>
+              ) : null}
+            </Banner>
+          ) : null}
+
           <p className={TAGLINE}>
             {office
               ? t('review.descriptionOffice', { office })

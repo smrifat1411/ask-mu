@@ -6,7 +6,8 @@
 Safe to repeat: rows match by key, and a row that did not change is not touched. Changed
 text goes back to draft, because the person approved the old text. The database does that
 itself, so this role never writes last_reviewed_at or owner, and nothing here can approve
-a row. A key missing from the files is left alone, and so is a row edited in the app: the
+a row. Only when an admin turns on automatic approval (App settings) does the database
+approve a new or changed row by itself, and it audits each one. A key missing from the files is left alone, and so is a row edited in the app: the
 edit wins, and the run reports it as kept.
 
 A row with no vector is not searchable, and the next run fills it, so a model outage

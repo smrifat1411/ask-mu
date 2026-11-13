@@ -64,6 +64,24 @@ export type Database = {
         }
         Relationships: []
       }
+      app_settings: {
+        Row: {
+          auto_approve_by: string | null
+          auto_approve_since: string | null
+          id: boolean
+        }
+        Insert: {
+          auto_approve_by?: string | null
+          auto_approve_since?: string | null
+          id?: boolean
+        }
+        Update: {
+          auto_approve_by?: string | null
+          auto_approve_since?: string | null
+          id?: boolean
+        }
+        Relationships: []
+      }
       ask_mu_profiles: {
         Row: {
           account_id: string
@@ -209,6 +227,7 @@ export type Database = {
       }
       content: {
         Row: {
+          auto_approved: boolean
           body_bn: string | null
           body_en: string | null
           contact: string | null
@@ -237,6 +256,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          auto_approved?: boolean
           body_bn?: string | null
           body_en?: string | null
           contact?: string | null
@@ -265,6 +285,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          auto_approved?: boolean
           body_bn?: string | null
           body_en?: string | null
           contact?: string | null
@@ -496,6 +517,15 @@ export type Database = {
           old_value: Json
         }[]
       }
+      ask_mu_auto_approve_state: {
+        Args: never
+        Returns: {
+          approved_count: number
+          by_name: string
+          is_on: boolean
+          since: string
+        }[]
+      }
       ask_mu_can_post_notice: { Args: never; Returns: boolean }
       ask_mu_can_review: {
         Args: {
@@ -510,6 +540,44 @@ export type Database = {
       ask_mu_can_verify_notice: {
         Args: { p_department: Database["public"]["Enums"]["ask_mu_department"] }
         Returns: boolean
+      }
+      ask_mu_content_auto_approve: {
+        Args: { p_row: Database["public"]["Tables"]["content"]["Row"] }
+        Returns: {
+          auto_approved: boolean
+          body_bn: string | null
+          body_en: string | null
+          contact: string | null
+          created_at: string | null
+          edited_at: string | null
+          embedding_bn: string | null
+          embedding_en: string | null
+          id: string
+          key: string | null
+          kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          last_reviewed_at: string | null
+          needs_review: boolean
+          office: string | null
+          owner: string | null
+          rejected_at: string | null
+          search_text: string | null
+          source_changed_at: string | null
+          source_checked_at: string | null
+          source_hash: string | null
+          source_url: string | null
+          tags: string[]
+          title_bn: string | null
+          title_en: string | null
+          topic: string | null
+          trust: Database["public"]["Enums"]["ask_mu_trust"]
+          updated_at: string | null
+        }
+        SetofOptions: {
+          from: "content"
+          to: "content"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       ask_mu_content_offices: { Args: never; Returns: string[] }
       ask_mu_department_names: {
@@ -538,6 +606,7 @@ export type Database = {
       ask_mu_lock_content_for_review: {
         Args: { p_key: string }
         Returns: {
+          auto_approved: boolean
           body_bn: string | null
           body_en: string | null
           contact: string | null
@@ -616,6 +685,7 @@ export type Database = {
           p_vector: string
         }
         Returns: {
+          auto_approved: boolean
           body_bn: string
           body_en: string
           contact: string
@@ -634,6 +704,7 @@ export type Database = {
       ask_mu_search_directory: {
         Args: { p_limit?: number; p_query: string }
         Returns: {
+          auto_approved: boolean
           body_bn: string
           body_en: string
           contact: string
@@ -649,6 +720,7 @@ export type Database = {
           topic: string
         }[]
       }
+      ask_mu_set_auto_approve: { Args: { p_on: boolean }; Returns: undefined }
       ask_mu_set_report_status: {
         Args: { p_id: string; p_status: string }
         Returns: undefined

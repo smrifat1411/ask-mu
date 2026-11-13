@@ -142,6 +142,7 @@ type ShownRow = Pick<
   | 'body_bn'
   | 'source_url'
   | 'last_reviewed_at'
+  | 'auto_approved'
   | 'needs_review'
   | 'contact'
 >;
@@ -247,6 +248,7 @@ async function toAnswer(
     lang: LANGUAGE_TAGS[inBangla ? 'bangla' : 'english'],
     sourceUrl: row.source_url,
     reviewed: formatDate(row.last_reviewed_at, language),
+    auto: row.auto_approved,
     needsReview: row.needs_review,
     // A directory row carries its contact in the text
     contact: row.kind === 'directory' ? null : row.contact,
@@ -564,7 +566,7 @@ async function approvedRows(topics: string[]) {
   const { data, error } = await getSupabaseServerAdminClient()
     .from('content')
     .select(
-      'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, needs_review, contact',
+      'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, auto_approved, needs_review, contact',
     )
     .in('topic', topics)
     .not('last_reviewed_at', 'is', null)

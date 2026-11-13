@@ -8,7 +8,7 @@ import { DIRECTORY_PAGE_SIZE } from '../content-params';
 
 // Named because the column grants on content refuse select('*')
 const COLUMNS =
-  'key, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at';
+  'key, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at, auto_approved';
 
 const OUT_OF_RANGE = 'PGRST103';
 const SEARCH_LIMIT = 50;

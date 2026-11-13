@@ -227,7 +227,8 @@
       "clubs": "Clubs and organisations",
       "other": "More"
     },
-    "topicsLabel": "Topics"
+    "topicsLabel": "Topics",
+    "approvedAuto": "Approved automatically {date}"
   },
   "admission": {
     "title": "Admission",
@@ -320,7 +321,8 @@
       "draft": "Draft",
       "flagged": "Source changed",
       "approved": "Approved",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "auto": "Approved automatically"
     },
     "kinds": {
       "all": "All",
@@ -356,7 +358,8 @@
     "readBoth": "Read the answer in both languages",
     "markedOfficial": "Marked Official.",
     "answersEmpty": "Nothing in this list",
-    "answersEmptyText": "Choose another state or section above."
+    "answersEmptyText": "Choose another state or section above.",
+    "autoLine": "Automatic approval is on, so new answers go public without waiting here. Turned on by {name}, {date}."
   },
   "admin": {
     "users": "Users",
@@ -430,7 +433,8 @@
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the password and copy it yourself.",
     "newPassword": "Make a new password",
-    "newPasswordText": "For someone who lost theirs. Their current password stops working at once."
+    "newPasswordText": "For someone who lost theirs. Their current password stops working at once.",
+    "appSettings": "App settings"
   },
   "privacy": {
     "title": "Privacy",
@@ -485,5 +489,31 @@
     "repeatPassword": "New password again",
     "changePassword": "Change password",
     "passwordChanged": "Password changed. Use the new one next time you sign in."
+  },
+  "appSettings": {
+    "title": "App settings",
+    "description": "Rules for the whole app, not only for you. Only admins see this page, and every change goes into the audit log.",
+    "answers": "Answers",
+    "autoTitle": "Approve new answers automatically",
+    "autoSub": "New and changed answers go public at once, without a person reading them.",
+    "offNote": "Off: every new answer waits on Review until someone approves it.",
+    "onNote": "On: new answers skip Review. Turn this off before the open beta.",
+    "by": "Turned on by",
+    "since": "Since",
+    "count": "Approved this way",
+    "seeAudit": "See them in the audit log",
+    "keepsTitle": "What stays the same",
+    "keeps": {
+      "audit": "Each answer approved this way gets its own audit entry.",
+      "card": "Its card says “Approved automatically”, not “Last reviewed”.",
+      "waiting": "Answers already waiting on Review stay there.",
+      "review": "Anyone who reviews can still edit, approve or reject it on Review."
+    },
+    "confirmTitle": "Approve new answers automatically?",
+    "confirmText": "From now on, new and changed answers from the website loader and from uploads go public at once. Nobody reads them first, so a wrong fee or date can reach students.",
+    "turnOn": "Turn on",
+    "cancel": "Cancel",
+    "onToast": "Automatic approval is on",
+    "offToast": "Automatic approval is off"
   }
 }
