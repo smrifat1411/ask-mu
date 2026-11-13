@@ -26,6 +26,7 @@ import {
   REPLIES,
   emptyReply,
 } from '../replies';
+import { expandShortForms } from '../short-forms';
 import { maskPrivate } from './mask';
 
 const DATABASE_TIMEOUT_MS = 3000;
@@ -123,9 +124,11 @@ type Understood = {
 type ContentRow =
   Database['public']['Functions']['ask_mu_search_content']['Returns'][number];
 
-// `reading` is what content search embeds; directory and notice search take the text
+// `reading` is what content search embeds; directory and notice search take the text,
+// with short forms written out. `said` is the message as typed, which is what is logged.
 type Message = {
   text: string;
+  said: string;
   reading: string;
   language: Language;
   topic: string | null;
@@ -164,13 +167,13 @@ function formatDate(
 
 // After the reply, because a slow or failing write must never touch it (FR-CHT-07)
 function logUnanswered(
-  { text, language, topic }: Message,
+  { said, language, topic }: Message,
   reason: UnansweredReason,
 ) {
   after(async () => {
     const { error } = await getSupabaseServerAdminClient()
       .from('chat_unanswered')
-      .insert({ message: maskPrivate(text), reason, topic, language })
+      .insert({ message: maskPrivate(said), reason, topic, language })
       .abortSignal(databaseTimeout());
 
     if (error) {
@@ -810,10 +813,11 @@ export async function answerMessage(
   language: Language,
 ): Promise<ChatReply> {
   const tooLong = messageLength(text) > MAX_MESSAGE;
+  const expanded = expandShortForms(text);
 
   const understood = await askModel<Understood>('/understand', {
     // The start of a long message is enough to refuse it in its own style
-    text: tooLong ? [...text.trim()].slice(0, MAX_MESSAGE).join('') : text,
+    text: tooLong ? [...text.trim()].slice(0, MAX_MESSAGE).join('') : expanded,
   }).catch((error: Error) => {
     console.error('Model service failed:', error.message);
 
@@ -827,12 +831,19 @@ export async function answerMessage(
   }
 
   if (!understood) {
-    return serviceDown({ text, reading: text, language, topic: null });
+    return serviceDown({
+      text: expanded,
+      said: text,
+      reading: expanded,
+      language,
+      topic: null,
+    });
   }
 
   const message = {
-    text,
-    reading: understood.reading ?? text,
+    text: expanded,
+    said: text,
+    reading: understood.reading ?? expanded,
     language: understood.language,
     topic: understood.topic,
   };

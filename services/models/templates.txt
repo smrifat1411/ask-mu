@@ -732,6 +732,7 @@ banglish: {office} e [kibhabe|kon dike] [jabo|jete hobe]
 banglish: [helpline|hotline|university number] [koto|ki|dao]
 banglish: {office} er [head|officer] [ke|kar sathe kotha bolbo]
 banglish: {office} ki [aj|ajke|shonibar] khola
+banglish: [vc|pro vc|vice chancellor|registrar|treasurer|librarian] [ke|kon jon|er nam ki|er email koto]
 bangla: {office} [কোথায়|কোন তলায়]
 bangla: {office} এর [নাম্বার|ফোন নাম্বার|ইমেইল] [দাও|কী|কত]
 bangla: {office} [কয়টায়|কখন] [খোলে|খোলা থাকে|বন্ধ হয়]
@@ -740,6 +741,7 @@ bangla: {office} এ [কীভাবে|কোন দিকে] যাব
 bangla: [হেল্পলাইন|ভার্সিটির] নাম্বার [কত|দাও]
 bangla: {office} এর [প্রধান|কর্মকর্তা] কে
 bangla: {office} কি [আজ|শনিবার] খোলা
+bangla: [ভিসি|প্রো-ভিসি|উপাচার্য|উপ-উপাচার্য|রেজিস্ট্রার|ট্রেজারার] [কে|এর নাম কী|এর ইমেইল কত]
 english: where is the {office}
 english: [phone number|email|contact] of the {office}
 english: what time does the {office} [open|close]
@@ -748,6 +750,7 @@ english: how do I get to the {office}
 english: university [helpline|hotline|phone number]
 english: who is in charge of the {office}
 english: is the {office} open [today|on saturday]
+english: who is the [vc|pro vc|vice chancellor|pro vice chancellor|registrar|treasurer|librarian]
 
 == greeting
 banglish: [salam|assalamualaikum|assalamu alaikum|slm|aslm]

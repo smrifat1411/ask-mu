@@ -72,6 +72,39 @@ const PERSON = {
     'জুবায়েরুল করিমউদ্দিন, সফটওয়্যার ইঞ্জিনিয়ারিং\nপদবি: প্রভাষক\nইমেইল: zubayerul@metrouni.edu.bd',
 };
 
+// The two posts people ask for by short form, and the about row a full question finds
+const VC = {
+  key: `${TAG}-vc`,
+  kind: 'directory',
+  topic: 'find_office',
+  title_en: 'Professor Dr. Qadirul Mollik',
+  title_bn: 'অধ্যাপক ড. কাদিরুল মল্লিক',
+  body_en: `Professor Dr. Qadirul Mollik, Office of the Vice Chancellor\nDesignation: Vice Chancellor\nEmail: ${TAG}-vc@metrouni.edu.bd`,
+  body_bn: `অধ্যাপক ড. কাদিরুল মল্লিক, উপাচার্যের কার্যালয়\nপদবি: উপাচার্য\nইমেইল: ${TAG}-vc@metrouni.edu.bd`,
+};
+
+const PRO_VC = {
+  key: `${TAG}-pro-vc`,
+  kind: 'directory',
+  topic: 'find_office',
+  title_en: 'Professor Ishtiaqul Bari',
+  title_bn: 'অধ্যাপক ইশতিয়াকুল বারী',
+  body_en: `Professor Ishtiaqul Bari, Office of the Pro-Vice Chancellor\nDesignation: Pro-Vice Chancellor\nEmail: ${TAG}-pro-vc@metrouni.edu.bd`,
+  body_bn: `অধ্যাপক ইশতিয়াকুল বারী, উপ-উপাচার্যের কার্যালয়\nপদবি: উপ-উপাচার্য\nইমেইল: ${TAG}-pro-vc@metrouni.edu.bd`,
+};
+
+const ABOUT_VC = {
+  key: `${TAG}-about-vc`,
+  kind: 'service',
+  topic: 'about_university',
+  title_en: 'Who is the Vice Chancellor of Metropolitan University',
+  title_bn: 'মেট্রোপলিটন ইউনিভার্সিটির উপাচার্য কে',
+  body_en:
+    'Professor Dr. Qadirul Mollik is the Vice Chancellor of Metropolitan University, Sylhet. He joined on 1 December 2022.',
+  body_bn:
+    'অধ্যাপক ড. কাদিরুল মল্লিক মেট্রোপলিটন ইউনিভার্সিটি, সিলেটের উপাচার্য। তিনি ১ ডিসেম্বর ২০২২ তারিখে যোগ দেন।',
+};
+
 const BUS = {
   key: `${TAG}-bus`,
   kind: 'service',
@@ -223,6 +256,9 @@ test.describe('Ask MU chat', () => {
       { ...(await withVectors(FEES)), ...approval },
       { ...(await withVectors(LIBRARY)), ...approval },
       { ...(await withVectors(PERSON)), ...approval },
+      { ...(await withVectors(VC)), ...approval },
+      { ...(await withVectors(PRO_VC)), ...approval },
+      { ...(await withVectors(ABOUT_VC)), ...approval },
       { ...(await withVectors(BUS)), ...approval },
       { ...(await withVectors(CALENDAR)), ...approval },
       await withVectors(DRAFT),
@@ -554,6 +590,43 @@ test.describe('Ask MU chat', () => {
     ).toHaveAttribute('href', '/directory');
 
     await expect.poll(() => unanswered(marker)).toHaveLength(1);
+  });
+
+  // Live on 2026-11-13: "who is vc?" was not sure, and ভিসি was read as ভিসা (visa)
+  test('a post is found by its short form and its words, in English and Bangla', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    for (const question of [
+      'who is vc?',
+      'vc ke?',
+      'who is the vice chancellor?',
+      'ভিসি কে?',
+      'উপাচার্য কে?',
+    ]) {
+      const reply = await ask(page, question);
+
+      await expect(reply.getByTestId('chat-answer')).toHaveCount(1);
+      await expect(reply.getByTestId('chat-answer-text')).toContainText(
+        `${TAG}-vc@`,
+      );
+    }
+
+    // The longer post is another person, and the shorter one stays out
+    const pro = await ask(page, 'pro vc ke?');
+
+    await expect(pro.getByTestId('chat-answer')).toHaveCount(1);
+    await expect(pro.getByTestId('chat-answer-text')).toContainText(
+      `${TAG}-pro-vc@`,
+    );
+
+    // A full question goes to the about row, as it did before the short forms
+    const about = await ask(page, 'Who is the Vice Chancellor of MU?');
+
+    await expect(about.getByTestId('chat-answer').first()).toContainText(
+      ABOUT_VC.body_en,
+    );
   });
 
   test('a count question gets a count, not a card for a similar name', async ({
