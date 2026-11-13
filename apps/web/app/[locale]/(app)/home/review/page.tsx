@@ -48,7 +48,7 @@ const PATH = pathsConfig.app.review;
 
 // Named because the column grants on content refuse select('*')
 const COLUMNS =
-  'key, kind, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at, auto_approved, rejected_at, edited_at';
+  'key, kind, topic, title_en, title_bn, body_en, body_bn, office, contact, source_url, needs_review, last_reviewed_at, auto_approved, rejected_at, edited_at, source_page, knowledge_sources(name)';
 
 const OUT_OF_RANGE = 'PGRST103';
 

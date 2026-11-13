@@ -238,6 +238,7 @@ export type Database = {
           id: string
           key: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          knowledge_source: string | null
           last_reviewed_at: string | null
           needs_review: boolean
           office: string | null
@@ -247,6 +248,7 @@ export type Database = {
           source_changed_at: string | null
           source_checked_at: string | null
           source_hash: string | null
+          source_page: number | null
           source_url: string | null
           tags: string[]
           title_bn: string | null
@@ -267,6 +269,7 @@ export type Database = {
           id?: string
           key?: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          knowledge_source?: string | null
           last_reviewed_at?: string | null
           needs_review?: boolean
           office?: string | null
@@ -276,6 +279,7 @@ export type Database = {
           source_changed_at?: string | null
           source_checked_at?: string | null
           source_hash?: string | null
+          source_page?: number | null
           source_url?: string | null
           tags?: string[]
           title_bn?: string | null
@@ -296,6 +300,7 @@ export type Database = {
           id?: string
           key?: string | null
           kind?: Database["public"]["Enums"]["ask_mu_content_kind"]
+          knowledge_source?: string | null
           last_reviewed_at?: string | null
           needs_review?: boolean
           office?: string | null
@@ -305,6 +310,7 @@ export type Database = {
           source_changed_at?: string | null
           source_checked_at?: string | null
           source_hash?: string | null
+          source_page?: number | null
           source_url?: string | null
           tags?: string[]
           title_bn?: string | null
@@ -312,6 +318,47 @@ export type Database = {
           topic?: string | null
           trust?: Database["public"]["Enums"]["ask_mu_trust"]
           updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_knowledge_source_fkey"
+            columns: ["knowledge_source"]
+            isOneToOne: false
+            referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_sources: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          file_path: string | null
+          id: string
+          kind: string
+          name: string
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          file_path?: string | null
+          id?: string
+          kind: string
+          name: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          file_path?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          updated_at?: string
+          url?: string | null
         }
         Relationships: []
       }
@@ -461,6 +508,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ask_mu_add_knowledge: {
+        Args: {
+          p_file_path?: string
+          p_kind?: string
+          p_name?: string
+          p_parts?: Json
+          p_source?: string
+          p_url?: string
+        }
+        Returns: Json
+      }
       ask_mu_add_notice: {
         Args: {
           p_attachment_url?: string
@@ -542,7 +600,10 @@ export type Database = {
         Returns: boolean
       }
       ask_mu_content_auto_approve: {
-        Args: { p_row: Database["public"]["Tables"]["content"]["Row"] }
+        Args: {
+          p_row: Database["public"]["Tables"]["content"]["Row"]
+          p_upload?: boolean
+        }
         Returns: {
           auto_approved: boolean
           body_bn: string | null
@@ -555,6 +616,7 @@ export type Database = {
           id: string
           key: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          knowledge_source: string | null
           last_reviewed_at: string | null
           needs_review: boolean
           office: string | null
@@ -564,6 +626,7 @@ export type Database = {
           source_changed_at: string | null
           source_checked_at: string | null
           source_hash: string | null
+          source_page: number | null
           source_url: string | null
           tags: string[]
           title_bn: string | null
@@ -573,11 +636,20 @@ export type Database = {
           updated_at: string | null
         }
         SetofOptions: {
-          from: "content"
+          from: "*"
           to: "content"
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      ask_mu_content_complete: {
+        Args: {
+          p_body_bn: string
+          p_body_en: string
+          p_title_bn: string
+          p_title_en: string
+        }
+        Returns: boolean
       }
       ask_mu_content_offices: { Args: never; Returns: string[] }
       ask_mu_department_names: {
@@ -603,6 +675,46 @@ export type Database = {
       }
       ask_mu_is_admin: { Args: never; Returns: boolean }
       ask_mu_is_staff: { Args: never; Returns: boolean }
+      ask_mu_knowledge_check: {
+        Args: { p_parts: Json; p_source: string }
+        Returns: undefined
+      }
+      ask_mu_knowledge_match: {
+        Args: { p_parts: Json; p_source: string }
+        Returns: {
+          body: string
+          key: string
+          lang: string
+          ord: number
+          page: number
+          state: string
+          title: string
+          vector: Json
+        }[]
+      }
+      ask_mu_knowledge_preview: {
+        Args: { p_parts?: Json; p_source?: string }
+        Returns: {
+          ord: number
+          state: string
+          title: string
+        }[]
+      }
+      ask_mu_knowledge_sources: {
+        Args: never
+        Returns: {
+          added_by: string
+          file_path: string
+          id: string
+          kind: string
+          languages: string[]
+          name: string
+          parts: number
+          updated_at: string
+          url: string
+          waiting: number
+        }[]
+      }
       ask_mu_lock_content_for_review: {
         Args: { p_key: string }
         Returns: {
@@ -617,6 +729,7 @@ export type Database = {
           id: string
           key: string | null
           kind: Database["public"]["Enums"]["ask_mu_content_kind"]
+          knowledge_source: string | null
           last_reviewed_at: string | null
           needs_review: boolean
           office: string | null
@@ -626,6 +739,7 @@ export type Database = {
           source_changed_at: string | null
           source_checked_at: string | null
           source_hash: string | null
+          source_page: number | null
           source_url: string | null
           tags: string[]
           title_bn: string | null
@@ -672,6 +786,7 @@ export type Database = {
       ask_mu_purge_chat_logs: { Args: never; Returns: number }
       ask_mu_reject_content: { Args: { p_key: string }; Returns: undefined }
       ask_mu_reject_notice: { Args: { p_id: string }; Returns: string }
+      ask_mu_remove_knowledge: { Args: { p_source: string }; Returns: string }
       ask_mu_review_content: { Args: { p_key: string }; Returns: undefined }
       ask_mu_review_profile: {
         Args: { p_account_id: string; p_approve: boolean }
@@ -695,6 +810,9 @@ export type Database = {
           needs_review: boolean
           office: string
           score: number
+          source_file: string
+          source_name: string
+          source_page: number
           source_url: string
           title_bn: string
           title_en: string

@@ -217,6 +217,17 @@ The chat widget: a Doel button at the bottom right of another site that opens th
 - **Guests only:** a browser does not send Ask MU's sign-in cookie inside another site, so the panel is the guest chat. Its open-in-a-new-tab button and every link to a page of the app (Directory, Notices, Admission) open the full app in a new tab.
 - **Limits:** the chat limit is per address, and a campus network behind one address shares it (30 a minute).
 
+## Knowledge an admin adds
+
+Account, Your tools, Add knowledge (`/home/admin/knowledge`, admins only). A PDF, a link or pasted text becomes one answer per part, in the language it is written in.
+
+- **Links:** only `https://` pages on metrouni.edu.bd and public Telegram posts (`https://t.me/<channel>/<post>`). The `web` server fetches them itself, following redirects by hand so none leaves that list; it needs outbound HTTPS.
+- **PDFs:** up to 10 MB, read by the `models` service (`/extract/pdf`, pdfminer.six). They go to the public `knowledge_files` bucket, because answers link to the file and page. A new version replaces the file; removing a source deletes it.
+- **Caught, never loaded:** Bangla typed in Bijoy fonts (SutonnyMJ and the like; save it again in a Unicode font, or paste the text), scans (no text), damaged or locked files, pages with no text.
+- **Review:** parts wait on Review, or are approved at once while automatic approval is on (App settings). A new version keeps the review of unchanged text; changed text goes back to draft and loses the other language written for it; a part that is gone is deleted. Everything is in the audit log (`knowledge.add`, `knowledge.version`, `knowledge.remove`, `content.remove`).
+- **Search:** the vectors are made when the parts are sent. If the model service did not answer, the page says so and the next `content.py` run fills them. The daily page check skips uploaded rows: re-read a link from its source sheet instead.
+- **Load:** reading a PDF is CPU work in the same process as chat. A long PDF takes seconds; upload when chat is quiet.
+
 ## Logs
 
 `docker compose logs --tail 200 <service>` on the server, or the Logs tab in Coolify. Each service keeps at most 5 files of 10 MB. No log line carries a chat message or personal data (NFR-OPS-02, NFR-PRV-03).

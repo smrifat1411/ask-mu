@@ -4,18 +4,27 @@ export const ContentKeySchema = z.object({ key: z.string().min(1).max(200) });
 
 export const NoticeIdSchema = z.object({ id: z.uuid() });
 
-// The same limits as ask_mu_edit_content, which checks them again
-const title = z.string().trim().min(1).max(300);
-const body = z.string().trim().min(1).max(5000);
+// The same limits as ask_mu_edit_content, which checks them again. One language may be
+// left empty (both its fields), as an uploaded row is; half of one may not.
+const title = z.string().trim().max(300);
+const body = z.string().trim().max(5000);
 
-export const EditContentSchema = z.object({
-  key: z.string().min(1).max(200),
-  titleEn: title,
-  titleBn: title,
-  bodyEn: body,
-  bodyBn: body,
-  contact: z.string().trim().max(300),
-});
+export const EditContentSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    titleEn: title,
+    titleBn: title,
+    bodyEn: body,
+    bodyBn: body,
+    contact: z.string().trim().max(300),
+  })
+  .refine(
+    (row) =>
+      !row.titleEn === !row.bodyEn &&
+      !row.titleBn === !row.bodyBn &&
+      Boolean(row.titleEn || row.titleBn),
+    { message: 'ask_mu_invalid_input' },
+  );
 
 export const REVIEW_STATES = [
   'draft',

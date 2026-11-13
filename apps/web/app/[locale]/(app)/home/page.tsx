@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import {
   ChevronRight,
   Database,
+  FileText,
   Hourglass,
   Inbox,
   List,
@@ -207,6 +208,13 @@ async function UserHomePage() {
         Icon: List,
         label: t('admin.audit'),
         test: 'admin-audit-link',
+      },
+      {
+        href: pathsConfig.app.adminKnowledge,
+        Icon: FileText,
+        label: t('admin.knowledge'),
+        note: t('addKnowledge.toolNote'),
+        test: 'admin-knowledge-link',
       },
       {
         href: pathsConfig.app.adminAppSettings,

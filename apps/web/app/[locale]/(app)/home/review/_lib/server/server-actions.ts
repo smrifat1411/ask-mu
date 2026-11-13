@@ -61,6 +61,11 @@ export const rejectContentAction = authActionClient
 
 // Same text and kind as content.py sends, so an edited row scores like a loaded one
 async function embed(title: string, body: string) {
+  // A language left empty gets no vector
+  if (!title) {
+    return undefined;
+  }
+
   try {
     const { vector } = await askModel<{ vector: number[] }>('/embed', {
       text: `${title}\n${body}`,
@@ -106,7 +111,11 @@ export const editContentAction = authActionClient
 
     done();
 
-    return { searchable: Boolean(vectorEn && vectorBn) };
+    return {
+      searchable:
+        Boolean(vectorEn || !data.titleEn) &&
+        Boolean(vectorBn || !data.titleBn),
+    };
   });
 
 export const verifyNoticeAction = authActionClient

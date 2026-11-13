@@ -397,6 +397,7 @@ test.describe('Review queue and admin pages', () => {
       'questions',
       'audit',
       'app-settings',
+      'knowledge',
     ]) {
       await staff.page.goto(`/home/admin/${path}`);
       await expect(staff.page.getByText('Page not found')).toBeVisible();

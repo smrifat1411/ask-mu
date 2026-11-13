@@ -58,6 +58,7 @@ const KIND_PAGES: Partial<Record<ContentRow['kind'], string>> = {
 
 const GENERAL_CONTACT = 'contact-general';
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
+const KNOWLEDGE_FILES = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/knowledge_files/`;
 
 const FIXED_TOPICS = ['greeting', 'thanks', 'bot_identity'] as const;
 
@@ -145,7 +146,9 @@ type ShownRow = Pick<
   | 'auto_approved'
   | 'needs_review'
   | 'contact'
->;
+> &
+  // Only search returns where an uploaded row came from
+  Partial<Pick<ContentRow, 'source_name' | 'source_file' | 'source_page'>>;
 
 type RoutedMessage = Message & { topic: string };
 
@@ -160,6 +163,12 @@ function formatDate(
     ...options,
     timeZone: 'Asia/Dhaka',
   }).format(new Date(value));
+}
+
+function formatNumber(value: number, language: Language) {
+  return new Intl.NumberFormat(
+    language === 'bangla' ? 'bn-BD' : 'en-US',
+  ).format(value);
 }
 
 // After the reply, because a slow or failing write must never touch it (FR-CHT-07)
@@ -237,16 +246,36 @@ async function toAnswer(
 ): Promise<ChatAnswer> {
   // A name must stay as the person writes it, and conversion can only guess a spelling.
   // The English card already reads as Banglish does: Latin script, the same labels.
-  const inBangla =
+  const wantsBangla =
     language === 'bangla' ||
     (language === 'banglish' && row.kind !== 'directory');
+  // An uploaded row may hold one language only: it is shown as it is, and says so
+  const hasBangla = Boolean(row.title_bn && row.body_bn);
+  const hasEnglish = Boolean(row.title_en && row.body_en);
+  const inBangla = wantsBangla ? hasBangla || !hasEnglish : !hasEnglish;
+  const labels = REPLIES[language];
+  const file = row.source_file
+    ? `${KNOWLEDGE_FILES}${row.source_file}${row.source_page ? `#page=${row.source_page}` : ''}`
+    : null;
 
   const answer = {
     key: row.key,
-    title: inBangla ? row.title_bn : row.title_en,
-    text: inBangla ? row.body_bn : row.body_en,
+    title: (inBangla ? row.title_bn : row.title_en) ?? '',
+    text: (inBangla ? row.body_bn : row.body_en) ?? '',
     lang: LANGUAGE_TAGS[inBangla ? 'bangla' : 'english'],
-    sourceUrl: row.source_url,
+    sourceUrl: file ?? row.source_url,
+    sourceLabel:
+      file && row.source_name
+        ? row.source_page
+          ? `${row.source_name}, ${labels.page} ${formatNumber(row.source_page, language)}`
+          : row.source_name
+        : null,
+    onlyIn:
+      inBangla === wantsBangla
+        ? null
+        : inBangla
+          ? ('bn' as const)
+          : ('en' as const),
     reviewed: formatDate(row.last_reviewed_at, language),
     auto: row.auto_approved,
     needsReview: row.needs_review,
@@ -330,20 +359,25 @@ async function unsure(message: Message, rows: ContentRow[]) {
 
 async function searchContent(message: RoutedMessage) {
   const data = await findRows(message.reading, message.topic);
-  const [best, ...others] = data;
 
-  if (!best || best.score < SEARCH_THRESHOLD) {
+  if (!data[0] || data[0].score < SEARCH_THRESHOLD) {
     logUnanswered(message, 'no_match');
 
     return unsure(message, data);
   }
 
+  return answerBest(message.language, data);
+}
+
+/** The best row as the answer, with any as close under it. */
+async function answerBest(language: Language, data: ContentRow[]) {
+  const [best, ...others] = data as [ContentRow, ...ContentRow[]];
   const close = others.filter(
     ({ score }) =>
       score >= SEARCH_THRESHOLD && best.score - score < RELATED_MARGIN,
   );
 
-  const reply = await answerFromRows([best, ...close], message.language);
+  const reply = await answerFromRows([best, ...close], language);
 
   return {
     ...reply,
@@ -561,7 +595,7 @@ function noticeCards(notices: NoticeRow[], language: Language) {
   }));
 }
 
-/** Approved rows of these topics. Every approved row has all its fields. */
+/** Approved rows of these topics. Uploads have no topic, so these are the loader's, in both languages. */
 async function approvedRows(topics: string[]) {
   const { data, error } = await getSupabaseServerAdminClient()
     .from('content')
@@ -766,6 +800,13 @@ async function route(message: RoutedMessage, confident: boolean) {
   }
 
   if (NOT_YET_TOPICS.includes(topic)) {
+    // An admin's upload has no topic, so it can answer what no topic covers yet (Batch 19b)
+    const rows = await findRows(message.reading, topic);
+
+    if (rows[0] && rows[0].score >= SEARCH_THRESHOLD) {
+      return answerBest(language, rows);
+    }
+
     logUnanswered(message, 'no_content');
 
     return withContact(message, labels.notYet, [
