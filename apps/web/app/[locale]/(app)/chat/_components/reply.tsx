@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import {
   Bell,
@@ -29,6 +29,7 @@ import { Seal } from '../../_components/seal';
 import { Sheet } from '../../_components/sheet';
 import { BUTTON_PRIMARY, HINT, TEXTAREA } from '../../_components/ui';
 import { Language } from '../_lib/chat.schema';
+import { linesOf, shownPositions } from '../_lib/lines';
 import {
   ChatAnswer,
   ChatLink,
@@ -36,6 +37,7 @@ import {
   ChatReply,
   LANGUAGE_TAGS,
   REPLIES,
+  leadOf,
 } from '../_lib/replies';
 import {
   helpfulAction,
@@ -217,6 +219,8 @@ export function Reply({
     ...external.map((link) => <LinkRow key={link.href} link={link} />),
   ].filter(Boolean);
 
+  const lead = leadOf(reply);
+
   // Doel shrugs once at a reply that is not sure, in any of the three styles
   const doubtful = [labels.unsure, labels.notYet, labels.bus].includes(
     reply.text ?? '',
@@ -253,6 +257,10 @@ export function Reply({
       ) : reply.text ? (
         <p className={BUBBLE} data-test={'chat-text'}>
           <RevealText text={reply.text} />
+        </p>
+      ) : lead ? (
+        <p className={BUBBLE} data-test={'chat-lead'}>
+          <RevealText text={lead} />
         </p>
       ) : null}
 
@@ -629,15 +637,22 @@ function AnswerCard({
   question: string;
 }) {
   const labels = REPLIES[language];
+  const lines = linesOf(answer.text);
+  const shown = shownPositions(lines, answer.lines);
+  const picked = new Set(answer.lines);
+  const rest = lines.length - shown.length;
 
   return (
     <article className={CARD} data-test={'chat-answer'}>
       <div className={'flex flex-col gap-2 p-4'}>
         <h2
-          className={'text-lg leading-[26px] font-semibold text-balance'}
+          className={
+            'text-ink-muted flex items-start gap-1.5 text-[13px] leading-[18px] font-semibold'
+          }
           lang={answer.lang}
         >
-          {answer.title}
+          <FileText {...ICON} className={'mt-px size-3.5 shrink-0'} />
+          <span className={'min-w-0 wrap-anywhere'}>{answer.title}</span>
         </h2>
 
         {answer.onlyIn ? (
@@ -674,14 +689,78 @@ function AnswerCard({
           </p>
         ) : null}
 
-        <p
-          className={'leading-[26px] wrap-anywhere whitespace-pre-line'}
-          data-test={'chat-answer-text'}
-          lang={answer.lang}
-        >
-          <LinkedText text={answer.text} />
-        </p>
+        {shown.length > 0 ? (
+          <div
+            className={'flex flex-col gap-1'}
+            data-test={'chat-answer-lines'}
+            lang={answer.lang}
+          >
+            {shown.map((position) => (
+              <p
+                className={
+                  picked.has(position)
+                    ? cn(
+                        'leading-[26px] wrap-anywhere',
+                        // A bullet's own lines wrap under its text, not under the dot
+                        lines[position]!.bullet && 'pl-[1em] -indent-[1em]',
+                      )
+                    : 'text-ink-muted mt-1 text-sm leading-[22px] wrap-anywhere'
+                }
+                key={position}
+              >
+                <LinkedText text={lines[position]!.text} />
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p
+            className={'leading-[26px] wrap-anywhere whitespace-pre-line'}
+            data-test={'chat-answer-text'}
+            lang={answer.lang}
+          >
+            <LinkedText text={answer.text} />
+          </p>
+        )}
       </div>
+
+      {shown.length > 0 ? (
+        <details
+          className={'group border-line border-t'}
+          data-test={'chat-full-answer'}
+        >
+          <summary
+            className={
+              'text-brand flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm leading-5 font-semibold [&::-webkit-details-marker]:hidden'
+            }
+          >
+            <ChevronRight
+              {...ICON}
+              className={
+                'size-4 shrink-0 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none'
+              }
+            />
+            {labels.fullAnswer}
+            <span className={'text-ink-muted ml-auto text-[13px] font-medium'}>
+              {labels.moreLines.replace(
+                '{count}',
+                new Intl.NumberFormat(
+                  language === 'bangla' ? 'bn-BD' : 'en-US',
+                ).format(rest),
+              )}
+            </span>
+          </summary>
+
+          <p
+            className={
+              'px-4 pb-3 text-[15px] leading-6 wrap-anywhere whitespace-pre-line'
+            }
+            data-test={'chat-answer-text'}
+            lang={answer.lang}
+          >
+            <MarkedText picked={picked} text={answer.text} />
+          </p>
+        </details>
+      ) : null}
 
       {answer.contact ? (
         <div
@@ -754,6 +833,33 @@ function AnswerCard({
       </div>
     </article>
   );
+}
+
+/** The whole answer, with the lines shown first marked, so the reader sees where they sit. */
+function MarkedText({ text, picked }: { text: string; picked: Set<number> }) {
+  let position = -1;
+
+  return text.split('\n').map((line, index) => {
+    const at = line.trim() ? ++position : null;
+    const content = <LinkedText text={line} />;
+
+    return (
+      <Fragment key={index}>
+        {index > 0 ? '\n' : null}
+        {at !== null && picked.has(at) ? (
+          <mark
+            className={
+              'bg-brand-soft text-ink -mx-1 rounded-[4px] [box-decoration-break:clone] px-1'
+            }
+          >
+            {content}
+          </mark>
+        ) : (
+          content
+        )}
+      </Fragment>
+    );
+  });
 }
 
 const VOTE =

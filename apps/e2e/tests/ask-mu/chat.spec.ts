@@ -116,6 +116,42 @@ const BUS = {
   contact: 'transport@metrouni.edu.bd',
 };
 
+// Long enough to fold, with headings and lists, as the real rows are written (Batch 19d)
+const TRANSCRIPT = {
+  key: `${TAG}-transcript`,
+  kind: 'service',
+  topic: 'transcript',
+  title_en: 'Transcript fee, delivery time and how to apply',
+  title_bn: 'ট্রান্সক্রিপ্টের ফি, ডেলিভারির সময় ও আবেদনের নিয়ম',
+  body_en: [
+    'To get a Transcript, fill up the prescribed form and submit it to the Controller of Examination. The fee depends on the delivery you choose.',
+    '',
+    'Steps:',
+    '• Download the prescribed form from the Controller of Examination page.',
+    '• Fill it up and submit the completed form to the Controller of Examination.',
+    '',
+    'Fee and delivery time:',
+    '• Normal delivery (Transcript): 7 working days, BDT 1,000',
+    '• Urgent delivery (Transcript): 1 working day, BDT 1,500',
+    '• Normal delivery (PPC & Transcript): 7 working days, BDT 2,000',
+    '• Urgent delivery (PPC & Transcript): 1 working day, BDT 3,000',
+  ].join('\n'),
+  body_bn: [
+    'ট্রান্সক্রিপ্ট পেতে নির্ধারিত ফরম পূরণ করে পরীক্ষা নিয়ন্ত্রকের কাছে জমা দিতে হবে। কোন ডেলিভারি নেবেন, তার ওপর ফি নির্ভর করে।',
+    '',
+    'ধাপসমূহ:',
+    '• পরীক্ষা নিয়ন্ত্রকের পেজ থেকে নির্ধারিত ফরম ডাউনলোড করুন।',
+    '• ফরমটি পূরণ করে পরীক্ষা নিয়ন্ত্রকের কাছে জমা দিন।',
+    '',
+    'ফি ও ডেলিভারির সময়:',
+    '• সাধারণ ডেলিভারি (ট্রান্সক্রিপ্ট): ৭ কর্মদিবস, ১,০০০ টাকা',
+    '• জরুরি ডেলিভারি (ট্রান্সক্রিপ্ট): ১ কর্মদিবস, ১,৫০০ টাকা',
+    '• সাধারণ ডেলিভারি (PPC ও ট্রান্সক্রিপ্ট): ৭ কর্মদিবস, ২,০০০ টাকা',
+    '• জরুরি ডেলিভারি (PPC ও ট্রান্সক্রিপ্ট): ১ কর্মদিবস, ৩,০০০ টাকা',
+  ].join('\n'),
+  contact: 'exam@metrouni.edu.bd, Ext: 116',
+};
+
 // Approved, with no vectors, so only teaching can bring it to a question (Batch 19c)
 const GOWN = {
   key: `${TAG}-gown`,
@@ -292,6 +328,7 @@ test.describe('Ask MU chat', () => {
       { ...(await withVectors(ABOUT_VC)), ...approval },
       { ...(await withVectors(BUS)), ...approval },
       { ...(await withVectors(CALENDAR)), ...approval },
+      { ...(await withVectors(TRANSCRIPT)), ...approval },
       await withVectors(DRAFT),
     ];
 
@@ -760,6 +797,118 @@ test.describe('Ask MU chat', () => {
             .eq('key', exam.key)
         : admin.from('content').delete().eq('key', exam.key));
     }
+  });
+
+  test('the lines that answer it come first, and the whole answer is one tap away', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    const reply = await ask(page, 'What is the urgent transcript fee?');
+    const lines = reply.getByTestId('chat-answer-lines');
+    const full = reply.getByTestId('chat-full-answer');
+
+    await expect(reply.getByTestId('chat-lead')).toHaveText(
+      'Here’s what I found:',
+    );
+    await expect(lines).toContainText('Fee and delivery time:');
+    await expect(lines).toContainText('1 working day, BDT 1,500');
+    await expect(lines).toContainText('1 working day, BDT 3,000');
+    await expect(lines).not.toContainText('BDT 1,000');
+    await expect(full).toContainText('6 more lines');
+    await expect(full.getByTestId('chat-answer-text')).toBeHidden();
+
+    await full.getByText('Full answer').click();
+
+    // Every line, as written, with the two shown first marked where they sit
+    const text = full.getByTestId('chat-answer-text');
+
+    await expect(text).toBeVisible();
+    expect(await text.innerText()).toBe(TRANSCRIPT.body_en);
+    await expect(text.locator('mark')).toHaveCount(2);
+
+    // A short answer has nothing to fold
+    const fees = await ask(page, 'What are the undergraduate tuition fees?');
+
+    await expect(fees.getByTestId('chat-full-answer')).toHaveCount(0);
+    expect(await fees.getByTestId('chat-answer-text').innerText()).toBe(
+      FEES.body_en,
+    );
+  });
+
+  test('a follow-on is answered from the answer before it, in each style', async ({
+    page,
+  }) => {
+    await openChat(page);
+
+    await test.step('Banglish', async () => {
+      const first = await ask(page, 'transcript fee koto?');
+
+      await expect(first.getByTestId('chat-answer')).toContainText('1,500');
+
+      const reply = await ask(page, 'urgent hole?');
+      const lines = reply.getByTestId('chat-answer-lines');
+
+      await expect(reply).toHaveAttribute('data-language', 'banglish');
+      await expect(reply.getByTestId('chat-lead')).toHaveText(
+        '“transcript fee koto?” er sutro dhore:',
+      );
+      await expect(lines).toContainText('1,500');
+      await expect(lines).toContainText('3,000');
+      await expect(lines).not.toContainText('2,000');
+    });
+
+    await test.step('one more follow-on keeps the question that found it', async () => {
+      const reply = await ask(page, 'normal hole?');
+
+      await expect(reply.getByTestId('chat-lead')).toHaveText(
+        '“transcript fee koto?” er sutro dhore:',
+      );
+      await expect(reply.getByTestId('chat-answer-lines')).toContainText(
+        '1,000',
+      );
+    });
+
+    await test.step('a new question is not a follow-on', async () => {
+      const reply = await ask(page, 'What is the hostel fee?');
+
+      await expect(reply.getByTestId('chat-lead')).not.toContainText(
+        'Following',
+      );
+      await expect(reply.getByTestId('chat-answer')).not.toContainText('1,500');
+    });
+
+    await test.step('Bangla', async () => {
+      await ask(page, 'ট্রান্সক্রিপ্টের ফি কত?');
+
+      const reply = await ask(page, 'জরুরি হলে?');
+
+      await expect(reply.getByTestId('chat-lead')).toHaveText(
+        '“ট্রান্সক্রিপ্টের ফি কত?”-এর সূত্র ধরে:',
+      );
+      await expect(reply.getByTestId('chat-answer-lines')).toContainText(
+        '১,৫০০ টাকা',
+      );
+      await expect(reply.getByTestId('chat-full-answer')).toContainText(
+        'আরও ৬ লাইন',
+      );
+    });
+
+    await test.step('English, and nothing follows on after a reply with no answer', async () => {
+      await ask(page, 'What is the transcript fee?');
+
+      const reply = await ask(page, 'And the urgent one?');
+
+      await expect(reply.getByTestId('chat-lead')).toHaveText(
+        'Following on from “What is the transcript fee?”:',
+      );
+
+      await ask(page, BELOW_THRESHOLD);
+
+      const after = await ask(page, 'urgent?');
+
+      await expect(after.getByTestId('chat-answer-lines')).toHaveCount(0);
+    });
   });
 
   test('a row flagged as changed answers with the warning', async ({

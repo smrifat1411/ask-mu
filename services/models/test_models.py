@@ -792,6 +792,18 @@ class NewRouteTests(unittest.TestCase):
         response = self.client.post("/embed", json={"text": "fee koto", "kind": "query"})
         self.assertEqual(response.json()["vector"], [0.5, 0.5, 0.0])
 
+    def test_lines_route(self):
+        answer = "Fees:\n• Normal: 1,000\n• Urgent: 1,500\n• Other: 2,000\n• Late: 500"
+        response = self.client.post(
+            "/lines", json={"question": "urgent hole?", "texts": [answer]}
+        )
+        self.assertEqual(response.json(), {"lines": [2], "follows": True})
+
+    def test_lines_take_one_to_three_texts(self):
+        for texts in ([], ["a", "b", "c", "d"]):
+            response = self.client.post("/lines", json={"question": "q", "texts": texts})
+            self.assertEqual(response.status_code, 422)
+
     def test_embed_needs_a_known_kind(self):
         response = self.client.post("/embed", json={"text": "fee", "kind": "other"})
         self.assertEqual(response.status_code, 422)

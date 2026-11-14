@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from extract import read_html, read_pdf
 from knowledge import TOP, load_pages
+from lines import follows_on, pick
 from predict import load
 from text import MAX_TEXT
 
@@ -77,6 +78,19 @@ class EmbedRequest(BaseModel):
 class BanglaText(BaseModel):
     # Not stripped: the line breaks of an answer are part of it
     text: Annotated[str, StringConstraints(min_length=1, max_length=MAX_PASSAGE)]
+
+
+class Answer(BaseModel):
+    """An answer's text as shown, then the same answer in its other styles (Batch 19d)."""
+
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT)
+    ]
+    # Not stripped, as in BanglaText: the line breaks are what is read
+    texts: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=MAX_PASSAGE)]],
+        Field(min_length=1, max_length=3),
+    ]
 
 
 class Page(BaseModel):
@@ -148,6 +162,17 @@ def banglish(item: BanglaText, request: Request):
     if not models.banglish:
         raise HTTPException(status_code=503, detail="banglish model not loaded")
     return {"text": models.to_banglish(item.text)}
+
+
+# The lines of an answer to show first, and whether a message that found nothing alone
+# follows on from it ("urgent hole?" after the transcript answer). Words only, no model:
+# measure_lines.py found the embedder could not tell one line of a row from another.
+@app.post("/lines")
+def answer_lines(answer: Answer):
+    return {
+        "lines": pick(answer.question, answer.texts),
+        "follows": follows_on(answer.question, answer.texts),
+    }
 
 
 # The admin's uploads (Batch 19b): parts to review, or what was caught instead

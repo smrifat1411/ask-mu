@@ -182,7 +182,11 @@ type Message = {
   missed?: UnansweredReason;
   declined?: boolean;
   vectors?: Map<string, Promise<number[]>>;
+  // The answer just before, for a follow-on ("urgent hole?")
+  previous?: Previous;
 };
+
+export type Previous = { key: string; question: string };
 
 // The fields an answer card shows
 type ShownRow = Pick<
@@ -335,6 +339,7 @@ async function toAnswer(
     // A directory row carries its contact in the text
     contact: row.kind === 'directory' ? null : row.contact,
     page: KIND_PAGES[row.kind] ?? null,
+    lines: [] as number[],
   };
 
   if (language !== 'banglish' || !inBangla) {
@@ -362,16 +367,77 @@ async function toAnswer(
   }
 }
 
+/**
+ * The lines of an answer that answer the question, and whether the question follows on
+ * from it (Batch 19d, `/lines`). The service reads the text as shown with the row's other
+ * styles, so a Banglish reply is read with its Bangla and English. On any failure the
+ * whole answer shows, as before.
+ */
+async function readLines(answer: ChatAnswer, row: ShownRow, question: string) {
+  const texts = [answer.text, row.body_bn, row.body_en].filter(
+    (text, index, all): text is string =>
+      Boolean(text) && all.indexOf(text) === index,
+  );
+
+  try {
+    return await askModel<{ lines: number[]; follows: boolean }>('/lines', {
+      question,
+      texts,
+    });
+  } catch (error) {
+    console.error('Line picking failed:', (error as Error).message);
+
+    return { lines: [], follows: false };
+  }
+}
+
+// `question`: pick the lines of the first answer that answer it
 async function answerFromRows(
   rows: ShownRow[],
   language: Language,
   links: ChatLink[] = [],
+  question?: string,
 ): Promise<ChatReply> {
-  return {
-    ...emptyReply(language, null),
-    answers: await Promise.all(rows.map((row) => toAnswer(row, language))),
-    links,
-  };
+  const answers = await Promise.all(rows.map((row) => toAnswer(row, language)));
+
+  if (question && answers[0]) {
+    const { lines } = await readLines(answers[0], rows[0]!, question);
+
+    answers[0] = { ...answers[0], lines };
+  }
+
+  return { ...emptyReply(language, null), answers, links };
+}
+
+/**
+ * A message that found nothing alone may follow on from the answer just before it
+ * ("urgent hole?" after the transcript fees, "শুক্রবার?" after the library hours). It
+ * takes that answer only when every word of it is in the answer and one is rare there
+ * (lines.py), so "What is the hostel fee?" never gets the transcript fees.
+ */
+async function followOn(message: RoutedMessage): Promise<ChatReply | null> {
+  const { previous, language } = message;
+
+  if (!previous) {
+    return null;
+  }
+
+  const [row] = await approvedRows([previous.key], 'key');
+
+  if (!row) {
+    return null;
+  }
+
+  const answer = await toAnswer(row, language);
+  const { lines, follows } = await readLines(answer, row, message.reading);
+
+  return follows
+    ? {
+        ...emptyReply(language, null),
+        answers: [{ ...answer, lines }],
+        followsOn: previous.question,
+      }
+    : null;
 }
 
 function embed(message: Message, text: string) {
@@ -427,6 +493,12 @@ async function searchContent(message: RoutedMessage) {
   const data = await findRows(message, message.topic);
 
   if (!data[0] || data[0].score < SEARCH_THRESHOLD) {
+    const on = await followOn(message);
+
+    if (on) {
+      return on;
+    }
+
     logUnanswered(message, 'no_match');
 
     return unsure(message, data);
@@ -436,7 +508,10 @@ async function searchContent(message: RoutedMessage) {
 }
 
 /** The best row as the answer, with any as close under it. */
-async function answerBest({ text, language }: Message, data: ContentRow[]) {
+async function answerBest(
+  { text, reading, language }: Message,
+  data: ContentRow[],
+) {
   const [best, ...others] = data as [ContentRow, ...ContentRow[]];
   const close = others.filter(
     ({ score }) =>
@@ -446,6 +521,8 @@ async function answerBest({ text, language }: Message, data: ContentRow[]) {
   const reply = await answerFromRows(
     levelFirst(text, [best, ...close]),
     language,
+    [],
+    reading,
   );
 
   return {
@@ -887,11 +964,11 @@ async function route(message: RoutedMessage, confident: boolean) {
   const taught = await taughtRow(message);
 
   if (taught) {
-    return answerFromRows([taught], language);
+    return answerFromRows([taught], language, [], message.reading);
   }
 
   if (topic === 'out_of_scope') {
-    return emptyReply(language, labels.decline);
+    return (await followOn(message)) ?? emptyReply(language, labels.decline);
   }
 
   const day = askedDay(message.text, dhakaToday());
@@ -905,6 +982,12 @@ async function route(message: RoutedMessage, confident: boolean) {
   }
 
   if (!confident) {
+    const on = await followOn(message);
+
+    if (on) {
+      return on;
+    }
+
     logUnanswered(message, 'low_confidence');
 
     return unsure(message, await findRows(message, null));
@@ -932,6 +1015,12 @@ async function route(message: RoutedMessage, confident: boolean) {
 
     if (rows[0] && rows[0].score >= SEARCH_THRESHOLD) {
       return answerBest(message, rows);
+    }
+
+    const on = await followOn(message);
+
+    if (on) {
+      return on;
     }
 
     logUnanswered(message, 'no_content');
@@ -996,6 +1085,7 @@ export function refuse(language: Language, text: string): ChatReply {
 export async function answerMessage(
   text: string,
   language: Language,
+  previous?: Previous,
 ): Promise<{
   reply: ChatReply;
   event: ChatEventFacts;
@@ -1035,6 +1125,7 @@ export async function answerMessage(
         reading: understood.reading ?? expanded,
         language: understood.language,
         topic: understood.topic,
+        previous,
       }
     : { text: expanded, said: text, reading: expanded, language, topic: null };
 

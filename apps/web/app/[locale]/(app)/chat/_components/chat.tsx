@@ -22,12 +22,14 @@ import pathsConfig from '~/config/paths.config';
 import { AppBar } from '../../_components/app-bar';
 import { LanguageSwitch } from '../../_components/language-switch';
 import { MAX_MESSAGE, messageLength } from '../_lib/chat.schema';
+import { linesOf, shownPositions } from '../_lib/lines';
 import {
   ChatAnswer,
   ChatReply,
   LANGUAGE_TAGS,
   REPLIES,
   emptyReply,
+  leadOf,
   styleWithoutModel,
 } from '../_lib/replies';
 import { sendMessageAction } from '../_lib/server/server-actions';
@@ -59,12 +61,21 @@ function spokenText(reply: ChatReply) {
   return [
     reply.count,
     reply.text,
+    leadOf(reply),
     reply.contact,
     ...reply.notices.map(({ title }) => title),
-    ...reply.answers.flatMap((answer) => [
-      answer.needsReview ? labels.changed : null,
-      answer.text,
-    ]),
+    // What shows first, as the card shows it; the rest is one tap away under Full answer
+    ...reply.answers.flatMap((answer) => {
+      const lines = linesOf(answer.text);
+      const shown = shownPositions(lines, answer.lines);
+
+      return [
+        answer.needsReview ? labels.changed : null,
+        shown.length > 0
+          ? shown.map((position) => lines[position]!.text).join(' ')
+          : answer.text,
+      ];
+    }),
     reply.related.length > 0 ? labels.related : null,
     ...reply.related.map(({ title }) => title),
   ]
@@ -136,9 +147,21 @@ export function Chat({ embedded = false }: { embedded?: boolean }) {
     );
   }
 
-  const lastReply = entries.findLast(
-    (entry) => entry.from === 'assistant',
-  )?.reply;
+  const lastAnswered = entries.findLast(
+    (entry): entry is Extract<Entry, { from: 'assistant' }> =>
+      entry.from === 'assistant',
+  );
+  const lastReply = lastAnswered?.reply;
+  // A follow-on ("urgent hole?") is read against the answer just before (Batch 19d),
+  // named by the question that first found it
+  const lastAnswer = lastReply?.answers[0];
+  const previous =
+    lastAnswer && lastAnswered
+      ? {
+          key: lastAnswer.key,
+          question: lastReply.followsOn ?? lastAnswered.question,
+        }
+      : undefined;
   const lastEntry = entries.at(-1);
   const failedLast = lastEntry?.from === 'person' && lastEntry.failed;
 
@@ -184,6 +207,7 @@ export function Chat({ embedded = false }: { embedded?: boolean }) {
       text: message,
       language: lastReply?.language,
       channel: embedded ? 'widget' : 'app',
+      previous,
     });
   }
 

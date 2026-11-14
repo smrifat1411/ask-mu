@@ -18,6 +18,9 @@ export type ChatAnswer = {
   contact: string | null;
   // The page that lists every row of this kind (Admission or Services), or none
   page: string | null;
+  // The lines of `text` to show first, by position among its non-empty lines; the rest
+  // folds under "Full answer". Empty when no line stands out: the whole text shows.
+  lines: number[];
 };
 
 export type ChatNotice = {
@@ -49,6 +52,8 @@ export type ChatReply = {
   down: boolean;
   // Questions to ask next, in the reply's style
   next: string[];
+  // A follow-on ("urgent hole?") answered from the answer before it: that question
+  followsOn: string | null;
 };
 
 export const LANGUAGE_TAGS: Record<Language, string> = {
@@ -143,6 +148,10 @@ export const REPLIES = {
     fullList: 'See the full list',
     openAdmission: 'Open Admission',
     openServices: 'Open Services',
+    found: 'Here’s what I found:',
+    following: 'Following on from “{question}”:',
+    fullAnswer: 'Full answer',
+    moreLines: '{count} more lines',
   },
   bangla: {
     greeting:
@@ -219,6 +228,10 @@ export const REPLIES = {
     fullList: 'পুরো তালিকা দেখুন',
     openAdmission: 'ভর্তির পেজ খুলুন',
     openServices: 'সেবার পেজ খুলুন',
+    found: 'যা পেলাম:',
+    following: '“{question}”-এর সূত্র ধরে:',
+    fullAnswer: 'পুরো উত্তর',
+    moreLines: 'আরও {count} লাইন',
   },
   banglish: {
     greeting:
@@ -301,6 +314,10 @@ export const REPLIES = {
     fullList: 'Puro list dekhun',
     openAdmission: 'Admission page khulun',
     openServices: 'Service page khulun',
+    found: 'Ja pelam:',
+    following: '“{question}” er sutro dhore:',
+    fullAnswer: 'Puro uttor',
+    moreLines: 'Aro {count} line',
   },
 } satisfies Record<Language, Record<string, string>>;
 
@@ -412,6 +429,19 @@ export const NEXT: Record<string, Next> = {
   count: next('faculty', 'notices'),
 };
 
+/** The short line before an answer (Batch 19d); none when the reply has its own text. */
+export function leadOf(reply: ChatReply) {
+  if (reply.answers.length === 0 || reply.text || reply.count !== null) {
+    return null;
+  }
+
+  const labels = REPLIES[reply.language];
+
+  return reply.followsOn
+    ? labels.following.replace('{question}', reply.followsOn)
+    : labels.found;
+}
+
 export function emptyReply(language: Language, text: string | null): ChatReply {
   return {
     language,
@@ -425,6 +455,7 @@ export function emptyReply(language: Language, text: string | null): ChatReply {
     count: null,
     down: false,
     next: [],
+    followsOn: null,
   };
 }
 

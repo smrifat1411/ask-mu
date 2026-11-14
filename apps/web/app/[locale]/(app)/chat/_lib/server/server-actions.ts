@@ -136,7 +136,7 @@ function networkOf(address: string) {
 
 export const sendMessageAction = publicActionClient
   .inputSchema(MessageSchema)
-  .action(async ({ parsedInput: { text, language, channel } }) => {
+  .action(async ({ parsedInput: { text, language, channel, previous } }) => {
     const style = styleWithoutModel(text, language);
     const from = await sender();
 
@@ -146,7 +146,7 @@ export const sendMessageAction = publicActionClient
     }
 
     const started = performance.now();
-    const { reply, event, kept } = await answerMessage(text, style);
+    const { reply, event, kept } = await answerMessage(text, style, previous);
 
     logChatEvent(from, channel, Math.round(performance.now() - started), event);
 

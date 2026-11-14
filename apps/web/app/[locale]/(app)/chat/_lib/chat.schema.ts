@@ -19,6 +19,14 @@ export const MessageSchema = z.object({
   language: z.enum(LANGUAGES).optional(),
   // The widget's copy (/embed) or the app, for analytics only
   channel: z.enum(CHANNELS).default('app'),
+  // The answer just before and the question that found it, for a follow-on (Batch 19d).
+  // Only an approved row is ever read by its key, and the question is only shown back.
+  previous: z
+    .object({
+      key: z.string().min(1).max(200),
+      question: z.string().trim().min(1).max(MAX_ANSWER),
+    })
+    .optional(),
 });
 
 export const VoteSchema = z.object({
