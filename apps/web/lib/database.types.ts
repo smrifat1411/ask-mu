@@ -231,6 +231,36 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_questions: {
+        Row: {
+          content_key: string | null
+          created_at: string
+          id: number
+          language: string | null
+          message: string
+          outcome: string
+          topic: string | null
+        }
+        Insert: {
+          content_key?: string | null
+          created_at?: string
+          id?: never
+          language?: string | null
+          message: string
+          outcome: string
+          topic?: string | null
+        }
+        Update: {
+          content_key?: string | null
+          created_at?: string
+          id?: never
+          language?: string | null
+          message?: string
+          outcome?: string
+          topic?: string | null
+        }
+        Relationships: []
+      }
       chat_reports: {
         Row: {
           answer: string | null
@@ -238,6 +268,8 @@ export type Database = {
           created_at: string
           id: string
           message: string
+          note: string | null
+          reason: string
           status: string
         }
         Insert: {
@@ -246,6 +278,8 @@ export type Database = {
           created_at?: string
           id?: string
           message: string
+          note?: string | null
+          reason: string
           status?: string
         }
         Update: {
@@ -254,6 +288,8 @@ export type Database = {
           created_at?: string
           id?: string
           message?: string
+          note?: string | null
+          reason?: string
           status?: string
         }
         Relationships: []
@@ -266,6 +302,7 @@ export type Database = {
           language: string | null
           message: string
           reason: string
+          status: string
           topic: string | null
         }
         Insert: {
@@ -275,6 +312,7 @@ export type Database = {
           language?: string | null
           message: string
           reason: string
+          status?: string
           topic?: string | null
         }
         Update: {
@@ -284,7 +322,29 @@ export type Database = {
           language?: string | null
           message?: string
           reason?: string
+          status?: string
           topic?: string | null
+        }
+        Relationships: []
+      }
+      chat_votes: {
+        Row: {
+          content_key: string
+          created_at: string
+          helpful: boolean
+          id: number
+        }
+        Insert: {
+          content_key: string
+          created_at?: string
+          helpful: boolean
+          id?: never
+        }
+        Update: {
+          content_key?: string
+          created_at?: string
+          helpful?: boolean
+          id?: never
         }
         Relationships: []
       }
@@ -566,6 +626,71 @@ export type Database = {
         }
         Relationships: []
       }
+      taught_questions: {
+        Row: {
+          content_key: string
+          created_at: string
+          departments: string[]
+          embedding: string
+          id: string
+          question: string
+          report_id: string | null
+          taught_by: string | null
+          unanswered_id: string | null
+        }
+        Insert: {
+          content_key: string
+          created_at?: string
+          departments?: string[]
+          embedding: string
+          id?: string
+          question: string
+          report_id?: string | null
+          taught_by?: string | null
+          unanswered_id?: string | null
+        }
+        Update: {
+          content_key?: string
+          created_at?: string
+          departments?: string[]
+          embedding?: string
+          id?: string
+          question?: string
+          report_id?: string | null
+          taught_by?: string | null
+          unanswered_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taught_questions_content_key_fkey"
+            columns: ["content_key"]
+            isOneToOne: false
+            referencedRelation: "content"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "taught_questions_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "chat_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taught_questions_taught_by_fkey"
+            columns: ["taught_by"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taught_questions_unanswered_id_fkey"
+            columns: ["unanswered_id"]
+            isOneToOne: false
+            referencedRelation: "chat_unanswered"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -621,10 +746,6 @@ export type Database = {
         }[]
       }
       ask_mu_analytics: { Args: { p_days: number }; Returns: Json }
-      ask_mu_assign_unanswered: {
-        Args: { p_id: string; p_topic: string }
-        Returns: undefined
-      }
       ask_mu_audit_actors: {
         Args: never
         Returns: {
@@ -740,6 +861,7 @@ export type Database = {
         }[]
       }
       ask_mu_departments_in: { Args: { p_text: string }; Returns: string[] }
+      ask_mu_dismiss_unanswered: { Args: { p_id: string }; Returns: undefined }
       ask_mu_edit_content: {
         Args: {
           p_body_bn: string
@@ -972,6 +1094,24 @@ export type Database = {
         }
         Returns: undefined
       }
+      ask_mu_taught_match: {
+        Args: { p_query: string; p_vector: string }
+        Returns: {
+          content_key: string
+          question: string
+          score: number
+        }[]
+      }
+      ask_mu_teach: {
+        Args: {
+          p_content_key: string
+          p_id: string
+          p_source: string
+          p_vector: string
+        }
+        Returns: string
+      }
+      ask_mu_untaught: { Args: { p_id: string }; Returns: undefined }
       ask_mu_unverified_notices: {
         Args: never
         Returns: {

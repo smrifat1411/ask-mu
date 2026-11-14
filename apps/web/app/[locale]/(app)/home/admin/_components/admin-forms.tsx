@@ -25,17 +25,10 @@ import {
   ROW_TITLE,
   WarnBanner,
 } from '../../../_components/ui';
+import { ADMIN_STATUSES, ROLES } from '../_lib/admin.schema';
 import {
-  ADMIN_STATUSES,
-  REPORT_STATUSES,
-  ROLES,
-  TOPICS,
-} from '../_lib/admin.schema';
-import {
-  assignTopicAction,
   createUserAction,
   setPasswordAction,
-  setReportStatusAction,
   updateUserAction,
 } from '../_lib/server/server-actions';
 
@@ -412,85 +405,6 @@ function OneTimePassword({
           )}
         </button>
       </div>
-    </Field>
-  );
-}
-
-export function TopicSelect({
-  id,
-  topic,
-}: {
-  id: string;
-  topic: string | null;
-}) {
-  const t = useTranslations('askMu');
-  const label = useId();
-  const { execute, isPending } = useAction(assignTopicAction, useFeedback());
-
-  return (
-    <Field id={label} label={t('admin.assignTopic')}>
-      <select
-        className={INPUT}
-        data-test={'unanswered-topic'}
-        defaultValue={topic ?? ''}
-        disabled={isPending}
-        id={label}
-        onChange={(event) =>
-          execute({
-            id,
-            topic: TOPICS.find((item) => item === event.target.value) ?? null,
-          })
-        }
-      >
-        <option value={''}>{t('admin.noTopic')}</option>
-        {TOPICS.map((item) => (
-          <option key={item} value={item}>
-            {t(`topics.${item}`)}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
-}
-
-export function ReportStatusSelect({
-  id,
-  status,
-}: {
-  id: string;
-  status: string;
-}) {
-  const t = useTranslations('askMu');
-  const label = useId();
-  const { execute, isPending } = useAction(
-    setReportStatusAction,
-    useFeedback(),
-  );
-
-  return (
-    <Field id={label} label={t('admin.reportStatus')}>
-      <select
-        className={INPUT}
-        data-test={'report-status'}
-        defaultValue={status}
-        disabled={isPending}
-        id={label}
-        onChange={(event) => {
-          const next = REPORT_STATUSES.find(
-            (item) => item === event.target.value,
-          );
-
-          if (next) {
-            execute({ id, status: next });
-          }
-        }}
-      >
-        {REPORT_STATUSES.map((item) => (
-          <option key={item} value={item}>
-            {t(`admin.reportStatuses.${item}`)}
-          </option>
-        ))}
-      </select>
     </Field>
   );
 }

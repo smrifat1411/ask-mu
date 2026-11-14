@@ -100,7 +100,8 @@
     "currentPasswordRequired": "Enter your current password",
     "passwordLength": "Use {min, number} to {max, number} characters",
     "passwordMismatch": "The two new passwords are not the same",
-    "ask_mu_reader_down": "The reader is not answering, so nothing was read. Try again in a minute."
+    "ask_mu_reader_down": "The reader is not answering, so nothing was read. Try again in a minute.",
+    "ask_mu_model_down": "The model service is not answering. Try again in a minute."
   },
   "nav": {
     "main": "Main",
@@ -401,29 +402,12 @@
     "lastFailure": "Last failure",
     "never": "Never",
     "questions": "Questions",
-    "questionsDescription": "Questions chat could not answer, and answers people reported as wrong. No one's identity is kept.",
-    "showLabel": "Which items",
-    "show": {
-      "open": "To do",
-      "all": "All"
-    },
-    "unanswered": "Unanswered ({count})",
-    "reports": "Reported answers ({count})",
     "nothingHere": "Nothing here.",
-    "assignTopic": "Correct topic",
-    "noTopic": "No topic yet",
-    "modelTopic": "model said {topic}",
     "reasons": {
       "low_confidence": "Not sure of the topic",
       "no_match": "No answer matched",
       "no_content": "Topic has no answers yet",
       "service_down": "Model service was down"
-    },
-    "reportStatus": "Report status",
-    "reportStatuses": {
-      "open": "Open",
-      "fixed": "Fixed",
-      "dismissed": "Dismissed"
     },
     "audit": "Audit log",
     "auditDescription": "Every change: who made it, when, and what it was before and after.",
@@ -483,7 +467,7 @@
     },
     "chat": {
       "title": "Chat",
-      "body": "Answered questions are not stored. A question chat could not answer, or an answer you report as wrong, is kept without your name, email or address, with emails and long numbers masked, so the answers can be improved. These are deleted after one year."
+      "body": "Ask MU keeps the questions you ask for 90 days, so it can learn how people ask. Emails and long numbers are masked, and no name, account, address, role, department or batch is kept with them. A question it could not answer, or an answer you mark as not helpful, is kept the same way for one year. An admin can link a question to the answer that fits it; nothing you write is taken as a fact."
     },
     "counting": {
       "title": "Counting use",
@@ -720,5 +704,52 @@
     "foot": "Guests on one network, such as campus Wi-Fi, count as one person. Counts are kept for 1 year.",
     "empty": "No questions in the last {n, number} days",
     "emptyText": "Numbers show here after the next question in chat."
+  },
+  "questions": {
+    "tabs": {
+      "todo": "To do",
+      "log": "Log",
+      "taught": "Taught"
+    },
+    "todoCount": "To do ({count, number})",
+    "text": "Questions chat could not answer, and answers people marked as not helpful. Teach each one the answer that fits it. No one’s identity is kept.",
+    "unanswered": "Not answered ({count, number})",
+    "notHelpful": "Marked not helpful ({count, number})",
+    "whyWrong": "Says the information is wrong",
+    "whyMissed": "Says it did not answer the question",
+    "got": "got “{row}”",
+    "teach": "Teach",
+    "openAnswer": "Open the answer",
+    "done": "Done",
+    "teachTitle": "Teach this question",
+    "teachHint": "Pick the answer that fits. Questions like this one get it at once, and the question model learns it at the next retrain.",
+    "loading": "Finding answers…",
+    "suggested": "Suggested",
+    "searchAnswers": "Search answers",
+    "noneFits": "None fits: write a new answer",
+    "notUni": "Not a university question",
+    "taughtToast": "Taught. Questions like this now get “{row}”.",
+    "dismissedToast": "Removed from To do.",
+    "doneToast": "Marked done.",
+    "logText": "Every question of the last 90 days, newest first. Emails and long numbers are masked; no name, account, address, role, department or batch is kept with them.",
+    "logSearch": "Search questions",
+    "logNone": "No question matches.",
+    "logEmpty": "No questions yet.",
+    "outcomes": {
+      "answered": "Answered",
+      "unsure": "Not sure",
+      "not_yet": "Not yet",
+      "declined": "Declined",
+      "personal": "Personal",
+      "service_down": "Service down"
+    },
+    "taughtText": "Each question here is searched with its answer, so similar questions find it. They also become training examples: a retrained model ships only if it holds on the locked test set.",
+    "taughtBy": "Taught by {who} · {when}",
+    "taughtEmpty": "Nothing taught yet.",
+    "remove": "Remove",
+    "removedToast": "Removed. That question is searched as before.",
+    "todoEmpty": "Nothing to do",
+    "todoEmptyText": "Every question so far has an answer or was taught.",
+    "shown": "The newest {count, number} are shown."
   }
 }

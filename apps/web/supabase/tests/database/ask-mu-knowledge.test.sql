@@ -394,9 +394,9 @@ insert into public.chat_unanswered (message, reason, topic, language, created_at
   ('exactly a year', 'no_match', 'fees', 'english', now() - interval '1 year'),
   ('almost a year', 'no_content', 'next_bus', 'banglish', now() - interval '1 year' + interval '1 minute'),
   ('today', 'service_down', null, null, now());
-insert into public.chat_reports (message, answer, content_key, created_at) values
-  ('older report', 'old answer', 'k-approved', now() - interval '1 year 1 second'),
-  ('new report', 'new answer', null, now());
+insert into public.chat_reports (message, answer, content_key, reason, created_at) values
+  ('older report', 'old answer', 'k-approved', 'wrong', now() - interval '1 year 1 second'),
+  ('new report', 'new answer', null, 'missed', now());
 select throws_ok(
   $$ insert into public.chat_unanswered (message, reason) values ('x', 'made_up') $$,
   '23514', null, 'an unknown reason is refused');

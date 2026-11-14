@@ -3,7 +3,7 @@ import { CircleAlert, Search, TriangleAlert } from 'lucide-react';
 import { Link } from '@kit/i18n/navigation';
 import { cn } from '@kit/ui/utils';
 
-import { DoelLottie } from '~/components/doel';
+import { DoelLottie, DoelMood } from '~/components/doel';
 
 // The design system's shared parts, as Tailwind classes on the tokens in theme.css
 
@@ -263,11 +263,14 @@ export function TabNav({
 export function EmptyState({
   title,
   text,
+  mood = 'empty',
   children,
   ...props
 }: React.PropsWithChildren<{
   title: React.ReactNode;
   text?: React.ReactNode;
+  // 'success' when an empty list is the good news, as To do on Questions is
+  mood?: DoelMood;
   'data-test'?: string;
 }>) {
   return (
@@ -280,7 +283,7 @@ export function EmptyState({
           'bg-mascot-plate grid size-[120px] place-items-center rounded-full'
         }
       >
-        <DoelLottie className={'size-[104px]'} mood={'empty'} />
+        <DoelLottie className={'size-[104px]'} mood={mood} />
       </span>
 
       <h2 className={'text-lg leading-[26px] font-semibold text-balance'}>

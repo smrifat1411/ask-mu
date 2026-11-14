@@ -9,9 +9,14 @@ import { requireUser } from '@kit/supabase/require-user';
 import { getSupabaseServerAdminClient } from '@kit/supabase/server-admin-client';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
-import { Channel, MessageSchema, ReportSchema } from '../chat.schema';
+import {
+  Channel,
+  MessageSchema,
+  ReportSchema,
+  VoteSchema,
+} from '../chat.schema';
 import { REPLIES, styleWithoutModel } from '../replies';
-import { ChatEventFacts, answerMessage, refuse } from './answer';
+import { ChatEventFacts, KeptOutcome, answerMessage, refuse } from './answer';
 import { maskPrivate } from './mask';
 import { allowMessage } from './rate-limit';
 
@@ -80,6 +85,32 @@ function logChatEvent(
 }
 
 /**
+ * Every question goes in the log for 90 days, masked, after the reply (Batch 19c). Its own
+ * insert, with nothing of the event's, so the two cannot be joined by an id.
+ */
+function logQuestion(
+  text: string,
+  { language, topic, contentKey }: ChatEventFacts,
+  outcome: KeptOutcome,
+) {
+  after(async () => {
+    const { error } = await getSupabaseServerAdminClient()
+      .from('chat_questions')
+      .insert({
+        message: maskPrivate(text),
+        language,
+        topic,
+        outcome,
+        content_key: contentKey,
+      });
+
+    if (error) {
+      console.error('Could not log a question', error.code);
+    }
+  });
+}
+
+/**
  * An IPv6 provider gives one home or phone a whole /64, so the first four groups are
  * the sender. Keyed on the full address, one person could step through addresses and
  * never meet the limit. An IPv4 address, mapped into IPv6 or not, stays itself.
@@ -115,33 +146,66 @@ export const sendMessageAction = publicActionClient
     }
 
     const started = performance.now();
-    const { reply, event } = await answerMessage(text, style);
+    const { reply, event, kept } = await answerMessage(text, style);
 
     logChatEvent(from, channel, Math.round(performance.now() - started), event);
+
+    if (kept) {
+      logQuestion(text, event, kept);
+    }
 
     return reply;
   });
 
+// Public and written to the database, so votes share the limit on messages
+async function vote(contentKey: string, helpful: boolean) {
+  if (!allowMessage((await sender()).key)) {
+    return false;
+  }
+
+  const { error } = await getSupabaseServerAdminClient()
+    .from('chat_votes')
+    .insert({ content_key: contentKey, helpful });
+
+  if (error) {
+    console.error('Could not save a vote', error.code);
+  }
+
+  return !error;
+}
+
+// 👍 is only counted
+export const helpfulAction = publicActionClient
+  .inputSchema(VoteSchema)
+  .action(async ({ parsedInput: { contentKey } }) => ({
+    saved: await vote(contentKey, true),
+  }));
+
+// 👎 is counted, and the question kept, masked, for the admin's To do
 export const reportAnswerAction = publicActionClient
   .inputSchema(ReportSchema)
-  .action(async ({ parsedInput: { message, answer, contentKey } }) => {
-    // Public and written to the database, so it shares the limit on messages
-    if (!allowMessage((await sender()).key)) {
-      return { saved: false };
-    }
+  .action(
+    async ({ parsedInput: { message, answer, contentKey, reason, note } }) => {
+      if (!(await vote(contentKey, false))) {
+        return { saved: false };
+      }
 
-    // The text comes from the browser, so it is treated as typed text, answer included
-    const { error } = await getSupabaseServerAdminClient()
-      .from('chat_reports')
-      .insert({
-        message: maskPrivate(message),
-        answer: maskPrivate(answer),
-        content_key: contentKey,
-      });
+      // The text comes from the browser, so it is treated as typed text, answer included
+      const { error } = await getSupabaseServerAdminClient()
+        .from('chat_reports')
+        .insert({
+          message: maskPrivate(message),
+          answer: maskPrivate(answer),
+          content_key: contentKey,
+          reason,
+          // Masking can lengthen it, and the column holds 500
+          note: note ? maskPrivate(note).slice(0, 500) : null,
+        });
 
-    if (error) {
-      console.error('Could not save a chat report', error.code);
-    }
+      if (error) {
+        console.error('Could not save a chat report', error.code);
+      }
 
-    return { saved: !error };
-  });
+      return { saved: !error };
+    },
+  );

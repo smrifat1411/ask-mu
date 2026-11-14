@@ -73,7 +73,9 @@ async function loadQueue(params: ReviewParams, office: string | null) {
     query = query.eq('kind', params.kind);
   }
 
-  if (params.state === 'draft') {
+  if (params.key) {
+    query = query.eq('key', params.key);
+  } else if (params.state === 'draft') {
     query = query.is('last_reviewed_at', null).is('rejected_at', null);
   } else if (params.state === 'flagged') {
     query = query.eq('needs_review', true).not('last_reviewed_at', 'is', null);

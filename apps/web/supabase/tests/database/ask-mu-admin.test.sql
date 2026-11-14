@@ -204,27 +204,24 @@ select is(
 -- ---- Unanswered questions and reports are admin only (FR-ADM-04, 06) --------------
 insert into public.chat_unanswered (id, message, reason) values
   ('00000000-0000-0000-0000-00000000b001', 'hostel fee koto', 'no_match');
-insert into public.chat_reports (id, message, answer) values
-  ('00000000-0000-0000-0000-00000000c001', 'library time', 'Open 9 to 5.');
+insert into public.chat_reports (id, message, answer, reason) values
+  ('00000000-0000-0000-0000-00000000c001', 'library time', 'Open 9 to 5.', 'wrong');
 
 select tests.authenticate_as('astaff');
 select throws_ok(
-  $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'fees') $$,
-  'ask_mu_not_allowed', 'staff cannot assign a topic');
+  $$ select public.ask_mu_dismiss_unanswered('00000000-0000-0000-0000-00000000b001') $$,
+  'ask_mu_not_allowed', 'staff cannot dismiss a question');
 select throws_ok(
   $$ select public.ask_mu_set_report_status('00000000-0000-0000-0000-00000000c001', 'fixed') $$,
   'ask_mu_not_allowed', 'staff cannot close a report');
 
 select tests.authenticate_as('aadmin');
 select lives_ok(
-  $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'clubs') $$,
-  'a topic added in Batch 15 is accepted');
-select lives_ok(
-  $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'fees') $$,
-  'admin assigns a topic');
+  $$ select public.ask_mu_dismiss_unanswered('00000000-0000-0000-0000-00000000b001') $$,
+  'admin dismisses a question as not a university one');
 select throws_ok(
-  $$ select public.ask_mu_assign_unanswered('00000000-0000-0000-0000-00000000b001', 'hostel') $$,
-  'ask_mu_invalid_input', 'a topic outside the 32 is refused');
+  $$ select public.ask_mu_dismiss_unanswered('00000000-0000-0000-0000-00000000b001') $$,
+  'ask_mu_invalid_input', 'a question no longer open cannot be dismissed again');
 select lives_ok(
   $$ select public.ask_mu_set_report_status('00000000-0000-0000-0000-00000000c001', 'fixed') $$,
   'admin closes a report');
@@ -237,12 +234,12 @@ select throws_ok(
 
 set local role postgres;
 select is(
-  (select row(assigned_topic, (select status from public.chat_reports where id = '00000000-0000-0000-0000-00000000c001'))::text
+  (select row(assigned_topic, status, (select status from public.chat_reports where id = '00000000-0000-0000-0000-00000000c001'))::text
    from public.chat_unanswered where id = '00000000-0000-0000-0000-00000000b001'),
-  '(fees,fixed)', 'the topic and the status are saved');
+  '(out_of_scope,dismissed,fixed)', 'out of scope is its label, and both states are saved');
 select is(
   (select count(*)::int from public.audit_log
-   where action in ('unanswered.assign', 'report.status') and new_value::text like '%koto%'),
+   where action in ('unanswered.dismiss', 'report.status') and new_value::text like '%koto%'),
   0, 'the audit never copies chat text');
 
 -- ---- Admin reads: sources, users, offices, audit -----------------------------------

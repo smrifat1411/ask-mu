@@ -21,7 +21,11 @@ export const generateMetadata = async () => {
 };
 
 // The admin teaches Ask MU from a PDF, a link or pasted text (Batch 19b)
-async function KnowledgePage() {
+async function KnowledgePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const profile = await loadAskMuProfile();
 
   if (!isAdmin(profile)) {
@@ -49,6 +53,7 @@ async function KnowledgePage() {
         auto={auto.is_on}
         filesUrl={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/knowledge_files/`}
         sources={sources.data}
+        startMode={(await searchParams).mode === 'text' ? 'text' : 'pdf'}
         userId={profile.account_id}
       />
     </AppPage>

@@ -116,6 +116,18 @@ const BUS = {
   contact: 'transport@metrouni.edu.bd',
 };
 
+// Approved, with no vectors, so only teaching can bring it to a question (Batch 19c)
+const GOWN = {
+  key: `${TAG}-gown`,
+  kind: 'service',
+  topic: 'one_stop',
+  title_en: `${TAG} Convocation gowns`,
+  title_bn: `${TAG} সমাবর্তনের গাউন`,
+  body_en:
+    'Gowns are given out at the One Stop desk a week before convocation.',
+  body_bn: 'সমাবর্তনের এক সপ্তাহ আগে ওয়ান স্টপ ডেস্ক থেকে গাউন দেওয়া হয়।',
+};
+
 const toBangla = (text: string) =>
   text.replace(/\d/g, (digit) => String.fromCharCode(0x09e6 + Number(digit)));
 
@@ -172,27 +184,46 @@ async function withVectors<
   };
 }
 
-// The log tables have no delete grant, on purpose, so tests clear theirs as postgres
-function clearLogs() {
-  const sql = `delete from public.chat_unanswered
-      where message like '%${TAG}%' or message = '${BELOW_THRESHOLD}';
-    delete from public.chat_reports where content_key like '${TAG}%';`;
-
-  execFileSync('docker', [
+// The log tables have no delete grant and votes no read grant, on purpose, so tests
+// reach them as postgres
+function psql(sql: string) {
+  return execFileSync('docker', [
     'exec',
     'supabase_db_ask-mu',
     'psql',
     '-U',
     'postgres',
     '-q',
+    '-t',
+    '-A',
     '-c',
     sql,
-  ]);
+  ])
+    .toString()
+    .trim();
+}
+
+function clearLogs() {
+  psql(`delete from public.chat_unanswered
+      where message like '%${TAG}%' or message = '${BELOW_THRESHOLD}';
+    delete from public.chat_reports where content_key like '${TAG}%';
+    delete from public.chat_questions
+      where message like '%${TAG}%' or message = '${BELOW_THRESHOLD}';
+    delete from public.chat_votes where content_key like '${TAG}%';`);
 }
 
 const unanswered = async (marker: string) => {
   const { data } = await admin
     .from('chat_unanswered')
+    .select('*')
+    .like('message', `%${marker}%`);
+
+  return data ?? [];
+};
+
+const logged = async (marker: string) => {
+  const { data } = await admin
+    .from('chat_questions')
     .select('*')
     .like('message', `%${marker}%`);
 
@@ -439,6 +470,26 @@ test.describe('Ask MU chat', () => {
         'language',
         'message',
         'reason',
+        'status',
+        'topic',
+      ].sort(),
+    );
+
+    // Every question is kept 90 days in the log too, masked, with no one's group (Batch 19c)
+    await expect.poll(() => logged(unsure)).toHaveLength(1);
+
+    const [entry] = await logged(unsure);
+
+    expect(entry.message).toBe(row.message);
+    expect(['unsure', 'not_yet']).toContain(entry.outcome);
+    expect(Object.keys(entry).sort()).toEqual(
+      [
+        'content_key',
+        'created_at',
+        'id',
+        'language',
+        'message',
+        'outcome',
         'topic',
       ].sort(),
     );
@@ -1096,16 +1147,34 @@ test.describe('Ask MU chat', () => {
     await expect(await ask(page, 'hi')).toContainText('too quickly');
   });
 
-  test('a wrong-answer report is saved with no identity', async ({ page }) => {
+  test('Helpful? counts a yes, and a no keeps the question, masked, with why', async ({
+    page,
+  }) => {
     await openChat(page);
 
-    const reply = await ask(
+    const first = await ask(page, 'What are the undergraduate tuition fees?');
+
+    await first.getByTestId('chat-helpful-yes').first().click();
+    await expect(first.getByTestId('chat-helpful-done')).toHaveText('Thanks!');
+
+    const second = await ask(
       page,
       'What are the undergraduate tuition fees? My ID is 2023-1-60-045',
     );
 
-    await reply.getByTestId('chat-report').click();
-    await expect(reply.getByRole('status')).toHaveText('Reported. Thank you.');
+    await second.getByTestId('chat-helpful-no').first().click();
+
+    const sheet = second.getByTestId('chat-not-helpful').first();
+
+    await expect(sheet.getByTestId('chat-not-helpful-missed')).toBeChecked();
+    await sheet.getByTestId('chat-not-helpful-wrong').check();
+    await sheet
+      .getByTestId('chat-not-helpful-note')
+      .fill('the fee changed, write to a.b@gmail.com');
+    await sheet.getByTestId('chat-not-helpful-send').click();
+    await expect(second.getByTestId('chat-helpful-done')).toHaveText(
+      'Sent. Thank you.',
+    );
 
     const { data } = await admin
       .from('chat_reports')
@@ -1114,12 +1183,135 @@ test.describe('Ask MU chat', () => {
 
     expect(data).toHaveLength(1);
     expect(Object.keys(data![0]).sort()).toEqual(
-      ['answer', 'content_key', 'created_at', 'id', 'message', 'status'].sort(),
+      [
+        'answer',
+        'content_key',
+        'created_at',
+        'id',
+        'message',
+        'note',
+        'reason',
+        'status',
+      ].sort(),
     );
-    expect(data![0].message).toBe(
-      'What are the undergraduate tuition fees? My ID is [number]',
-    );
+    expect(data![0]).toMatchObject({
+      message: 'What are the undergraduate tuition fees? My ID is [number]',
+      reason: 'wrong',
+      note: 'the fee changed, write to [email]',
+    });
     expect(data![0].answer).toContain('Tuition fee per credit');
+
+    // One yes and one no, with nothing else
+    expect(
+      psql(
+        `select string_agg(helpful::text, ',' order by id) from public.chat_votes where content_key = '${FEES.key}'`,
+      ),
+    ).toBe('true,false');
+  });
+
+  test('an admin teaches a missed question its row, and one like it gets the row at once', async ({
+    browser,
+    page,
+  }) => {
+    // English, so the answer comes back in English and its title can be checked
+    const question = `${TAG} where do I collect the convocation gown?`;
+    const { data: users } = await admin.auth.admin.listUsers();
+    const { error } = await admin.from('content').insert({
+      ...GOWN,
+      source_url: SOURCE,
+      owner: users.users[0]!.id,
+      last_reviewed_at: REVIEWED,
+    });
+
+    expect(error).toBeNull();
+
+    const { data: missed } = await admin
+      .from('chat_unanswered')
+      .insert({ message: question, reason: 'no_match' })
+      .select('id')
+      .single();
+
+    const boss = await (await browser.newContext()).newPage();
+    const account = new AccountsPageObject(boss);
+    const email = account.auth.createRandomEmail();
+    const { user } = await account.auth.bootstrapUser({ email, name: 'Boss' });
+
+    await AccountsPageObject.setProfile(user.id, {
+      role: 'admin',
+      status: 'approved',
+    });
+    await account.auth.loginAsUser({ email });
+
+    await test.step('the admin teaches it from To do', async () => {
+      await boss.goto('/home/admin/questions');
+
+      const item = boss
+        .getByTestId('todo-unanswered')
+        .filter({ hasText: question });
+
+      await item.getByTestId('questions-teach').click();
+
+      const sheet = boss.getByTestId('teach-sheet');
+
+      await sheet.getByRole('searchbox').fill(TAG);
+      await sheet
+        .getByTestId('teach-row')
+        .filter({ hasText: GOWN.title_en })
+        .click();
+      await sheet.getByTestId('teach-submit').click();
+      await expect(item).toHaveCount(0);
+    });
+
+    await test.step('a question like it gets the row at once', async () => {
+      await openChat(page);
+
+      const reply = await ask(
+        page,
+        `${TAG} Where do I collect the convocation gown`,
+      );
+
+      await expect(reply.getByTestId('chat-answer').first()).toContainText(
+        GOWN.title_en,
+      );
+    });
+
+    await test.step('the log shows it answered, with its row', async () => {
+      await boss.goto(`/home/admin/questions?tab=log&q=${TAG}`);
+
+      const row = boss
+        .getByTestId('questions-log-row')
+        .filter({ hasText: `${TAG} Where do I collect the convocation gown` });
+
+      await expect(row).toContainText('Answered');
+      await expect(row).toContainText(GOWN.title_en);
+    });
+
+    await test.step('removing it undoes it', async () => {
+      await boss.goto('/home/admin/questions?tab=taught');
+
+      const taught = boss
+        .getByTestId('taught-row')
+        .filter({ hasText: question });
+
+      await expect(taught).toContainText(GOWN.title_en);
+      await taught.getByTestId('taught-remove').click();
+      await expect(taught).toHaveCount(0);
+
+      const { data } = await admin
+        .from('chat_unanswered')
+        .select('status')
+        .eq('id', missed!.id)
+        .single();
+
+      expect(data?.status).toBe('open');
+
+      const reply = await ask(
+        page,
+        `${TAG} Where do I collect the convocation gown`,
+      );
+
+      await expect(reply).not.toContainText(GOWN.title_en);
+    });
   });
 });
 

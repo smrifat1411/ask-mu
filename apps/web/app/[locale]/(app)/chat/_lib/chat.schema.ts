@@ -21,10 +21,16 @@ export const MessageSchema = z.object({
   channel: z.enum(CHANNELS).default('app'),
 });
 
-export const ReportSchema = z.object({
+export const VoteSchema = z.object({
+  contentKey: z.string().min(1).max(200),
+});
+
+// A 👎: why, and an optional note (Batch 19c)
+export const ReportSchema = VoteSchema.extend({
   message: z.string().trim().min(1).max(MAX_ANSWER),
   answer: z.string().trim().min(1).max(MAX_ANSWER),
-  contentKey: z.string().min(1).max(200),
+  reason: z.enum(['missed', 'wrong']),
+  note: z.string().trim().max(500).optional(),
 });
 
 // Counts what the model service counts: code points, so an emoji is one

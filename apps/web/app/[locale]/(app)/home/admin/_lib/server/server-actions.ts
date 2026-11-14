@@ -13,17 +13,66 @@ import {
   loadAskMuProfile,
   toActionError,
 } from '~/lib/server/ask-mu-profile';
+import { askModel } from '~/lib/server/model-service';
 
+import { expandShortForms } from '../../../../chat/_lib/short-forms';
 import {
-  AssignTopicSchema,
   AutoApproveSchema,
   CreateUserSchema,
+  IdSchema,
+  QuestionSourceSchema,
   ReportStatusSchema,
   SetPasswordSchema,
+  TeachSchema,
   UpdateUserSchema,
 } from '../admin.schema';
 
 import { randomInt } from 'node:crypto';
+
+// The suggestions at the top of the Teach sheet: content search with no topic
+const SUGGESTED = 3;
+
+const QUESTION_TABLES = {
+  unanswered: 'chat_unanswered',
+  report: 'chat_reports',
+  log: 'chat_questions',
+} as const;
+
+/**
+ * A stored question, read as the admin (RLS lets only an admin read these), so the text
+ * taught is always the masked one the server saved, never what a browser sends.
+ */
+async function storedQuestion({
+  source,
+  id,
+}: {
+  source: keyof typeof QUESTION_TABLES;
+  id: string;
+}) {
+  const { data, error } = await getSupabaseServerClient()
+    .from(QUESTION_TABLES[source])
+    .select('message')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error || !data) {
+    throw new Error('ask_mu_invalid_input');
+  }
+
+  return data.message;
+}
+
+// As the chat embeds a new question for the taught lookup: as typed, short forms written out
+async function embedQuestion(question: string) {
+  const { vector } = await askModel<{ vector: number[] }>('/embed', {
+    text: expandShortForms(question),
+    kind: 'query',
+  }).catch(() => {
+    throw new Error('ask_mu_model_down');
+  });
+
+  return JSON.stringify(vector);
+}
 
 // Each function checks admin itself, so these only pass the values on
 export const setAutoApproveAction = authActionClient
@@ -61,14 +110,97 @@ export const updateUserAction = authActionClient
     revalidatePath(pathsConfig.app.adminUsers);
   });
 
-export const assignTopicAction = authActionClient
-  .inputSchema(AssignTopicSchema)
+/**
+ * The Teach sheet's rows: suggested first, then every approved row. With the model service
+ * down there are no suggestions, and the admin can still search or dismiss.
+ */
+export const teachOptionsAction = authActionClient
+  .inputSchema(QuestionSourceSchema)
   .action(async ({ parsedInput: data }) => {
-    const { error } = await getSupabaseServerClient().rpc(
-      'ask_mu_assign_unanswered',
-      // null clears the topic, and the generated type has no null for a text argument
-      { p_id: data.id, p_topic: data.topic as string },
-    );
+    if (!isAdmin(await loadAskMuProfile())) {
+      throw new Error('ask_mu_not_allowed');
+    }
+
+    const question = await storedQuestion(data);
+    const vector = await embedQuestion(question).catch(() => null);
+
+    const [suggested, rows] = await Promise.all([
+      vector
+        ? getSupabaseServerAdminClient().rpc('ask_mu_search_content', {
+            p_vector: vector,
+            p_limit: SUGGESTED,
+            p_query: question,
+          })
+        : { data: [], error: null },
+      getSupabaseServerClient()
+        .from('content')
+        .select('key, title_en, title_bn')
+        .not('last_reviewed_at', 'is', null)
+        .not('key', 'is', null)
+        .order('title_en'),
+    ]);
+
+    if (suggested.error || rows.error) {
+      throw new Error('ask_mu_unknown');
+    }
+
+    return {
+      suggested: suggested.data.map(({ key }) => key),
+      rows: rows.data as {
+        key: string;
+        title_en: string | null;
+        title_bn: string | null;
+      }[],
+    };
+  });
+
+export const teachAction = authActionClient
+  .inputSchema(TeachSchema)
+  .action(async ({ parsedInput: data }) => {
+    const question = await storedQuestion(data);
+
+    const { error } = await getSupabaseServerClient().rpc('ask_mu_teach', {
+      p_source: data.source,
+      p_id: data.id,
+      p_content_key: data.contentKey,
+      p_vector: await embedQuestion(question),
+    });
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminQuestions);
+  });
+
+export const untaughtAction = authActionClient
+  .inputSchema(IdSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc('ask_mu_untaught', {
+      p_id: data.id,
+    });
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminQuestions);
+  });
+
+// "Not a university question": an unanswered one is labelled out of scope, a report closed
+export const dismissQuestionAction = authActionClient
+  .inputSchema(QuestionSourceSchema)
+  .action(async ({ parsedInput: data }) => {
+    const client = getSupabaseServerClient();
+    const { error } =
+      data.source === 'unanswered'
+        ? await client.rpc('ask_mu_dismiss_unanswered', { p_id: data.id })
+        : data.source === 'report'
+          ? await client.rpc('ask_mu_set_report_status', {
+              p_id: data.id,
+              p_status: 'dismissed',
+            })
+          : { error: new Error('ask_mu_invalid_input') };
 
     if (error) {
       throw toActionError(error);

@@ -8,7 +8,7 @@ import pathsConfig from '~/config/paths.config';
 import { Database } from '~/lib/database.types';
 import { askModel } from '~/lib/server/model-service';
 
-import { asksOwnResult, asksWhoBuilt, levelFirst } from '../asked';
+import { asksOwnResult, asksWhoBuilt, levelFirst, sameLevel } from '../asked';
 import { Language, MAX_MESSAGE, messageLength } from '../chat.schema';
 import {
   AskedDay,
@@ -51,6 +51,12 @@ const RELATED_SHOWN = 2;
 // noise on 2026-11-12: "amar biye kobe?" put the cafeteria at 0.42, and the Banglish
 // "kalke versity khula?" put guest rooms first at 0.43, above the calendar rows.
 const SUGGEST_FLOOR = 0.54;
+
+// From measure_taught.py: a new question against one an admin taught, both embedded as
+// queries. Pairs of different topics stop at 0.92 on the stand-in and at 0.95 on the
+// template lines, so only a near rewording of a taught question takes its row. Synthetic
+// questions: measure again on real taught ones.
+const TAUGHT_THRESHOLD = 0.95;
 
 // The page that lists every row of a kind, for an answer's "Open" link
 const KIND_PAGES: Partial<Record<ContentRow['kind'], string>> = {
@@ -117,6 +123,15 @@ type UnansweredReason =
   | 'no_content'
   | 'service_down';
 
+// What the question log keeps: a question, so not small talk or a refused message (Batch 19c)
+export type KeptOutcome =
+  | 'answered'
+  | 'unsure'
+  | 'not_yet'
+  | 'declined'
+  | 'personal'
+  | 'service_down';
+
 // How a reply ended, for the analytics event (Batch 21)
 export type ChatOutcome =
   | 'answered'
@@ -157,6 +172,7 @@ type ContentRow =
 // with short forms written out. `said` is the message as typed, which is what is logged.
 // `missed` is set when the question is logged as unanswered, so the event says why;
 // `declined` when it asks for what Ask MU never holds, such as a person's own result.
+// `vectors` holds each text embedded once, since the taught lookup and search often share one.
 type Message = {
   text: string;
   said: string;
@@ -165,6 +181,7 @@ type Message = {
   topic: string | null;
   missed?: UnansweredReason;
   declined?: boolean;
+  vectors?: Map<string, Promise<number[]>>;
 };
 
 // The fields an answer card shows
@@ -357,15 +374,28 @@ async function answerFromRows(
   };
 }
 
-async function findRows(text: string, topic: string | null) {
-  const { vector } = await askModel<{ vector: number[] }>('/embed', {
-    text,
-    kind: 'query',
-  });
+function embed(message: Message, text: string) {
+  message.vectors ??= new Map();
+
+  let vector = message.vectors.get(text);
+
+  if (!vector) {
+    vector = askModel<{ vector: number[] }>('/embed', {
+      text,
+      kind: 'query',
+    }).then((result) => result.vector);
+    message.vectors.set(text, vector);
+  }
+
+  return vector;
+}
+
+async function findRows(message: Message, topic: string | null) {
+  const text = message.reading;
 
   const { data, error } = await getSupabaseServerAdminClient()
     .rpc('ask_mu_search_content', {
-      p_vector: JSON.stringify(vector),
+      p_vector: JSON.stringify(await embed(message, text)),
       p_topic: topic ?? undefined,
       p_limit: 1 + RELATED_SHOWN,
       // A department the message names lifts the rows that name it (CSE, BBA, ...)
@@ -394,7 +424,7 @@ async function unsure(message: Message, rows: ContentRow[]) {
 }
 
 async function searchContent(message: RoutedMessage) {
-  const data = await findRows(message.reading, message.topic);
+  const data = await findRows(message, message.topic);
 
   if (!data[0] || data[0].score < SEARCH_THRESHOLD) {
     logUnanswered(message, 'no_match');
@@ -634,12 +664,12 @@ function noticeCards(notices: NoticeRow[], language: Language) {
   }));
 }
 
-/** Approved rows of these topics (or keys). Uploads have no topic, so these are the loader's, in both languages. */
+/** Approved rows of these topics (or keys); a taught key may be an upload's row. */
 async function approvedRows(values: string[], by: 'topic' | 'key' = 'topic') {
   const { data, error } = await getSupabaseServerAdminClient()
     .from('content')
     .select(
-      'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, auto_approved, needs_review, contact',
+      'key, kind, title_en, title_bn, body_en, body_bn, source_url, last_reviewed_at, auto_approved, needs_review, contact, source_page, knowledge_sources(name, file_path)',
     )
     .in(by, values)
     .not('last_reviewed_at', 'is', null)
@@ -650,7 +680,43 @@ async function approvedRows(values: string[], by: 'topic' | 'key' = 'topic') {
     throw new Error(`Row lookup failed: ${error.code}`);
   }
 
-  return data as ShownRow[];
+  return data.map(({ knowledge_sources: source, ...row }) => ({
+    ...row,
+    source_name: source?.name ?? null,
+    source_file: source?.file_path ?? null,
+  })) as ShownRow[];
+}
+
+/**
+ * The row an admin taught a question this close to (Batch 19c). Embedded as typed, as the
+ * taught question was. The database keeps to questions naming the same departments, and
+ * the level is checked here, because "MBA fee koto?" and "BBA fee koto?" score as one.
+ */
+async function taughtRow(message: Message) {
+  const { data, error } = await getSupabaseServerAdminClient()
+    .rpc('ask_mu_taught_match', {
+      p_vector: JSON.stringify(await embed(message, message.text)),
+      p_query: message.text,
+    })
+    .abortSignal(databaseTimeout());
+
+  if (error) {
+    throw new Error(`Taught lookup failed: ${error.code}`);
+  }
+
+  const [match] = data;
+
+  if (
+    !match ||
+    match.score < TAUGHT_THRESHOLD ||
+    !sameLevel(match.question, message.text)
+  ) {
+    return null;
+  }
+
+  const [row] = await approvedRows([match.content_key], 'key');
+
+  return row ?? null;
 }
 
 /**
@@ -817,6 +883,13 @@ async function route(message: RoutedMessage, confident: boolean) {
     return ownResult(message);
   }
 
+  // An admin's teaching answers whatever the topic, as it was taught for a miss
+  const taught = await taughtRow(message);
+
+  if (taught) {
+    return answerFromRows([taught], language);
+  }
+
   if (topic === 'out_of_scope') {
     return emptyReply(language, labels.decline);
   }
@@ -834,7 +907,7 @@ async function route(message: RoutedMessage, confident: boolean) {
   if (!confident) {
     logUnanswered(message, 'low_confidence');
 
-    return unsure(message, await findRows(message.reading, null));
+    return unsure(message, await findRows(message, null));
   }
 
   if (topic === 'find_teacher' && COUNT_WORDS.test(message.text)) {
@@ -855,7 +928,7 @@ async function route(message: RoutedMessage, confident: boolean) {
 
   if (NOT_YET_TOPICS.includes(topic)) {
     // An admin's upload has no topic, so it can answer what no topic covers yet (Batch 19b)
-    const rows = await findRows(message.reading, topic);
+    const rows = await findRows(message, topic);
 
     if (rows[0] && rows[0].score >= SEARCH_THRESHOLD) {
       return answerBest(message, rows);
@@ -923,7 +996,11 @@ export function refuse(language: Language, text: string): ChatReply {
 export async function answerMessage(
   text: string,
   language: Language,
-): Promise<{ reply: ChatReply; event: ChatEventFacts }> {
+): Promise<{
+  reply: ChatReply;
+  event: ChatEventFacts;
+  kept: KeptOutcome | null;
+}> {
   const tooLong = messageLength(text) > MAX_MESSAGE;
   const expanded = expandShortForms(text);
 
@@ -947,6 +1024,7 @@ export async function answerMessage(
         outcome: 'refused',
         contentKey: null,
       },
+      kept: null,
     };
   }
 
@@ -964,7 +1042,9 @@ export async function answerMessage(
     ? await answerUnderstood(message as RoutedMessage, understood.confident)
     : await serviceDown(message);
 
-  return { reply, event: eventFacts(message, reply) };
+  const event = eventFacts(message, reply);
+
+  return { reply, event, kept: keptOutcome(message, event) };
 }
 
 // The model understood it, so it has a topic
@@ -1002,9 +1082,22 @@ function eventFacts(message: Message, reply: ChatReply): ChatEventFacts {
       ? MISSED[missed]
       : fixed
         ? 'small_talk'
-        : declined || topic === 'out_of_scope'
+        : // A taught row can answer what the model called out of scope (Batch 19c)
+          declined || (topic === 'out_of_scope' && reply.answers.length === 0)
           ? 'declined'
           : 'answered',
     contentKey: reply.answers[0]?.key ?? null,
   };
+}
+
+function keptOutcome(
+  { declined }: Message,
+  { outcome }: ChatEventFacts,
+): KeptOutcome | null {
+  if (outcome === 'small_talk' || outcome === 'refused') {
+    return null;
+  }
+
+  // The event counts both as declined; the log tells a personal question apart
+  return declined ? 'personal' : outcome;
 }

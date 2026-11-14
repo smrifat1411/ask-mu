@@ -88,7 +88,7 @@ async function loadCounts(profile: Profile) {
           client
             .from('chat_unanswered')
             .select('id', { count: 'exact', head: true })
-            .is('assigned_topic', null),
+            .eq('status', 'open'),
         )
       : 0,
     isAdmin(profile)

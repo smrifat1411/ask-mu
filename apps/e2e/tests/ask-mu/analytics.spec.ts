@@ -221,7 +221,12 @@ test.describe('Analytics', () => {
     // One audited action by this admin: closing a report
     const { data: report } = await service
       .from('chat_reports')
-      .insert({ message: `${TAG} q`, answer: `${TAG} a`, content_key: 'x' })
+      .insert({
+        message: `${TAG} q`,
+        answer: `${TAG} a`,
+        content_key: 'x',
+        reason: 'wrong',
+      })
       .select('id')
       .single();
     const { error } = await client.rpc('ask_mu_set_report_status', {

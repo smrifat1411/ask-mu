@@ -98,11 +98,14 @@ export function KnowledgeForm({
   filesUrl,
   sources,
   userId,
+  startMode = 'pdf',
 }: {
   auto: boolean;
   filesUrl: string;
   sources: Source[];
   userId: string;
+  // Questions' "None fits: write a new answer" opens on Text (Batch 19c)
+  startMode?: Mode;
 }) {
   const t = useTranslations('askMu.addKnowledge');
   const tAll = useTranslations('askMu');
@@ -111,7 +114,7 @@ export function KnowledgeForm({
   const client = useSupabase();
   const id = useId();
 
-  const [mode, setMode] = useState<Mode>('pdf');
+  const [mode, setMode] = useState<Mode>(startMode);
   // A new version of this source, or null for a new one
   const [replacing, setReplacing] = useState<Source | null>(null);
   const [reading, setReading] = useState<string | null>(null);

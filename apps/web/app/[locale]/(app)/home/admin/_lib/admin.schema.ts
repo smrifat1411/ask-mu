@@ -26,47 +26,6 @@ export const SetPasswordSchema = z.object({
   accountId: z.uuid(),
 });
 
-// The 32 topics of the AI spec, the same list as the database check
-export const TOPICS = [
-  'routine_today',
-  'next_class',
-  'class_room',
-  'teacher_schedule',
-  'free_room',
-  'exam_date',
-  'exam_seat',
-  'academic_calendar',
-  'next_bus',
-  'live_bus',
-  'bus_route',
-  'latest_notice',
-  'notice_search',
-  'programmes',
-  'eligibility',
-  'fees',
-  'scholarship',
-  'admission_steps',
-  'admission_deadline',
-  'certificate',
-  'transcript',
-  'one_stop',
-  'library',
-  'career',
-  'about_university',
-  'clubs',
-  'find_teacher',
-  'find_office',
-  'greeting',
-  'thanks',
-  'bot_identity',
-  'out_of_scope',
-] as const;
-
-export const AssignTopicSchema = z.object({
-  id: z.uuid(),
-  topic: z.enum(TOPICS).nullable(),
-});
-
 export const REPORT_STATUSES = ['open', 'fixed', 'dismissed'] as const;
 
 export const ReportStatusSchema = z.object({
@@ -85,8 +44,23 @@ export const AdminParamsSchema = z.object({
     .catch(undefined),
   page: z.coerce.number().int().min(1).max(10000).catch(1),
   before: z.coerce.number().int().min(1).optional().catch(undefined),
-  show: z.enum(['open', 'all']).catch('open'),
+  tab: z.enum(['todo', 'log', 'taught']).catch('todo'),
 });
+
+// Where a taught question comes from (Batch 19c); the database reads it from there
+export const TEACH_SOURCES = ['unanswered', 'report', 'log'] as const;
+
+export const QuestionSourceSchema = z.object({
+  source: z.enum(TEACH_SOURCES),
+  // A uuid, or the log's number
+  id: z.string().regex(/^[\da-f-]{1,36}$/),
+});
+
+export const TeachSchema = QuestionSourceSchema.extend({
+  contentKey: z.string().min(1).max(200),
+});
+
+export const IdSchema = z.object({ id: z.uuid() });
 
 export const AUDIT_AREAS = [
   'answers',

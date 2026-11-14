@@ -37,6 +37,11 @@ export function levelFirst<Row extends { key: string }>(
   return twin ? [twin, ...rows.filter((row) => row !== twin)] : rows;
 }
 
+// Both name a graduate level, or neither does (a taught question and a new one, Batch 19c)
+export function sameLevel(a: string, b: string) {
+  return GRADUATE.test(a) === GRADUATE.test(b);
+}
+
 // A person's own result, which only IT's official way with login may ever show (Batches
 // 17 and 20). ponytail: "current cgpa requirement" reads as one too; narrow it when a miss shows it.
 const OWN_RESULT =

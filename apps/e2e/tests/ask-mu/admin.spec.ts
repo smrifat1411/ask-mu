@@ -194,7 +194,7 @@ test.describe('Review queue and admin pages', () => {
       .toBe('official');
   });
 
-  test('admin sees sources and sorts unanswered questions', async ({
+  test('admin sees sources and dismisses a question that is not a university one', async ({
     browser,
   }) => {
     const { data: question } = await admin
@@ -213,23 +213,32 @@ test.describe('Review queue and admin pages', () => {
     ).toBeVisible();
 
     await boss.page.goto('/home/admin/questions');
-    await boss.page
-      .getByTestId('unanswered-row')
-      .filter({ hasText: `${TAG} hostel fee koto` })
-      .getByTestId('unanswered-topic')
-      .selectOption('fees');
+
+    const item = boss.page
+      .getByTestId('todo-unanswered')
+      .filter({ hasText: `${TAG} hostel fee koto` });
+
+    await item.getByTestId('questions-teach').click();
+
+    const sheet = boss.page.getByTestId('teach-sheet');
+
+    await expect(sheet.getByTestId('teach-question')).toHaveText(
+      `“${TAG} hostel fee koto”`,
+    );
+    await sheet.getByTestId('teach-dismiss').click();
+    await expect(item).toHaveCount(0);
 
     await expect
       .poll(async () => {
         const { data } = await admin
           .from('chat_unanswered')
-          .select('assigned_topic')
+          .select('assigned_topic, status')
           .eq('id', question!.id)
           .single();
 
-        return data?.assigned_topic;
+        return data;
       })
-      .toBe('fees');
+      .toEqual({ assigned_topic: 'out_of_scope', status: 'dismissed' });
   });
 
   test('admin adds a user and gives them a new password', async ({

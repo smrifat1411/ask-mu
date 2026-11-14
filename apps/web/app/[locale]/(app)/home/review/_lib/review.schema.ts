@@ -49,6 +49,8 @@ export const ReviewParamsSchema = z.object({
   state: z.enum(REVIEW_STATES).catch('draft'),
   kind: z.enum(REVIEW_KINDS).catch('all'),
   page: z.coerce.number().int().min(1).max(10000).catch(1),
+  // One row, whatever its state, from Questions' "Open the answer" (Batch 19c)
+  key: z.string().min(1).max(200).optional().catch(undefined),
 });
 
 export type ReviewParams = z.output<typeof ReviewParamsSchema>;

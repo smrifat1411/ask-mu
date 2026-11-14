@@ -5,13 +5,15 @@ import { useEffect, useState } from 'react';
 import {
   Bell,
   Building2,
+  Check,
   ChevronRight,
   ExternalLink,
   FileText,
-  Flag,
   GraduationCap,
   Search,
   Settings,
+  ThumbsDown,
+  ThumbsUp,
   TriangleAlert,
 } from 'lucide-react';
 import { useAction } from 'next-safe-action/hooks';
@@ -24,6 +26,8 @@ import pathsConfig from '~/config/paths.config';
 
 import { LinkedText } from '../../_components/linked-text';
 import { Seal } from '../../_components/seal';
+import { Sheet } from '../../_components/sheet';
+import { BUTTON_PRIMARY, HINT, TEXTAREA } from '../../_components/ui';
 import { Language } from '../_lib/chat.schema';
 import {
   ChatAnswer,
@@ -33,7 +37,10 @@ import {
   LANGUAGE_TAGS,
   REPLIES,
 } from '../_lib/replies';
-import { reportAnswerAction } from '../_lib/server/server-actions';
+import {
+  helpfulAction,
+  reportAnswerAction,
+} from '../_lib/server/server-actions';
 
 const CARD =
   'border-line bg-surface-raised shadow-elev-1 overflow-hidden rounded-[14px] border';
@@ -743,13 +750,25 @@ function AnswerCard({
           {answer.reviewed}
         </span>
 
-        <ReportButton answer={answer} language={language} question={question} />
+        <Helpful answer={answer} language={language} question={question} />
       </div>
     </article>
   );
 }
 
-function ReportButton({
+const VOTE =
+  'text-ink-muted hover:bg-brand-soft hover:text-brand grid size-10 place-items-center rounded-full transition-transform duration-[120ms] active:scale-90 disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100';
+
+const CHOICE =
+  'border-line has-checked:border-brand has-checked:bg-brand-soft flex min-h-12 cursor-pointer items-center gap-3 rounded-[8px] border px-3.5 text-[15px] leading-5 font-medium';
+
+const REASONS = ['missed', 'wrong'] as const;
+
+/**
+ * Helpful? under an answer (Batch 19c). 👍 is only counted. 👎 asks what went wrong, and
+ * the question is kept, masked, for the admin's To do.
+ */
+function Helpful({
   answer,
   language,
   question,
@@ -759,41 +778,145 @@ function ReportButton({
   question: string;
 }) {
   const labels = REPLIES[language];
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<(typeof REASONS)[number]>('missed');
+  const up = useAction(helpfulAction);
+  const down = useAction(reportAnswerAction, {
+    onSuccess: ({ data }) => setOpen(!data?.saved),
+  });
 
-  const { execute, isPending, result, hasErrored } =
-    useAction(reportAnswerAction);
-
-  if (result.data?.saved) {
-    return (
-      <span
-        className={
-          'text-ink-muted inline-flex min-h-9 items-center text-[13px] leading-[18px] font-semibold'
-        }
-        role={'status'}
-      >
-        {labels.reported}
-      </span>
-    );
-  }
-
-  const failed = hasErrored || result.data?.saved === false;
+  const thanked = up.result.data?.saved;
+  const sent = down.result.data?.saved;
+  const failed = [up, down].some(
+    (vote) => vote.hasErrored || vote.result.data?.saved === false,
+  );
 
   return (
-    <button
-      className={cn(LINK, 'text-stamp-ink disabled:opacity-50')}
-      data-test={'chat-report'}
-      disabled={isPending}
-      onClick={() =>
-        execute({
-          message: question,
-          answer: answer.text,
-          contentKey: answer.key,
-        })
-      }
-      type={'button'}
-    >
-      <Flag {...ICON} className={'size-4'} />
-      {failed ? labels.reportFailed : labels.wrong}
-    </button>
+    <>
+      {thanked || sent ? (
+        <span
+          className={
+            'text-ink-muted ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] leading-[18px] font-semibold'
+          }
+          data-test={'chat-helpful-done'}
+          role={'status'}
+        >
+          {thanked ? <Check {...ICON} className={'size-4'} /> : null}
+          {thanked ? labels.thanksVote : labels.sentVote}
+        </span>
+      ) : (
+        <span
+          className={
+            'text-ink-muted ml-auto inline-flex items-center gap-0.5 text-[13px] leading-[18px] font-semibold'
+          }
+          data-test={'chat-helpful'}
+        >
+          <span className={'mr-1'}>
+            {failed ? labels.reportFailed : labels.helpful}
+          </span>
+
+          <button
+            aria-label={labels.helpfulYes}
+            className={VOTE}
+            data-test={'chat-helpful-yes'}
+            disabled={up.isPending}
+            onClick={() => up.execute({ contentKey: answer.key })}
+            type={'button'}
+          >
+            <ThumbsUp {...ICON} className={'size-5'} />
+          </button>
+
+          <button
+            aria-label={labels.helpfulNo}
+            className={VOTE}
+            data-test={'chat-helpful-no'}
+            onClick={() => {
+              setReason('missed');
+              setOpen(true);
+            }}
+            type={'button'}
+          >
+            <ThumbsDown {...ICON} className={'size-5'} />
+          </button>
+        </span>
+      )}
+
+      <Sheet
+        closeLabel={labels.close}
+        data-test={'chat-not-helpful'}
+        onClose={() => setOpen(false)}
+        open={open}
+        title={labels.nhTitle}
+      >
+        <form
+          className={'flex flex-col gap-3'}
+          lang={LANGUAGE_TAGS[language]}
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            const note = new FormData(event.currentTarget).get('note');
+
+            down.execute({
+              message: question,
+              answer: answer.text,
+              contentKey: answer.key,
+              reason,
+              note: typeof note === 'string' && note.trim() ? note : undefined,
+            });
+          }}
+        >
+          <p className={HINT}>{labels.nhText}</p>
+
+          <div
+            aria-label={labels.nhTitle}
+            className={'flex flex-col gap-2'}
+            role={'radiogroup'}
+          >
+            {REASONS.map((item) => (
+              <label className={CHOICE} key={item}>
+                <input
+                  checked={reason === item}
+                  className={'accent-brand m-0 size-[18px]'}
+                  data-test={`chat-not-helpful-${item}`}
+                  name={'reason'}
+                  onChange={() => setReason(item)}
+                  type={'radio'}
+                />
+                <span>
+                  {item === 'missed' ? labels.nhMissed : labels.nhWrong}
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <textarea
+            aria-label={labels.nhNote}
+            className={TEXTAREA}
+            data-test={'chat-not-helpful-note'}
+            maxLength={500}
+            name={'note'}
+            placeholder={labels.nhNote}
+          />
+
+          {failed ? (
+            <p
+              className={'text-stamp-ink text-sm leading-[22px]'}
+              role={'alert'}
+            >
+              {labels.reportFailed}
+            </p>
+          ) : null}
+
+          <button
+            className={BUTTON_PRIMARY}
+            data-test={'chat-not-helpful-send'}
+            disabled={down.isPending}
+            type={'submit'}
+          >
+            {labels.nhSend}
+          </button>
+        </form>
+      </Sheet>
+    </>
   );
 }
