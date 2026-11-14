@@ -7,8 +7,8 @@
 | Task | Assign one of 32 topics to a message of up to 500 characters |
 | Output | Topic, confidence, and whether confidence reaches the threshold |
 | Method | The average of two models: a fine-tuned MuRIL network and TF-IDF over character n-grams (2 to 5) with Logistic Regression, C=100 |
-| Network | `google/muril-base-cased`, embedding table frozen, 6 epochs, lr 1e-4, batch 32, served as one int8 ONNX file of 239 MB |
-| Threshold | 0.567, measured on the average of the int8 file and a TF-IDF fitted on the train split |
+| Network | `google/muril-base-cased`, embedding table frozen, 6 epochs, lr 1e-4, batch 32, served as one ONNX file of 495 MB: the word table int8, the products float (since 2026-11-15, below) |
+| Threshold | 0.506, measured on the average of the served file and a TF-IDF fitted on the train split |
 | Training data | [Synthetic questions](question-dataset.md) |
 | Settings and versions | `generated/topics/meta.json` and `generated/run.json`: code, dataset hash, seed, library versions |
 | Fallback | Below the threshold, chat says it is unsure and gives the office contact (FR-CHT-05) |
@@ -61,6 +61,7 @@ Two topics added (`about_university`, `clubs`), "is the university open tomorrow
 |---|---|---|---|---|---|---|---|---|
 | Before (table above) | 91.7% | 92.7% | 94.2% | 87.2% | 83.3% | 95.0% | 97.3% | 0.567 |
 | After | 92.3% | 91.9% | 96.0% | 89.2% | 88.1% | 95.0% | 97.3% | 0.51 |
+| Float products (2026-11-15), same weights | 92.5% | 92.2% | 96.0% | 89.2% | 88.5% | 95.1% | 96.4% | 0.506 |
 
 The fixed stand-in set is the fair comparison: overall 94.4% to 93.9% (Banglish 90.8% to 89.4%, one question), answered 79.6% to 85.4%, of which correct 99.2% to 95.0%, out of scope declined 20 to 19 of 20. The lower threshold answers more and is right less often, at the 95% it is set for. The 7 wrong answers are near the threshold between class topics; none involves a new topic. A message holding a student ID now scores about 0.51 for `exam_seat`, on the line.
 
@@ -112,3 +113,7 @@ uv run generate.py && uv run train.py
 uv run --group train finetune.py --base google/muril-base-cased \
   --freeze-embeddings --lr 1e-4 --epochs 6 --ship
 ```
+
+## Float products (2026-11-15, counts toward no target)
+
+The int8 file read differently on the VPS: "urgent hole?" was out of scope on the Mac and thanks live. ONNX Runtime rounds an int8 product's activations per row on the Mac's ARM (KleidiAI) and per tensor on x86; with KleidiAI turned off, the Mac gave the server's answer. So the products are now float on the same stored weights (`export.py --float-matmuls`; the full-size network was not kept), and the word table stays int8. The Mac and the server give the same 186 of 186 topics with no difference in the numbers. The threshold, chosen again as `finetune.py --ship` chooses it, is 0.506 (row above). On the stand-in set 155 of 165 topics are right (156 for the old file on the Mac, 152 on the server). Cost on the VPS, 1 CPU: 86 ms a question against 54, and 1.35 GB at rest against 0.98.

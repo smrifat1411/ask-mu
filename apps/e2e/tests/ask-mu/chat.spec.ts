@@ -589,22 +589,24 @@ test.describe('Ask MU chat', () => {
   test('a row as close as the answer is offered closed under it, and a far one is not', async ({
     page,
   }) => {
+    // Scores 0.92 against 0.96 for the answer: inside the 0.05 margin. A graduate row is
+    // 0.052 away at full precision, so it only passed on the Mac's old int8 rounding
     const close = {
       ...FEES,
       key: `${TAG}-fees-close`,
-      title_en: 'Graduate tuition fees',
-      title_bn: 'স্নাতকোত্তর টিউশন ফি',
+      title_en: 'Tuition fees',
+      title_bn: 'টিউশন ফি',
       body_en:
-        'Graduate tuition fees at Metropolitan University.\nTuition fee per credit: Tk 4,750\nAdmission fee: Tk 15,500',
+        'Tuition fees at Metropolitan University.\nTuition fee per credit: Tk 4,750\nAdmission fee: Tk 15,500',
       body_bn:
-        'মেট্রোপলিটন ইউনিভার্সিটির স্নাতকোত্তর টিউশন ফি।\nপ্রতি ক্রেডিটের টিউশন ফি: ৪,৭৫০ টাকা\nভর্তি ফি: ১৫,৫০০ টাকা',
+        'মেট্রোপলিটন ইউনিভার্সিটির টিউশন ফি।\nপ্রতি ক্রেডিটের টিউশন ফি: ৪,৭৫০ টাকা\nভর্তি ফি: ১৫,৫০০ টাকা',
       contact: null,
     };
 
     const far = {
       ...close,
       key: `${TAG}-fees-far`,
-      // Scores 0.81 against 0.95 for the answer: above the threshold, outside the margin
+      // Scores 0.85 against 0.96 for the answer: above the threshold, outside the margin
       title_en: 'How to pay fees',
       title_bn: 'ফি দেওয়ার নিয়ম',
       body_en:

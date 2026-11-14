@@ -24,6 +24,7 @@ from spelling import Speller
 from text import MAX_TOKENS, is_bangla, normalize, notice_text, passage_text, query_text
 
 GENERATED = Path(__file__).parent / "generated"
+# NOTE: the name is older than float products; only the word tables are int8 (export.py)
 NETWORK_FILE = "model.int8.onnx"
 VOCABULARY = "vocabulary.json"
 FALLBACK_CATEGORY = "general"

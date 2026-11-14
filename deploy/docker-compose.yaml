@@ -127,7 +127,9 @@ services:
     image: askmu-models
     restart: unless-stopped
     logging: *logging
-    mem_limit: 1g
+    # Float products (services/models/export.py) need about 1.35 GB at rest on the VPS,
+    # measured in a throwaway container from the image; int8 needed 0.98 GB
+    mem_limit: 2g
     # Four CPUs on the VPS. On it, 2 gave a chat p95 of 550 ms at 100 users, and 3 did
     # no better than 2 at 200, where the whole server was the limit.
     cpus: 2

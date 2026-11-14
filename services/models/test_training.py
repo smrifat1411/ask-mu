@@ -710,5 +710,47 @@ class TryPageTests(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(find_spec("torch"), "needs: uv run --group train")
+class FloatProductTests(unittest.TestCase):
+    """Int8 products round activations differently per CPU; float ones do not."""
+
+    def test_an_int8_product_becomes_float_on_its_stored_weights(self):
+        import onnx
+        import onnxruntime
+        from onnx import TensorProto, helper, numpy_helper
+        from onnxruntime.quantization import QuantType, quantize_dynamic
+
+        from export import float_matmuls
+
+        rng = np.random.default_rng(0)
+        weights = rng.normal(size=(8, 4)).astype(np.float32)
+        graph = helper.make_graph(
+            [helper.make_node("MatMul", ["x", "w"], ["y"])],
+            "product",
+            [helper.make_tensor_value_info("x", TensorProto.FLOAT, [None, 8])],
+            [helper.make_tensor_value_info("y", TensorProto.FLOAT, [None, 4])],
+            [numpy_helper.from_array(weights, "w")],
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            full, small = Path(folder, "full.onnx"), Path(folder, "small.onnx")
+            opset = [helper.make_opsetid("", 17)]  # as export.py writes
+            onnx.save(helper.make_model(graph, opset_imports=opset, ir_version=8), full)
+            quantize_dynamic(full, small, weight_type=QuantType.QInt8, per_channel=True)
+            float_matmuls(small)
+            model = onnx.load(small)
+            self.assertEqual([node.op_type for node in model.graph.node], ["MatMul"])
+            stored = numpy_helper.to_array(model.graph.initializer[0])
+            np.testing.assert_allclose(
+                stored, weights, atol=np.abs(weights).max() / 127
+            )
+            x = rng.normal(size=(3, 8)).astype(np.float32)
+            session = onnxruntime.InferenceSession(
+                small, providers=["CPUExecutionProvider"]
+            )
+            np.testing.assert_allclose(
+                session.run(None, {"x": x})[0], x @ stored, rtol=1e-5
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,7 @@
 | Output | 384 numbers, scaled to length 1, so a dot product is a cosine |
 | Method | `intfloat/multilingual-e5-small`, contrastive fine-tuning, 3 epochs, batch 32, lr 3e-5 |
 | Training data | 56 public pages and 3,953 synthetic questions. Each batch uses the other questions' pages as wrong answers, and a page that also answers the question is hidden |
-| Served file | One int8 ONNX file, 118 MB, with per-channel scales. The notice model reads the same file |
+| Served file | One ONNX file, 182 MB: the word table int8 with per-channel scales, the products float (since 2026-11-15: int8 products read differently on the server's x86, question-model card). Best row the same as the full-size model's for 97.3% of 186 questions, against 91.4% for the old file on the Mac and 73.7% on the server. The notice model reads the same file |
 | Search | The better of a row's English and Bangla vectors, filtered by the topic from `/understand` |
 | Chat threshold | 0.60 on the best score, to be measured again on real questions. Below it, the chat says it is unsure |
 | Settings | `train_knowledge.py`, `measure_content.py`. Results in `generated/knowledge-report.json` and `generated/content-report.json` |

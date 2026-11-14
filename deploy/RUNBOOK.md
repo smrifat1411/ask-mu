@@ -141,7 +141,14 @@ If the embedder changed (`embedder/model.int8.onnx`), the stored content vectors
 docker compose run --rm website python content.py --reembed
 ```
 
-A rollback to an older embedder needs the same command after it.
+A rollback to an older embedder needs the same command after it. Taught questions (Questions, Taught) keep the old embedder's vectors: remove each and teach it again. There were none when the embedder last changed (2026-11-15).
+
+Measure a model change on the VPS too, not only on the Mac. On the Mac's ARM, ONNX Runtime rounds int8 products in a way the server's x86 does not, so the same int8 file read differently on the two (`step-18-owner-asks.md`, "Float models"). Probe in a throwaway container from the image, never in the live one (Memory, below):
+
+```bash
+docker run --rm --network none --memory 2g --cpus 1 -w /app -v /var/tmp/probe:/probe \
+  --entrypoint /app/.venv/bin/python askmu-models:latest /probe/probe.py
+```
 
 ## Backups
 
