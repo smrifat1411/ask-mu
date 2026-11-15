@@ -311,6 +311,28 @@ class Website(DatabaseTest):
         self.assertEqual(self.notice_count("CSE Routine Summer 2026"), 1)
         self.assertEqual(self.notice_count(), 1)
 
+    def test_a_backfill_reads_past_a_page_of_known_notices(self):
+        # Routines posted before Batch 20 sit behind notices already stored
+        site = self.site(TITLE)
+        self.assertTrue(self.run_site(site))
+        routine = f"{SITE}/class_routine/collector-test"
+        site.pages.update(
+            {f"{LIST}?page=2": link(routine), routine: detail("EEE Routine")}
+        )
+
+        site.requests.clear()
+        self.assertTrue(self.run_site(site))
+        self.assertEqual(site.requests, [f"{LIST}?page=1"])
+        self.assertEqual(self.notice_count("EEE Routine"), 0)
+
+        site.requests.clear()
+        self.assertTrue(website.run_once(self.conn, site, delay=0, backfill=True))
+        self.assertEqual(self.notice_count("EEE Routine"), 1)
+        self.assertEqual(
+            site.requests,
+            [f"{LIST}?page=1", f"{LIST}?page=2", routine, f"{LIST}?page=3"],
+        )
+
     def test_other_announcement_kinds_do_not_stop_the_search(self):
         # An event invitation is not collected, and a page of only those keeps the
         # search going to the notices behind it.

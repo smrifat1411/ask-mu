@@ -3,10 +3,13 @@
     uv run website.py                 one run
     uv run website.py --every 900     every 15 minutes, until stopped
     uv run website.py --from-dir DIR  load pages saved earlier, with no network
+    uv run website.py --backfill      one run through every listing page
 
 Public pages only, one request every 2 seconds. Safe to repeat: a page already stored
 is never fetched again. DIR is a folder of saved pages with an index.jsonl, used after
-a database reset to restore the notices.
+a database reset to restore the notices. --backfill does not stop at a page of known
+notices, for when a new kind is collected (class routines, Batch 20) whose older pages
+sit behind notices already stored.
 
 NOTE: a notice edited on the site after collection is not picked up, because known
 pages are skipped. The daily page check (T4.5) is the place for that.
@@ -44,6 +47,8 @@ DELAY_SECONDS = 2
 MAX_PAGE_BYTES = 5_000_000
 # Ten listing pages hold about 100 items, far more than a few days of notices
 MAX_LIST_PAGES = 10
+# The listing had 61 pages in November 2026; the run ends at the first empty page
+BACKFILL_PAGES = 200
 
 LINK_RE = re.compile(r'href="(https://metrouni\.edu\.bd/sites/announcement/[^"]+)"')
 # Notices, exam schedules and class routines; class routines are public and are the one
@@ -115,10 +120,11 @@ def unseen(conn, source_id, urls):
     return [url for url in urls if url not in known]
 
 
-def collect(conn, source_id, get=fetch, delay=DELAY_SECONDS) -> Counter:
+def collect(conn, source_id, get=fetch, delay=DELAY_SECONDS, backfill=False) -> Counter:
     counts = Counter()
     unreadable = []
-    for number in range(1, MAX_LIST_PAGES + 1):
+    pages = BACKFILL_PAGES if backfill else MAX_LIST_PAGES
+    for number in range(1, pages + 1):
         links = LINK_RE.findall(get(f"{LIST_URL}?page={number}"))
         # A page with no links at all is a redesign, not a quiet day. Ending the run
         # as a success here would hide that every new notice is being missed.
@@ -135,7 +141,7 @@ def collect(conn, source_id, get=fetch, delay=DELAY_SECONDS) -> Counter:
         new = unseen(conn, source_id, urls)
         # Newest first, so a page of known notices means the rest are known too.
         # A page of only other announcement kinds says nothing, so the search goes on.
-        if urls and not new:
+        if urls and not new and not backfill:
             break
 
         for url in new:
@@ -164,10 +170,10 @@ def source_id(conn):
     return row[0]
 
 
-def run_once(conn, get=fetch, delay=DELAY_SECONDS) -> bool:
+def run_once(conn, get=fetch, delay=DELAY_SECONDS, backfill=False) -> bool:
     source = source_id(conn)
     try:
-        counts = collect(conn, source, get, delay)
+        counts = collect(conn, source, get, delay, backfill)
     except Exception as error:
         mark_failure(conn, [source], error)
         print(f"website failed: {error}", file=sys.stderr)
@@ -207,6 +213,9 @@ def main():
     parser.add_argument(
         "--reclassify", action="store_true", help="read saved notices with the model"
     )
+    parser.add_argument(
+        "--backfill", action="store_true", help="read every listing page once"
+    )
     args = parser.parse_args()
 
     if args.reclassify:
@@ -223,7 +232,7 @@ def main():
         ok = False
         try:
             with connect() as conn:
-                ok = run_once(conn)
+                ok = run_once(conn, backfill=args.backfill)
         except psycopg.Error as error:
             print(f"website failed: {error}", file=sys.stderr)
         if not args.every:
