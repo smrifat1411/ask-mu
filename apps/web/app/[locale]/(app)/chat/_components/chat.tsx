@@ -21,8 +21,8 @@ import pathsConfig from '~/config/paths.config';
 
 import { AppBar } from '../../_components/app-bar';
 import { LanguageSwitch } from '../../_components/language-switch';
-import { MAX_MESSAGE, messageLength } from '../_lib/message';
 import { linesOf, shownPositions } from '../_lib/lines';
+import { MAX_MESSAGE, messageLength } from '../_lib/message';
 import {
   ChatAnswer,
   ChatReply,
