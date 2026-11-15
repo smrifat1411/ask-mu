@@ -107,7 +107,7 @@ test.describe('Analytics', () => {
 
     await guest.goto('/chat');
     await ask(guest, 'hello');
-    await ask(guest, 'ajker routine dao');
+    await ask(guest, 'class room koi');
 
     // Written after the reply, so it lands a moment later
     await expect(async () => {
@@ -138,7 +138,7 @@ test.describe('Analytics', () => {
     await page.getByTestId('tab-analytics-7').click();
     await expect(page.getByTestId('analytics-questions')).toBeVisible();
     await expect(page.getByTestId('analytics-misses')).toContainText(
-      "Today's routine",
+      'Class room',
     );
 
     // A bar reads out its day when pointed at; the latest is read first

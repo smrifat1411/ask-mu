@@ -1083,11 +1083,35 @@ test.describe('Ask MU chat', () => {
     );
   });
 
-  test('routine, room and exam are not available yet', async ({ page }) => {
+  test('a routine question shows the newest class routines', async ({
+    page,
+  }) => {
     await openChat(page);
 
-    const marker = `${TAG}routine`;
-    const reply = await ask(page, `ajker routine dao ${marker}`);
+    const reply = await ask(page, 'ajker routine dao');
+
+    await expect(reply.getByTestId('chat-text')).toHaveText(
+      'Shobcheye notun class routine gulo. PDF dekhte ekta khulun:',
+    );
+    await expect(reply.getByTestId('chat-notice')).toHaveCount(3);
+    await expect(reply.getByTestId('chat-notice').first()).toContainText(
+      /routine/i,
+    );
+    await expect(
+      reply.getByRole('link', { name: 'Shob routine' }),
+    ).toHaveAttribute('href', '/notices?q=routine');
+
+    // The network files this under exam_date; the word and the department still lead
+    const cse = await ask(page, 'CSE routine');
+
+    await expect(cse.getByTestId('chat-notice').first()).toContainText(/CSE/);
+  });
+
+  test('room and exam are not available yet', async ({ page }) => {
+    await openChat(page);
+
+    const marker = `${TAG}room`;
+    const reply = await ask(page, `class room koi ${marker}`);
 
     await expect(reply).toContainText('ekhono amar kache nai');
     await expect(reply.getByRole('link', { name: 'Notice' })).toHaveAttribute(
@@ -1096,6 +1120,11 @@ test.describe('Ask MU chat', () => {
     );
 
     await expect.poll(() => unanswered(marker)).toHaveLength(1);
+
+    // An exam routine is an exam question, not a class routine
+    const exam = await ask(page, 'exam routine dao');
+
+    await expect(exam).toContainText('ekhono amar kache nai');
   });
 
   test('a bus question says what is missing and shows the transport office', async ({

@@ -84,6 +84,33 @@ const NOT_YET_TOPICS = [
 
 const BUS_TOPICS = ['next_bus', 'live_bus', 'bus_route'];
 
+// Routine questions get the newest class routines the website collector keeps (Batch 20).
+// The topic network files "CSE routine" under exam_date, so the word counts as much as the
+// topic; a message about an exam keeps the not-yet reply.
+const ROUTINE_TOPICS = ['routine_today', 'next_class'];
+const ROUTINE_WORDS = /\b(?:routines?|rutin)\b|রুটিন/iu;
+const EXAM_WORDS =
+  /\b(?:exams?|final|mid|midterm|seat|porikkha|poriksha)\b|পরীক্ষা/iu;
+
+// Enough to hold every department's latest routine; older ones are a term or more behind
+const ROUTINES_READ = 50;
+
+// ask_mu_department_names' offices as the notice model's departments.
+// NOTE: a hand copy of the SQL list; a renamed office only loses the department filter
+const DEPARTMENT_CODES: Record<
+  string,
+  Database['public']['Enums']['ask_mu_department']
+> = {
+  'Department of Computer Science & Engineering': 'cse',
+  'Department of Electrical & Electronic Engineering': 'eee',
+  'Department of Software Engineering': 'swe',
+  'Department of Data Science': 'ds',
+  'Department of Business Administration': 'bba',
+  'Department of Economics': 'eco',
+  'Department of English': 'eng',
+  'Department of Law & Justice': 'law',
+};
+
 // Bus notices, by their titles. "bus" alone, because "business" holds it; বাস alone,
 // because বাসা is a home and বিশ্বাস is trust.
 const BUS_WORDS =
@@ -726,6 +753,47 @@ async function findNotices({ text, language, topic }: RoutedMessage) {
   };
 }
 
+/**
+ * The newest class routines, those of the department the message names first. A card
+ * opens the notice, which holds the PDF. Null when none are collected.
+ */
+async function findRoutines(message: RoutedMessage): Promise<ChatReply | null> {
+  const [{ data, error }, offices] = await Promise.all([
+    getSupabaseServerClient()
+      .from('notices')
+      .select('id, title, published_at, trust, department')
+      .like('original_url', '%/class_routine/%')
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('id')
+      .limit(ROUTINES_READ)
+      .abortSignal(databaseTimeout()),
+    departmentsIn(message.text),
+  ]);
+
+  if (error) {
+    throw new Error(`Routine lookup failed: ${error.code}`);
+  }
+
+  if (data.length === 0) {
+    return null;
+  }
+
+  const code = offices[0] ? DEPARTMENT_CODES[offices[0]] : undefined;
+  const theirs = data.filter((notice) => notice.department === code);
+  const labels = REPLIES[message.language];
+
+  return {
+    ...emptyReply(message.language, labels.routines),
+    notices: noticeCards(theirs.length > 0 ? theirs : data, message.language),
+    links: [
+      {
+        href: `${pathsConfig.app.notices}?q=routine`,
+        label: labels.allRoutines,
+      },
+    ],
+  };
+}
+
 function noticeCards(notices: NoticeRow[], language: Language) {
   return notices.slice(0, NOTICES_SHOWN).map((notice) => ({
     id: notice.id,
@@ -1015,6 +1083,15 @@ async function route(message: RoutedMessage, confident: boolean) {
 
     if (rows[0] && rows[0].score >= SEARCH_THRESHOLD) {
       return answerBest(message, rows);
+    }
+
+    const asksRoutine =
+      (ROUTINE_TOPICS.includes(topic) || ROUTINE_WORDS.test(message.reading)) &&
+      !EXAM_WORDS.test(message.reading);
+    const routines = asksRoutine ? await findRoutines(message) : null;
+
+    if (routines) {
+      return routines;
     }
 
     const on = await followOn(message);
