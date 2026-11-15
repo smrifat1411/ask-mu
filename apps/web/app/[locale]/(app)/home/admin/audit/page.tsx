@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import Form from 'next/form';
 import { notFound } from 'next/navigation';
 
@@ -6,6 +8,7 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { Link, getPathname } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
+import { Skeleton } from '@kit/ui/skeleton';
 import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
@@ -25,10 +28,13 @@ import {
   INPUT,
   LINK,
   LIST,
+  RowsSkeleton,
   SMALL,
+  Waiting,
 } from '../../../_components/ui';
 import {
   AUDIT_AREAS,
+  AuditParams,
   AuditParamsSchema,
   auditQuery,
 } from '../_lib/admin.schema';
@@ -75,28 +81,19 @@ async function AuditPage({
 
   const params = AuditParamsSchema.parse(await searchParams);
   const { before, who, area, from, to } = params;
-  const client = getSupabaseServerClient();
-  const [t, format, locale, entries, actors] = await Promise.all([
+  // The filters (with the people to filter by) are the frame; the entries, which they
+  // change, stream in their own <Suspense> keyed by the address
+  const [t, format, locale, actors] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
     getLocale(),
-    client.rpc('ask_mu_audit_entries', {
-      p_before: before,
-      p_limit: PAGE_SIZE,
-      p_actor: who,
-      p_area: area,
-      p_from: from,
-      p_to: to,
-    }),
-    client.rpc('ask_mu_audit_actors'),
+    getSupabaseServerClient().rpc('ask_mu_audit_actors'),
   ]);
 
-  if (entries.error || actors.error) {
-    throw entries.error ?? actors.error;
+  if (actors.error) {
+    throw actors.error;
   }
 
-  const data = entries.data;
-  const last = data.at(-1);
   const query = auditQuery(params);
   const active = [who, area, from, to].filter(Boolean).length;
 
@@ -194,6 +191,54 @@ async function AuditPage({
         </Form>
       </details>
 
+      <Suspense
+        fallback={
+          <Waiting className={'flex flex-col gap-3.5'}>
+            <Skeleton className={'h-[18px] w-32'} />
+            <RowsSkeleton />
+          </Waiting>
+        }
+        key={`${query}|${before ?? ''}`}
+      >
+        <Entries active={active} locale={locale} params={params} />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+async function Entries({
+  params,
+  active,
+  locale,
+}: {
+  params: AuditParams;
+  active: number;
+  locale: string;
+}) {
+  const { before, who, area, from, to } = params;
+  const [t, format, entries] = await Promise.all([
+    getTranslations('askMu'),
+    getFormatter(),
+    getSupabaseServerClient().rpc('ask_mu_audit_entries', {
+      p_before: before,
+      p_limit: PAGE_SIZE,
+      p_actor: who,
+      p_area: area,
+      p_from: from,
+      p_to: to,
+    }),
+  ]);
+
+  if (entries.error) {
+    throw entries.error;
+  }
+
+  const data = entries.data;
+  const last = data.at(-1);
+  const query = auditQuery(params);
+
+  return (
+    <>
       <div className={'flex items-center justify-between gap-3'}>
         <p className={HINT} data-test={'audit-count'}>
           {before ? null : t('admin.matches', { n: data[0]?.total ?? 0 })}
@@ -308,7 +353,7 @@ async function AuditPage({
           {t('admin.older')}
         </Link>
       ) : null}
-    </AppPage>
+    </>
   );
 }
 

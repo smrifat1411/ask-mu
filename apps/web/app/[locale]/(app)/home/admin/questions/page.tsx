@@ -1,11 +1,15 @@
+import { Suspense } from 'react';
+
 import Form from 'next/form';
 import { notFound } from 'next/navigation';
 
 import { ChevronRight, PencilLine } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { Link, getPathname } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
+import { Skeleton } from '@kit/ui/skeleton';
 import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
@@ -25,10 +29,12 @@ import {
   ROW,
   ROW_SUB,
   ROW_TITLE,
+  RowsSkeleton,
   SMALL,
   SearchField,
   TAGLINE,
   TabNav,
+  Waiting,
 } from '../../../_components/ui';
 import { AdminParamsSchema } from '../_lib/admin.schema';
 import { DoneButton, RemoveTaught, TeachButton } from './_components/teach';
@@ -77,6 +83,76 @@ async function QuestionsPage({
   }
 
   const { tab, q } = AdminParamsSchema.parse(await searchParams);
+  const t = await getTranslations('askMu');
+
+  // The tabs never wait (the To do number streams into its label); each tab's lists wait
+  // in their own <Suspense>, keyed by the tab
+  return (
+    <AppPage
+      backHref={pathsConfig.app.home}
+      tabs={
+        <Suspense fallback={<QuestionsTabs tab={tab} />}>
+          <CountedTabs tab={tab} />
+        </Suspense>
+      }
+      title={t('admin.questions')}
+    >
+      <Suspense
+        fallback={
+          <Waiting className={'flex flex-col gap-3.5'}>
+            <Skeleton className={'h-[22px] w-4/5'} />
+            <RowsSkeleton />
+          </Waiting>
+        }
+        key={tab}
+      >
+        <TabBody q={q} tab={tab} />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+type Tab = (typeof TABS)[number];
+
+function QuestionsTabs({ tab, todo = 0 }: { tab: Tab; todo?: number }) {
+  const t = useTranslations('askMu');
+
+  return (
+    <TabNav
+      label={t('admin.questions')}
+      tabs={TABS.map((key) => ({
+        key: `questions-${key}`,
+        href: key === 'todo' ? PATH : `${PATH}?tab=${key}`,
+        label:
+          key === 'todo' && todo > 0
+            ? t('questions.todoCount', { count: todo })
+            : t(`questions.tabs.${key}`),
+        current: key === tab,
+      }))}
+    />
+  );
+}
+
+async function CountedTabs({ tab }: { tab: Tab }) {
+  const client = getSupabaseServerClient();
+  const counts = await Promise.all(
+    (['chat_unanswered', 'chat_reports'] as const).map((table) =>
+      client
+        .from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open'),
+    ),
+  );
+
+  return (
+    <QuestionsTabs
+      tab={tab}
+      todo={counts.reduce((sum, { count }) => sum + (count ?? 0), 0)}
+    />
+  );
+}
+
+async function TabBody({ tab, q }: { tab: Tab; q: string | undefined }) {
   const client = getSupabaseServerClient();
   const [t, format, locale] = await Promise.all([
     getTranslations('askMu'),
@@ -172,24 +248,7 @@ async function QuestionsPage({
   );
 
   return (
-    <AppPage
-      backHref={pathsConfig.app.home}
-      tabs={
-        <TabNav
-          label={t('admin.questions')}
-          tabs={TABS.map((key) => ({
-            key: `questions-${key}`,
-            href: key === 'todo' ? PATH : `${PATH}?tab=${key}`,
-            label:
-              key === 'todo' && todo > 0
-                ? t('questions.todoCount', { count: todo })
-                : t(`questions.tabs.${key}`),
-            current: key === tab,
-          }))}
-        />
-      }
-      title={t('admin.questions')}
-    >
+    <>
       {tab === 'todo' ? (
         <>
           <p className={TAGLINE}>{t('questions.text')}</p>
@@ -415,7 +474,7 @@ async function QuestionsPage({
           )}
         </>
       ) : null}
-    </AppPage>
+    </>
   );
 }
 

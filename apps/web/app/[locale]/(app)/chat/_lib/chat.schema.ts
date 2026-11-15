@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-export const MAX_MESSAGE = 500; // FR-CHT-09
+export { MAX_MESSAGE, messageLength } from './message';
 
 // The model service limit on a text, and more than any row needs in any style
 const MAX_ANSWER = 4000;
@@ -40,8 +40,3 @@ export const ReportSchema = VoteSchema.extend({
   reason: z.enum(['missed', 'wrong']),
   note: z.string().trim().max(500).optional(),
 });
-
-// Counts what the model service counts: code points, so an emoji is one
-export function messageLength(text: string) {
-  return [...text.trim()].length;
-}

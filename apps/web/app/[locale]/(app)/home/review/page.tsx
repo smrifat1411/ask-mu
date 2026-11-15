@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { notFound } from 'next/navigation';
 
 import { Settings } from 'lucide-react';
@@ -5,6 +7,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { Link } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
+import { Skeleton } from '@kit/ui/skeleton';
 
 import pathsConfig from '~/config/paths.config';
 import {
@@ -26,8 +29,10 @@ import {
   ICON,
   LINK,
   LIST,
+  RowsSkeleton,
   TAGLINE,
   TabNav,
+  Waiting,
 } from '../../_components/ui';
 import { NoticeCard } from '../../notices/_components/notice-feed';
 import {
@@ -128,13 +133,16 @@ async function ReviewPage({
   // A teacher only verifies notices, so the page is that list with no tabs
   const tab = reviewsContent ? params.tab : 'notices';
 
-  const [t, format, notices, toReview, queue, auto] = await Promise.all([
+  const answers = reviewsContent && tab === 'answers';
+
+  // The tabs' counts and the automatic-approval line are the frame, so they load here; the
+  // queue, which the filters change, streams in its own <Suspense> below the filters
+  const [t, format, notices, toReview, auto] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
     verifiesNotices ? loadUnverifiedNotices() : [],
     reviewsContent ? countContentToReview(office) : 0,
-    reviewsContent && tab === 'answers' ? loadQueue(params, office) : null,
-    reviewsContent && tab === 'answers' ? loadAutoApprove() : null,
+    answers ? loadAutoApprove() : null,
   ]);
 
   const tabs =
@@ -151,10 +159,6 @@ async function ReviewPage({
         }))}
       />
     ) : null;
-
-  const pages = queue
-    ? Math.max(1, Math.ceil(queue.total / REVIEW_PAGE_SIZE))
-    : 1;
 
   return (
     <AppPage
@@ -192,7 +196,7 @@ async function ReviewPage({
         )
       ) : null}
 
-      {queue ? (
+      {answers ? (
         <>
           {auto?.is_on ? (
             <Banner
@@ -246,64 +250,96 @@ async function ReviewPage({
             label={t('review.kindLabel')}
           />
 
-          {queue.rows.length ? (
-            <>
-              <p className={HINT} data-test={'review-count'}>
-                {t('review.count', { count: queue.total })}
-              </p>
-
-              <ul className={LIST}>
-                {queue.rows.map((row) => (
-                  <ContentReviewCard
-                    key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
-                    row={row}
-                  />
-                ))}
-              </ul>
-            </>
-          ) : (
-            <EmptyState
-              data-test={'review-answers-empty'}
-              text={t('review.answersEmptyText')}
-              title={t('review.answersEmpty')}
-            />
-          )}
-
-          {pages > 1 ? (
-            <nav
-              aria-label={t('notices.pagination')}
-              className={'flex items-center justify-between gap-2'}
-            >
-              {params.page > 1 ? (
-                <Link
-                  className={LINK}
-                  href={reviewHref(PATH, { ...params, page: params.page - 1 })}
-                >
-                  {t('directory.previous')}
-                </Link>
-              ) : (
-                <span />
-              )}
-
-              <span className={HINT}>
-                {t('notices.pageOf', { page: params.page, pages })}
-              </span>
-
-              {params.page < pages ? (
-                <Link
-                  className={LINK}
-                  href={reviewHref(PATH, { ...params, page: params.page + 1 })}
-                >
-                  {t('directory.next')}
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+          <Suspense
+            fallback={
+              <Waiting className={'flex flex-col gap-3.5'}>
+                <Skeleton className={'h-[18px] w-28'} />
+                <RowsSkeleton />
+              </Waiting>
+            }
+            key={JSON.stringify(params)}
+          >
+            <AnswersQueue office={office} params={params} />
+          </Suspense>
         </>
       ) : null}
     </AppPage>
+  );
+}
+
+/** The answers the filters ask for, a page at a time: the count, the rows, the pages. */
+async function AnswersQueue({
+  params,
+  office,
+}: {
+  params: ReviewParams;
+  office: string | null;
+}) {
+  const [t, queue] = await Promise.all([
+    getTranslations('askMu'),
+    loadQueue(params, office),
+  ]);
+
+  const pages = Math.max(1, Math.ceil(queue.total / REVIEW_PAGE_SIZE));
+
+  return (
+    <>
+      {queue.rows.length ? (
+        <>
+          <p className={HINT} data-test={'review-count'}>
+            {t('review.count', { count: queue.total })}
+          </p>
+
+          <ul className={LIST}>
+            {queue.rows.map((row) => (
+              <ContentReviewCard
+                key={`${row.key}-${row.last_reviewed_at}-${row.rejected_at}-${row.edited_at}`}
+                row={row}
+              />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <EmptyState
+          data-test={'review-answers-empty'}
+          text={t('review.answersEmptyText')}
+          title={t('review.answersEmpty')}
+        />
+      )}
+
+      {pages > 1 ? (
+        <nav
+          aria-label={t('notices.pagination')}
+          className={'flex items-center justify-between gap-2'}
+        >
+          {params.page > 1 ? (
+            <Link
+              className={LINK}
+              href={reviewHref(PATH, { ...params, page: params.page - 1 })}
+            >
+              {t('directory.previous')}
+            </Link>
+          ) : (
+            <span />
+          )}
+
+          <span className={HINT}>
+            {t('notices.pageOf', { page: params.page, pages })}
+          </span>
+
+          {params.page < pages ? (
+            <Link
+              className={LINK}
+              href={reviewHref(PATH, { ...params, page: params.page + 1 })}
+            >
+              {t('directory.next')}
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      ) : null}
+    </>
   );
 }
 

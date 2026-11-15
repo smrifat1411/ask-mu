@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 
-import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 
 import { cn } from '@kit/ui/utils';
 
@@ -22,15 +22,18 @@ import { SourcesBehind } from './sources-behind';
  * The Notice Hub. A phone shows the list, or one notice on its own page. From lg the two
  * sit side by side: the list keeps its filters, and the list page opens its first notice.
  * NOTE: a phone's list page renders that first notice too, hidden; two small queries.
+ * `waiting` is the list's `loading.tsx`: the same hub with its reads absent.
  */
-export async function NoticeHub({
+export function NoticeHub({
   filters,
   notice,
+  waiting,
 }: {
   filters: NoticeFilters;
   notice?: Notice;
+  waiting?: boolean;
 }) {
-  const t = await getTranslations('askMu.notices');
+  const t = useTranslations('askMu.notices');
 
   return (
     <PageMotion>
@@ -54,18 +57,24 @@ export async function NoticeHub({
         >
           <p className={TAGLINE}>{t('tagline')}</p>
 
-          <Suspense fallback={null}>
-            <SourcesBehind />
-          </Suspense>
+          {waiting ? null : (
+            <Suspense fallback={null}>
+              <SourcesBehind />
+            </Suspense>
+          )}
 
           <NoticeSearch filters={filters} />
 
-          <Suspense
-            fallback={<NoticeFeedSkeleton />}
-            key={JSON.stringify(filters)}
-          >
-            <NoticeFeed filters={filters} openId={notice?.id} />
-          </Suspense>
+          {waiting ? (
+            <NoticeFeedSkeleton />
+          ) : (
+            <Suspense
+              fallback={<NoticeFeedSkeleton />}
+              key={JSON.stringify(filters)}
+            >
+              <NoticeFeed filters={filters} openId={notice?.id} />
+            </Suspense>
+          )}
         </div>
 
         <div
@@ -76,7 +85,7 @@ export async function NoticeHub({
         >
           {notice ? (
             <NoticeDetail notice={notice} />
-          ) : (
+          ) : waiting ? null : (
             <Suspense fallback={null}>
               <FirstNotice filters={filters} />
             </Suspense>

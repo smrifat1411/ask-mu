@@ -1,6 +1,6 @@
 import Form from 'next/form';
 
-import { getLocale, getTranslations } from 'next-intl/server';
+import { useLocale, useTranslations } from 'next-intl';
 
 import { Link, getPathname } from '@kit/i18n/navigation';
 
@@ -26,13 +26,12 @@ import { FilterSheet } from './filter-sheet';
 /**
  * The URL holds all filter state, so a filtered view can be shared and the back button
  * works. Plain GET forms need no client state, and the search works before JavaScript
- * loads on a slow phone. Each form carries the other filters as hidden fields.
+ * loads on a slow phone. Each form carries the other filters as hidden fields. Not async,
+ * so the list's loading.tsx draws them too.
  */
-export async function NoticeSearch({ filters }: { filters: Filters }) {
-  const [t, action] = await Promise.all([
-    getTranslations('askMu.notices'),
-    formAction(),
-  ]);
+export function NoticeSearch({ filters }: { filters: Filters }) {
+  const t = useTranslations('askMu.notices');
+  const action = useFormAction();
 
   return (
     <>
@@ -63,18 +62,16 @@ export async function NoticeSearch({ filters }: { filters: Filters }) {
   );
 }
 
-export async function NoticeFilterSheet({
+export function NoticeFilterSheet({
   filters,
   className,
 }: {
   filters: Filters;
   className?: string;
 }) {
-  const [t, departments, action] = await Promise.all([
-    getTranslations('askMu.notices'),
-    getTranslations('askMu.departments'),
-    formAction(),
-  ]);
+  const t = useTranslations('askMu.notices');
+  const departments = useTranslations('askMu.departments');
+  const action = useFormAction();
 
   const active = hasSheetFilters(filters);
 
@@ -197,9 +194,6 @@ function Hidden({
 }
 
 // A plain form action skips locale routing, so it carries the locale itself
-async function formAction() {
-  return getPathname({
-    href: pathsConfig.app.notices,
-    locale: await getLocale(),
-  });
+function useFormAction() {
+  return getPathname({ href: pathsConfig.app.notices, locale: useLocale() });
 }

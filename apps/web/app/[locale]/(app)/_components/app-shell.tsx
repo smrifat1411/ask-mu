@@ -3,9 +3,13 @@ import { Trans } from '@kit/ui/trans';
 import { loadNewestNoticeDate } from '../notices/_lib/server/notices.loader';
 import { AppNav } from './app-nav';
 
-/** Phone: each screen, then the bottom nav. Laptop (md and up): the nav as a rail on the left. */
-export async function AppShell({ children }: React.PropsWithChildren) {
-  const newestNotice = await loadNewestNoticeDate();
+/**
+ * Phone: each screen, then the bottom nav. Laptop (md and up): the nav as a rail on the left.
+ * Awaits nothing, so no screen waits on the Notices dot: its date streams to the nav
+ * (React's `use` with a promise from the server). A failed read means no dot.
+ */
+export function AppShell({ children }: React.PropsWithChildren) {
+  const newestNotice = loadNewestNoticeDate().catch(() => null);
 
   return (
     <div className={'bg-surface text-ink flex min-h-dvh flex-col md:flex-row'}>

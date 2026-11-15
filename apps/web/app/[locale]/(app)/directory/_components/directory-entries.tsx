@@ -1,11 +1,16 @@
+import { Suspense } from 'react';
+
 import { Building2, ChevronDown } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { Link } from '@kit/i18n/navigation';
+import { Skeleton } from '@kit/ui/skeleton';
+import { Trans } from '@kit/ui/trans';
 import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
 
+import { AppPage } from '../../_components/app-page';
 import {
   EYEBROW,
   EmptyState,
@@ -13,6 +18,8 @@ import {
   ICON,
   LINK,
   LIST,
+  RowsSkeleton,
+  Waiting,
 } from '../../_components/ui';
 import {
   ContentEmpty,
@@ -31,8 +38,53 @@ import {
   loadDirectory,
   searchDirectory,
 } from '../../admission/_lib/server/content.loader';
+import { DirectorySearch } from './directory-search';
 
 const PATH = pathsConfig.app.directory;
+
+const EMPTY_PARAMS: ContentParams = { page: 1 };
+
+/**
+ * The Directory. The heading and the search paint at once; the list or the results wait in a
+ * `<Suspense>` keyed by the address, so a search or a page shows its rows waiting.
+ * `waiting` is the route's `loading.tsx`: the same screen with its rows absent.
+ */
+export function DirectoryScreen({
+  params = EMPTY_PARAMS,
+  waiting,
+}: {
+  params?: ContentParams;
+  waiting?: boolean;
+}) {
+  const skeleton = (
+    <Waiting className={'flex flex-col gap-3.5'}>
+      <Skeleton className={'h-[18px] w-32'} />
+      <RowsSkeleton lead rows={6} />
+    </Waiting>
+  );
+
+  return (
+    <AppPage
+      backHref={pathsConfig.app.chat}
+      description={<Trans i18nKey={'askMu.directory.tagline'} />}
+      title={<Trans i18nKey={'askMu.directory.title'} />}
+    >
+      <DirectorySearch params={params} />
+
+      {waiting ? (
+        skeleton
+      ) : (
+        <Suspense fallback={skeleton} key={`${params.q ?? ''}|${params.page}`}>
+          {params.q ? (
+            <DirectoryResults query={params.q} />
+          ) : (
+            <DirectoryList params={params} />
+          )}
+        </Suspense>
+      )}
+    </AppPage>
+  );
+}
 
 export async function DirectoryResults({ query }: { query: string }) {
   const [entries, t] = await Promise.all([

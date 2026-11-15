@@ -6,11 +6,6 @@ import { ThemeProvider } from 'next-themes';
 import { I18nClientProvider } from '@kit/i18n/provider';
 import { CSPProvider } from '@kit/ui/csp-provider';
 
-import { AuthProvider } from '~/components/auth-provider';
-import appConfig from '~/config/app.config';
-
-import { ReactQueryProvider } from './react-query-provider';
-
 type RootProvidersProps = React.PropsWithChildren<{
   // The language to use for the app (optional)
   locale?: string;
@@ -24,28 +19,25 @@ type RootProvidersProps = React.PropsWithChildren<{
 export function RootProviders({
   locale = 'en',
   messages,
-  theme = appConfig.theme,
+  // The server layout passes the cookie's theme; only global-error falls back to this
+  theme = process.env.NEXT_PUBLIC_DEFAULT_THEME_MODE ?? 'light',
   nonce,
   children,
 }: RootProvidersProps) {
   return (
     <CSPProvider nonce={nonce}>
-      <ReactQueryProvider>
-        <I18nClientProvider locale={locale!} messages={messages}>
-          <AuthProvider>
-            <ThemeProvider
-              attribute="class"
-              enableSystem
-              disableTransitionOnChange
-              defaultTheme={theme}
-              enableColorScheme={false}
-              nonce={nonce}
-            >
-              {children}
-            </ThemeProvider>
-          </AuthProvider>
-        </I18nClientProvider>
-      </ReactQueryProvider>
+      <I18nClientProvider locale={locale!} messages={messages}>
+        <ThemeProvider
+          attribute="class"
+          enableSystem
+          disableTransitionOnChange
+          defaultTheme={theme}
+          enableColorScheme={false}
+          nonce={nonce}
+        >
+          {children}
+        </ThemeProvider>
+      </I18nClientProvider>
     </CSPProvider>
   );
 }

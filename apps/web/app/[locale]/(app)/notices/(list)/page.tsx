@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
-import { NoticeHub } from './_components/notice-hub';
-import { parseNoticeFilters } from './_lib/notice-filters';
+import { NoticeHub } from '../_components/notice-hub';
+import { parseNoticeFilters } from '../_lib/notice-filters';
 
 export const generateMetadata = async () => {
   const t = await getTranslations('askMu.notices');

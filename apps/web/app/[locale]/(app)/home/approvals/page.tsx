@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { notFound } from 'next/navigation';
 
 import { Users } from 'lucide-react';
@@ -13,9 +15,12 @@ import {
 import { AppPage } from '../../_components/app-page';
 import {
   Banner,
+  CardSkeleton,
   EmptyState,
   HINT,
   ICON,
+  TAGLINE,
+  Waiting,
   initialsOf,
 } from '../../_components/ui';
 import { ApprovalCard, Person } from './_components/approval-card';
@@ -26,6 +31,8 @@ export const generateMetadata = async () => {
   return { title: t('title') };
 };
 
+// The role check runs before anything streams, so a 404 stays a 404 (no loading.tsx here);
+// the heading paints, and the people wait in their own <Suspense>.
 async function ApprovalsPage() {
   const profile = await loadAskMuProfile();
 
@@ -33,6 +40,29 @@ async function ApprovalsPage() {
     notFound();
   }
 
+  const t = await getTranslations('askMu.approvals');
+
+  return (
+    <AppPage backHref={pathsConfig.app.home} title={t('title')}>
+      <Suspense
+        fallback={
+          <Waiting className={'flex flex-col gap-3.5'}>
+            <CardSkeleton lines={2} />
+            <CardSkeleton lines={2} />
+          </Waiting>
+        }
+      >
+        <Pending profile={profile} />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+async function Pending({
+  profile,
+}: {
+  profile: Awaited<ReturnType<typeof loadAskMuProfile>>;
+}) {
   const [pending, t, format] = await Promise.all([
     loadPendingReviews(),
     getTranslations('askMu'),
@@ -82,11 +112,11 @@ async function ApprovalsPage() {
   }));
 
   return (
-    <AppPage
-      backHref={pathsConfig.app.home}
-      description={people.length ? t('approvals.description') : undefined}
-      title={t('approvals.title')}
-    >
+    <>
+      {people.length ? (
+        <p className={TAGLINE}>{t('approvals.description')}</p>
+      ) : null}
+
       {people.length === 0 ? (
         <EmptyState
           data-test={'approvals-empty'}
@@ -108,7 +138,7 @@ async function ApprovalsPage() {
           ))}
         </>
       )}
-    </AppPage>
+    </>
   );
 }
 

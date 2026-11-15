@@ -161,7 +161,12 @@ test.describe('Notice Hub', () => {
     await page.goto('/notices/not-a-real-id');
     await expect(page.getByText('Page not found')).toBeVisible();
 
-    await page.goto('/notices/7d1c4f4e-9d0e-4b27-8a55-000000000000');
+    // A real 404, not a 200 with the not-found screen: the list's loading.tsx sits in a
+    // route group, so no fallback streams before the notice is checked (Batch 22)
+    const missing = await page.goto(
+      '/notices/7d1c4f4e-9d0e-4b27-8a55-000000000000',
+    );
+    expect(missing?.status()).toBe(404);
     await expect(page.getByText('Page not found')).toBeVisible();
   });
 

@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { notFound } from 'next/navigation';
 
 import {
@@ -12,6 +14,7 @@ import {
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { Link, getPathname } from '@kit/i18n/navigation';
+import { Skeleton } from '@kit/ui/skeleton';
 import { cn } from '@kit/ui/utils';
 
 import pathsConfig from '~/config/paths.config';
@@ -34,6 +37,7 @@ import {
   ROW_TITLE,
   TAGLINE,
   TabNav,
+  Waiting,
 } from '../../../_components/ui';
 import { Trend } from './_components/trend';
 import {
@@ -70,6 +74,55 @@ async function AnalyticsPage({
   }
 
   const { days, who } = AnalyticsParamsSchema.parse(await searchParams);
+  const t = await getTranslations('askMu');
+
+  const tabs = (
+    <TabNav
+      label={t('analytics.rangeLabel')}
+      tabs={RANGES.map((n) => ({
+        key: `analytics-${n}`,
+        href: `${PATH}?days=${n}&who=${who}`,
+        label: t('analytics.days', { n }),
+        current: n === days,
+      }))}
+    />
+  );
+
+  // The range tabs never wait; the report waits in its own <Suspense>, keyed by the range
+  // and the group, so a new range shows its tiles waiting
+  return (
+    <AppPage
+      backHref={pathsConfig.app.home}
+      tabs={tabs}
+      title={t('analytics.title')}
+    >
+      <Suspense
+        fallback={
+          <Waiting className={'flex flex-col gap-3.5'}>
+            <Skeleton className={'h-[22px] w-4/5'} />
+            <div className={'grid grid-cols-2 gap-2.5 md:grid-cols-4'}>
+              {[0, 1, 2, 3].map((tile) => (
+                <Skeleton className={'h-[92px] rounded-[14px]'} key={tile} />
+              ))}
+            </div>
+            <Skeleton className={'h-[260px] rounded-[14px]'} />
+          </Waiting>
+        }
+        key={`${days}|${who}`}
+      >
+        <Report days={days} who={who} />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+async function Report({
+  days,
+  who,
+}: {
+  days: (typeof RANGES)[number];
+  who: (typeof DIMENSIONS)[number];
+}) {
   const [t, format, locale, data] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
@@ -101,31 +154,13 @@ async function AnalyticsPage({
   const csv = (table: string, extra = '') =>
     `${getPathname({ href: `${PATH}/csv`, locale })}?table=${table}&days=${days}${extra}`;
 
-  const tabs = (
-    <TabNav
-      label={t('analytics.rangeLabel')}
-      tabs={RANGES.map((n) => ({
-        key: `analytics-${n}`,
-        href: `${PATH}?days=${n}&who=${who}`,
-        label: t('analytics.days', { n }),
-        current: n === days,
-      }))}
-    />
-  );
-
   if (data.now.questions === 0) {
     return (
-      <AppPage
-        backHref={pathsConfig.app.home}
-        tabs={tabs}
-        title={t('analytics.title')}
-      >
-        <EmptyState
-          data-test={'analytics-empty'}
-          text={t('analytics.emptyText')}
-          title={t('analytics.empty', { n: days })}
-        />
-      </AppPage>
+      <EmptyState
+        data-test={'analytics-empty'}
+        text={t('analytics.emptyText')}
+        title={t('analytics.empty', { n: days })}
+      />
     );
   }
 
@@ -251,11 +286,7 @@ async function AnalyticsPage({
   const audience = data.audience;
 
   return (
-    <AppPage
-      backHref={pathsConfig.app.home}
-      tabs={tabs}
-      title={t('analytics.title')}
-    >
+    <>
       <p className={TAGLINE}>{t('analytics.description')}</p>
 
       <div className={'grid grid-cols-2 gap-2.5 md:grid-cols-4'}>
@@ -598,7 +629,7 @@ async function AnalyticsPage({
       </section>
 
       <p className={HINT}>{t('analytics.foot')}</p>
-    </AppPage>
+    </>
   );
 }
 

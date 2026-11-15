@@ -1,21 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
-import { Trans } from '@kit/ui/trans';
-
-import pathsConfig from '~/config/paths.config';
-
-import { AdmissionTabs } from '../_components/admission-tabs';
-import { AppPage } from '../_components/app-page';
-import { ContentSections } from './_components/content-sections';
-
-const TOPICS = [
-  'programmes',
-  'eligibility',
-  'fees',
-  'scholarship',
-  'admission_steps',
-  'admission_deadline',
-];
+import { ContentScreen } from './_components/content-sections';
 
 export const generateMetadata = async () => {
   const t = await getTranslations('askMu.admission');
@@ -29,19 +14,10 @@ async function AdmissionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <AppPage
-      backHref={pathsConfig.app.chat}
-      description={<Trans i18nKey={'askMu.admission.tagline'} />}
-      tabs={<AdmissionTabs current={'admission'} />}
-      title={<Trans i18nKey={'askMu.nav.admission'} />}
-    >
-      <ContentSections
-        kind={'admission'}
-        path={pathsConfig.app.admission}
-        topic={(await searchParams).topic?.toString()}
-        topics={TOPICS}
-      />
-    </AppPage>
+    <ContentScreen
+      kind={'admission'}
+      topic={(await searchParams).topic?.toString()}
+    />
   );
 }
 

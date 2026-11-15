@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, use, useEffect, useState } from 'react';
 
 import { Bell, MessageCircle, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -10,6 +10,8 @@ import { cn } from '@kit/ui/utils';
 
 import { DoelMark } from '~/components/doel';
 import pathsConfig from '~/config/paths.config';
+
+import { LinkHint } from './link-hint';
 
 // Chat first (owner, 2026-11-12): Admission, Services and the Directory open from chat
 // answers, so they belong to Chat. Every role tool opens from Account.
@@ -73,6 +75,35 @@ function useNewNotices(newest: string | null, onNotices: boolean) {
   return unseen;
 }
 
+/** The dot, or its words for a screen reader, once the newest notice's date arrives. */
+function NewNotices({
+  newest,
+  onNotices,
+  part,
+}: {
+  newest: Promise<string | null>;
+  onNotices: boolean;
+  part: 'dot' | 'words';
+}) {
+  const t = useTranslations('askMu.nav');
+  const unseen = useNewNotices(use(newest), onNotices);
+
+  if (!unseen) {
+    return null;
+  }
+
+  return part === 'dot' ? (
+    <span
+      className={
+        'bg-stamp absolute top-[3px] left-[calc(50%+12px)] size-2 rounded-full md:top-0.5 md:left-[30px]'
+      }
+      data-test={'nav-new-notices'}
+    />
+  ) : (
+    <span className={'sr-only'}>, {t('newNotices')}</span>
+  );
+}
+
 function useCurrent() {
   const pathname = usePathname();
 
@@ -82,10 +113,13 @@ function useCurrent() {
 }
 
 /** Three tabs at the foot of a phone; at md and up the same list becomes a left rail. */
-export function AppNav({ newestNotice }: { newestNotice: string | null }) {
+export function AppNav({
+  newestNotice,
+}: {
+  newestNotice: Promise<string | null>;
+}) {
   const t = useTranslations('askMu.nav');
   const current = useCurrent();
-  const newNotices = useNewNotices(newestNotice, current === 'notices');
 
   return (
     <nav
@@ -129,26 +163,37 @@ export function AppNav({ newestNotice }: { newestNotice: string | null }) {
           >
             <span
               className={cn(
-                'relative grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ease-out md:h-8 md:w-10',
+                'relative isolate grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ease-out md:h-8 md:w-10',
                 active && 'bg-brand-soft text-brand',
               )}
             >
+              <LinkHint
+                className={'bg-brand-soft absolute inset-0 -z-10 rounded-full'}
+              />
+
               <Icon aria-hidden className={'size-5'} strokeWidth={1.75} />
 
-              {key === 'notices' && newNotices ? (
-                <span
-                  className={
-                    'bg-stamp absolute top-[3px] left-[calc(50%+12px)] size-2 rounded-full md:top-0.5 md:left-[30px]'
-                  }
-                  data-test={'nav-new-notices'}
-                />
+              {key === 'notices' ? (
+                <Suspense>
+                  <NewNotices
+                    newest={newestNotice}
+                    onNotices={active}
+                    part={'dot'}
+                  />
+                </Suspense>
               ) : null}
             </span>
 
             {t(key)}
 
-            {key === 'notices' && newNotices ? (
-              <span className={'sr-only'}>, {t('newNotices')}</span>
+            {key === 'notices' ? (
+              <Suspense>
+                <NewNotices
+                  newest={newestNotice}
+                  onNotices={active}
+                  part={'words'}
+                />
+              </Suspense>
             ) : null}
           </Link>
         );

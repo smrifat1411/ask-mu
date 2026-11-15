@@ -115,6 +115,7 @@
     "continueAsGuest": "Continue without an account",
     "back": "Back",
     "language": "Language",
+    "loading": "Loading",
     "newNotices": "new notices"
   },
   "chat": {

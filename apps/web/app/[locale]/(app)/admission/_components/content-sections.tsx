@@ -1,20 +1,109 @@
+import { Suspense } from 'react';
+
 import { Building2, ExternalLink, Settings } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
+import { Trans } from '@kit/ui/trans';
 import { cn } from '@kit/ui/utils';
 
+import pathsConfig from '~/config/paths.config';
+
+import { AdmissionTabs } from '../../_components/admission-tabs';
+import { AppPage } from '../../_components/app-page';
 import { LinkedText } from '../../_components/linked-text';
 import { Seal } from '../../_components/seal';
 import {
   CARD,
+  CardSkeleton,
   ChipNav,
   EmptyState,
   ICON,
   LINK,
+  Waiting,
   WarnBanner,
 } from '../../_components/ui';
 import { localized } from '../_lib/content-params';
 import { ContentItem, loadContent } from '../_lib/server/content.loader';
+
+const SCREENS = {
+  admission: {
+    path: pathsConfig.app.admission,
+    tab: 'admission',
+    tagline: 'askMu.admission.tagline',
+    topics: [
+      'programmes',
+      'eligibility',
+      'fees',
+      'scholarship',
+      'admission_steps',
+      'admission_deadline',
+    ],
+  },
+  service: {
+    path: pathsConfig.app.services,
+    tab: 'services',
+    tagline: 'askMu.services.tagline',
+    topics: [
+      'academic_calendar',
+      'certificate',
+      'transcript',
+      'one_stop',
+      'library',
+      'career',
+      'about_university',
+      'clubs',
+    ],
+  },
+} as const;
+
+/**
+ * Admission or Services. The heading, tabs and chips paint at once; the rows wait in a
+ * `<Suspense>` keyed by the topic, so a chip shows its cards waiting. `waiting` is the
+ * route's `loading.tsx`: the same screen with its rows absent.
+ */
+export function ContentScreen({
+  kind,
+  topic,
+  waiting,
+}: {
+  kind: keyof typeof SCREENS;
+  topic?: string;
+  waiting?: boolean;
+}) {
+  const { path, tab, tagline } = SCREENS[kind];
+  const topics: string[] = [...SCREENS[kind].topics];
+
+  const skeleton = (
+    <ContentSkeleton
+      current={waiting ? undefined : (topic ?? topics[0])}
+      path={path}
+      topics={topics}
+    />
+  );
+
+  return (
+    <AppPage
+      backHref={pathsConfig.app.chat}
+      description={<Trans i18nKey={tagline} />}
+      tabs={<AdmissionTabs current={tab} />}
+      title={<Trans i18nKey={'askMu.nav.admission'} />}
+    >
+      {waiting ? (
+        skeleton
+      ) : (
+        <Suspense fallback={skeleton} key={topic ?? ''}>
+          <ContentSections
+            kind={kind}
+            path={path}
+            topic={topic}
+            topics={topics}
+          />
+        </Suspense>
+      )}
+    </AppPage>
+  );
+}
 
 const UNIVERSITY_CONTACT = 'https://metrouni.edu.bd/sites/university/contact';
 
@@ -72,6 +161,41 @@ export async function ContentSections({
       {open.rows.map((item) => (
         <ContentCard item={item} key={item.key} locale={locale} />
       ))}
+    </>
+  );
+}
+
+/**
+ * The section with its rows absent: the same chips, two answer cards waiting. `current` is
+ * the chip the address chose; `loading.tsx` cannot read the address, so it highlights none.
+ */
+export function ContentSkeleton({
+  path,
+  topics,
+  current,
+}: {
+  path: string;
+  topics: string[];
+  current?: string;
+}) {
+  const t = useTranslations('askMu.knowledge');
+
+  return (
+    <>
+      <ChipNav
+        chips={topics.map((key, index) => ({
+          key: `topic-${key}`,
+          href: index === 0 ? path : `${path}?topic=${key}`,
+          label: t(`topics.${key}`),
+          current: key === current,
+        }))}
+        label={t('topicsLabel')}
+      />
+
+      <Waiting className={'flex flex-col gap-3.5'}>
+        <CardSkeleton />
+        <CardSkeleton lines={2} />
+      </Waiting>
     </>
   );
 }

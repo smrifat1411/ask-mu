@@ -166,6 +166,32 @@
   }
 }
 
+/* A pressed link still opening (Next.js useLinkStatus, its docs' own example): unseen for the
+   first 100 ms, so a fast navigation never flashes it, then a soft pulse */
+.link-hint {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.link-hint.is-pending {
+  visibility: visible;
+  animation:
+    200ms ease 100ms forwards link-hint-in,
+    1s ease-in-out 100ms infinite link-hint-pulse;
+}
+
+@keyframes link-hint-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes link-hint-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 /* Still under reduced motion. The delays go too, or a staggered item would wait unseen. */
 @media (prefers-reduced-motion: reduce) {
   *,

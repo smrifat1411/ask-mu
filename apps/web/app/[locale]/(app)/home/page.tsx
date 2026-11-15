@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { redirect } from 'next/navigation';
 
 import {
@@ -18,8 +20,7 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react';
-import { useFormatter } from 'next-intl';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { Link } from '@kit/i18n/navigation';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
@@ -39,6 +40,7 @@ import {
 } from '~/lib/server/ask-mu-profile';
 
 import { AppPage } from '../_components/app-page';
+import { LinkHint } from '../_components/link-hint';
 import {
   BADGE_PENDING,
   BUTTON_PRIMARY,
@@ -121,8 +123,15 @@ async function UserHomePage() {
     redirect(pathsConfig.app.onboarding);
   }
 
-  const [counts, account, t, auto] = await Promise.all([
-    loadCounts(profile),
+  // Not awaited: the screen paints, and each tool's number streams in beside it. A failed
+  // count shows no number rather than taking the screen down.
+  const counts = loadCounts(profile).catch((error: unknown) => {
+    console.error('Could not count the waiting work', error);
+
+    return null;
+  });
+
+  const [account, t, auto] = await Promise.all([
     loadAccount(profile.account_id),
     getTranslations('askMu'),
     isAdmin(profile) ? loadAutoApprove() : null,
@@ -151,7 +160,7 @@ async function UserHomePage() {
       href: pathsConfig.app.approvals,
       Icon: Inbox,
       label: t('approvals.title'),
-      count: counts.approvals,
+      count: counts.then((all) => all?.approvals),
       test: 'approvals-link',
     });
   }
@@ -161,7 +170,7 @@ async function UserHomePage() {
       href: pathsConfig.app.review,
       Icon: SquarePen,
       label: t('review.title'),
-      count: counts.review,
+      count: counts.then((all) => all?.review),
       test: 'review-link',
     });
   } else if (canVerifyNotices(profile)) {
@@ -169,7 +178,7 @@ async function UserHomePage() {
       href: pathsConfig.app.review,
       Icon: ShieldCheck,
       label: t('review.verifyTitle'),
-      count: counts.notices,
+      count: counts.then((all) => all?.notices),
       test: 'review-link',
     });
   }
@@ -208,7 +217,7 @@ async function UserHomePage() {
         href: pathsConfig.app.adminQuestions,
         Icon: MessageCircleQuestion,
         label: t('admin.questions'),
-        count: counts.questions,
+        count: counts.then((all) => all?.questions),
         test: 'admin-questions-link',
       },
       {
@@ -342,15 +351,13 @@ type ToolProps = {
   href: string;
   Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   label: string;
-  count?: number;
+  count?: Promise<number | undefined>;
   // A short line under the label, such as a rule that is on
   note?: string;
   test?: string;
 };
 
 function Tool({ href, Icon, label, count, note, test }: ToolProps) {
-  const format = useFormatter();
-
   return (
     <li className={'border-line border-t first:border-t-0'}>
       <Link className={ROW_LINK} data-test={test} href={href}>
@@ -364,13 +371,25 @@ function Tool({ href, Icon, label, count, note, test }: ToolProps) {
         </span>
 
         {count ? (
-          <span className={BADGE_PENDING}>{format.number(count)}</span>
+          <Suspense>
+            <CountBadge count={count} />
+          </Suspense>
         ) : null}
+
+        <LinkHint className={'bg-ink-muted size-2 shrink-0 rounded-full'} />
 
         <ChevronRight {...ICON} className={'text-ink-muted size-4'} />
       </Link>
     </li>
   );
+}
+
+async function CountBadge({ count }: { count: Promise<number | undefined> }) {
+  const [value, format] = await Promise.all([count, getFormatter()]);
+
+  return value ? (
+    <span className={BADGE_PENDING}>{format.number(value)}</span>
+  ) : null;
 }
 
 export default UserHomePage;

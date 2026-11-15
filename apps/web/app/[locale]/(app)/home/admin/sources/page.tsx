@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { notFound } from 'next/navigation';
 
 import { Check, Clock, Globe, Pause, Send, Users } from 'lucide-react';
@@ -19,6 +21,8 @@ import {
   ROW,
   ROW_SUB,
   ROW_TITLE,
+  RowsSkeleton,
+  Waiting,
 } from '../../../_components/ui';
 import { SourcesBehind } from '../../../notices/_components/sources-behind';
 
@@ -35,6 +39,28 @@ async function SourcesPage() {
     notFound();
   }
 
+  const t = await getTranslations('askMu');
+
+  return (
+    <AppPage
+      backHref={pathsConfig.app.home}
+      description={t('admin.sourcesDescription')}
+      title={t('admin.sources')}
+    >
+      <Suspense
+        fallback={
+          <Waiting>
+            <RowsSkeleton lead />
+          </Waiting>
+        }
+      >
+        <Sources />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+async function Sources() {
   const [t, format, { data, error }] = await Promise.all([
     getTranslations('askMu'),
     getFormatter(),
@@ -54,11 +80,7 @@ async function SourcesPage() {
       : t('admin.never');
 
   return (
-    <AppPage
-      backHref={pathsConfig.app.home}
-      description={t('admin.sourcesDescription')}
-      title={t('admin.sources')}
-    >
+    <>
       <ul className={LIST}>
         {data.map((source) => {
           const Icon = source.forwarded
@@ -122,7 +144,7 @@ async function SourcesPage() {
       </ul>
 
       <SourcesBehind />
-    </AppPage>
+    </>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   ICON,
   LINK,
   QuietBadge,
+  Waiting,
 } from '../../_components/ui';
 import {
   NoticeFilters,
@@ -280,7 +281,7 @@ function PageLink({
 
 export function NoticeFeedSkeleton() {
   return (
-    <div className={'flex flex-col gap-3'}>
+    <Waiting className={'flex flex-col gap-3'}>
       <Skeleton className={'h-4 w-24'} />
 
       {[0, 1, 2, 3].map((row) => (
@@ -298,6 +299,6 @@ export function NoticeFeedSkeleton() {
           </div>
         </div>
       ))}
-    </div>
+    </Waiting>
   );
 }

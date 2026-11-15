@@ -1,6 +1,8 @@
 import { CircleAlert, Search, TriangleAlert } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 import { Link } from '@kit/i18n/navigation';
+import { Skeleton } from '@kit/ui/skeleton';
 import { cn } from '@kit/ui/utils';
 
 import { DoelLottie, DoelMood } from '~/components/doel';
@@ -260,6 +262,71 @@ export function TabNav({
 }
 
 /** Doel's empty animation over a short title, for a screen with nothing to show. */
+/**
+ * A region whose reads have not arrived: its final shape for the eye (so nothing moves when
+ * the data lands), one word for a screen reader. A `<Suspense>` fallback or a `loading.tsx`.
+ */
+export function Waiting({
+  className,
+  children,
+}: React.PropsWithChildren<{ className?: string }>) {
+  const t = useTranslations('askMu.nav');
+
+  return (
+    <div className={className} data-test={'waiting'} role={'status'}>
+      <span className={'sr-only'}>{t('loading')}</span>
+      <div aria-hidden className={'contents'}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** An answer card waiting: a title and a few lines, the source line at its foot. */
+export function CardSkeleton({ lines = 3 }: { lines?: number }) {
+  return (
+    <div className={CARD}>
+      <div className={'flex flex-col gap-2.5 p-4'}>
+        <Skeleton className={'h-6 w-3/4'} />
+        {Array.from({ length: lines }, (_, line) => (
+          <Skeleton
+            className={cn('h-4', line === lines - 1 ? 'w-2/3' : 'w-full')}
+            key={line}
+          />
+        ))}
+      </div>
+      <div className={'border-line border-t px-4 py-2.5'}>
+        <Skeleton className={'h-4 w-1/3'} />
+      </div>
+    </div>
+  );
+}
+
+/** Rows of a list waiting, in the list's own frame: the kit's five. `lead`: initials first. */
+export function RowsSkeleton({
+  rows = 5,
+  lead = false,
+}: {
+  rows?: number;
+  lead?: boolean;
+}) {
+  return (
+    <div className={LIST}>
+      {Array.from({ length: rows }, (_, row) => (
+        <div className={ROW} key={row}>
+          {lead ? (
+            <Skeleton className={'size-11 shrink-0 rounded-full'} />
+          ) : null}
+          <div className={'flex min-w-0 flex-1 flex-col gap-2'}>
+            <Skeleton className={'h-4 w-3/5'} />
+            <Skeleton className={'h-3 w-2/5'} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   text,

@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import Form from 'next/form';
 import { notFound } from 'next/navigation';
 
@@ -14,13 +16,15 @@ import { AppPage } from '../../../_components/app-page';
 import {
   EmptyState,
   INITIALS,
-  initialsOf,
   LINK,
   LIST,
   ROW,
   ROW_SUB,
   ROW_TITLE,
+  RowsSkeleton,
   SearchField,
+  Waiting,
+  initialsOf,
 } from '../../../_components/ui';
 import { StatusBadge } from '../../_components/badges';
 import { AddUser, UserRow } from '../_components/admin-forms';
@@ -61,28 +65,13 @@ async function UsersPage({
   }
 
   const { q, page } = AdminParamsSchema.parse(await searchParams);
-  const client = getSupabaseServerClient();
   const [t, locale] = await Promise.all([
     getTranslations('askMu'),
     getLocale(),
   ]);
 
-  // One more than a page, to know whether a next page exists
-  const [users, offices] = await Promise.all([
-    client.rpc('ask_mu_admin_users', {
-      p_query: q,
-      p_offset: (page - 1) * PAGE_SIZE,
-      p_limit: PAGE_SIZE + 1,
-    }),
-    client.rpc('ask_mu_content_offices'),
-  ]);
-
-  if (users.error || offices.error) {
-    throw users.error ?? offices.error;
-  }
-
-  const shown = users.data.slice(0, PAGE_SIZE);
-
+  // The add button and the search never wait; the people wait in their own <Suspense>,
+  // keyed by the search and the page, so a new search shows its rows waiting
   return (
     <AppPage
       backHref={pathsConfig.app.home}
@@ -105,12 +94,56 @@ async function UsersPage({
         />
       </Form>
 
+      <Suspense
+        fallback={
+          <Waiting>
+            <RowsSkeleton lead rows={6} />
+          </Waiting>
+        }
+        key={`${q ?? ''}|${page}`}
+      >
+        <People page={page} q={q} selfId={profile.account_id} />
+      </Suspense>
+    </AppPage>
+  );
+}
+
+async function People({
+  q,
+  page,
+  selfId,
+}: {
+  q: string | undefined;
+  page: number;
+  selfId: string;
+}) {
+  const client = getSupabaseServerClient();
+  const t = await getTranslations('askMu');
+
+  // One more than a page, to know whether a next page exists
+  const [users, offices] = await Promise.all([
+    client.rpc('ask_mu_admin_users', {
+      p_query: q,
+      p_offset: (page - 1) * PAGE_SIZE,
+      p_limit: PAGE_SIZE + 1,
+    }),
+    client.rpc('ask_mu_content_offices'),
+  ]);
+
+  if (users.error || offices.error) {
+    throw users.error ?? offices.error;
+  }
+
+  const shown = users.data.slice(0, PAGE_SIZE);
+
+  return (
+    <>
       {shown.length === 0 ? (
         <EmptyState data-test={'users-empty'} title={t('admin.noUsers')} />
       ) : (
         <ul className={LIST}>
           {shown.map((user) => {
-            const self = user.account_id === profile.account_id;
+            const self = user.account_id === selfId;
 
             // What tells two people apart: department and batch, ID, office
             const detail = self
@@ -194,7 +227,7 @@ async function UsersPage({
           )}
         </nav>
       ) : null}
-    </AppPage>
+    </>
   );
 }
 
