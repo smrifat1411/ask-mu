@@ -116,6 +116,16 @@ class TextTests(unittest.TestCase):
         self.assertFalse(is_bangla("aj class ache"))
 
 
+class CpuQuotaTests(unittest.TestCase):
+    def test_threads_follow_the_container_limit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            limit = Path(folder) / "cpu.max"
+            for text, threads in [("200000 100000\n", 2), ("50000 100000\n", 1), ("max 100000\n", 0)]:
+                limit.write_text(text)
+                self.assertEqual(predict.cpu_quota(limit), threads, text)
+            self.assertEqual(predict.cpu_quota(Path(folder) / "missing"), 0)
+
+
 class DatasetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

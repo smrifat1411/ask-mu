@@ -2,10 +2,16 @@ import 'server-only';
 
 const MODEL_URL = process.env.MODEL_URL ?? 'http://127.0.0.1:8100';
 
-// The service answers in milliseconds, so this only ever means it is in trouble
+// The service answers in about 100 ms, so this means a slow moment or trouble
 const MODEL_TIMEOUT_MS = 2000;
 
+// One slow answer must not read as "down" (one did on 2026-11-15, after a quiet night).
+// The calls only compute, so asking twice is safe
 export async function askModel<T>(path: string, body: object) {
+  return postModel<T>(path, body).catch(() => postModel<T>(path, body));
+}
+
+async function postModel<T>(path: string, body: object) {
   const response = await fetch(`${MODEL_URL}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

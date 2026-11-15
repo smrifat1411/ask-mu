@@ -30,6 +30,16 @@ VOCABULARY = "vocabulary.json"
 FALLBACK_CATEGORY = "general"
 
 
+def cpu_quota(path=Path("/sys/fs/cgroup/cpu.max")):
+    """The container's CPU limit. ONNX Runtime counts the host's cores, and more threads
+    than the limit get the container throttled (7 of 15 questions on the VPS, 2026-11-15)."""
+    try:
+        quota, period = path.read_text().split()
+        return max(1, int(quota) // int(period))
+    except (OSError, ValueError):
+        return 0  # no limit, or not Linux: ONNX Runtime's own choice
+
+
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
@@ -41,8 +51,13 @@ class Network:
         self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self.tokenizer.no_padding()
         self.tokenizer.enable_truncation(MAX_TOKENS)
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = cpu_quota()
+        # Waiting threads that spin use up the limit too (VPS, 165 questions, outputs
+        # identical: p95 198 ms with the defaults, 98 ms with 2 threads, 65 ms without spinning)
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session = onnxruntime.InferenceSession(
-            str(folder / NETWORK_FILE), providers=["CPUExecutionProvider"]
+            str(folder / NETWORK_FILE), options, providers=["CPUExecutionProvider"]
         )
         meta = folder / "meta.json"
         self.meta = json.loads(meta.read_text("utf-8")) if meta.exists() else {}
