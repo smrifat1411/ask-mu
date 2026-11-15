@@ -159,7 +159,9 @@ class TelegramPosts(unittest.TestCase):
         )
 
     def test_an_album_is_one_notice(self):
-        one = self.parse(media_group_id="55", photo=[{}], message_id=8, caption="Sports day")
+        one = self.parse(
+            media_group_id="55", photo=[{}], message_id=8, caption="Sports day"
+        )
         two = self.parse(media_group_id="55", photo=[{}], message_id=9)
         self.assertEqual(one["external_id"], two["external_id"])
 
@@ -294,17 +296,34 @@ class Website(DatabaseTest):
         self.assertEqual(self.notice_count(), 1)
         self.assertEqual(site.requests, [f"{LIST}?page=1"])
 
-    def test_a_page_of_routines_does_not_stop_the_search(self):
+    def test_class_routines_are_collected_as_notices(self):
+        routine = f"{SITE}/class_routine/collector-test"
         site = self.site(
             TITLE,
             extra={
-                f"{LIST}?page=1": link(f"{SITE}/class_routine/collector-test"),
+                f"{LIST}?page=1": link(routine),
+                routine: detail("CSE Routine Summer 2026"),
+                f"{LIST}?page=2": link(f"{SITE}/notice_board/collector-test-0"),
+            },
+        )
+        self.assertTrue(self.run_site(site))
+        self.assertIn(routine, site.requests)
+        self.assertEqual(self.notice_count("CSE Routine Summer 2026"), 1)
+        self.assertEqual(self.notice_count(), 1)
+
+    def test_other_announcement_kinds_do_not_stop_the_search(self):
+        # An event invitation is not collected, and a page of only those keeps the
+        # search going to the notices behind it.
+        site = self.site(
+            TITLE,
+            extra={
+                f"{LIST}?page=1": link(f"{SITE}/event/collector-test"),
                 f"{LIST}?page=2": link(f"{SITE}/notice_board/collector-test-0"),
             },
         )
         self.assertTrue(self.run_site(site))
         self.assertEqual(self.notice_count(), 1)
-        self.assertNotIn(f"{SITE}/class_routine/collector-test", site.requests)
+        self.assertNotIn(f"{SITE}/event/collector-test", site.requests)
 
     def test_a_listing_with_no_links_is_a_failure_not_a_quiet_day(self):
         before = self.health()[0]
@@ -396,7 +415,9 @@ class Bot(DatabaseTest):
 
     def test_an_album_is_one_notice_and_keeps_its_caption(self):
         for message_id, fields in ((1, {}), (2, {"caption": TITLE}), (3, {})):
-            update = self.update(media_group_id="5", photo=[{}], message_id=message_id, **fields)
+            update = self.update(
+                media_group_id="5", photo=[{}], message_id=message_id, **fields
+            )
             telegram.handle_update(self.conn, update)
         titles = self.conn.execute(
             "select n.title from public.notices n "
@@ -495,6 +516,12 @@ class ModelCalls(unittest.TestCase):
             notices.read_notice({**item(), "original_url": url})
         self.assertEqual(ask.call_args.args[1]["category"], "exam")
 
+    def test_the_class_routine_section_is_passed_on_as_the_category(self):
+        url = f"{SITE}/class_routine/dept-of-cse-routine-summer-2026"
+        with mock.patch("notices.ask_model", return_value=None) as ask:
+            notices.read_notice({**item(), "original_url": url})
+        self.assertEqual(ask.call_args.args[1]["category"], "exam")
+
     def test_other_pages_leave_the_category_to_the_model(self):
         with mock.patch("notices.ask_model", return_value=None) as ask:
             notices.read_notice({**item(), "original_url": f"{SITE}/notice_board/1"})
@@ -539,7 +566,12 @@ class FilePosts(unittest.TestCase):
         self.assertNotEqual(first["content_hash"], second["content_hash"])
 
     def test_a_text_post_keeps_its_old_hash(self):
-        post = {"message_id": 7, "date": 1780000000, "chat": {"id": -1}, "text": "Title\nBody"}
+        post = {
+            "message_id": 7,
+            "date": 1780000000,
+            "chat": {"id": -1},
+            "text": "Title\nBody",
+        }
         parsed = telegram.parse_post(post, self.SOURCE)
         self.assertEqual(
             parsed["content_hash"],
@@ -628,7 +660,9 @@ class ModelDecisions(DatabaseTest):
         self.assertEqual(set(payload["notice"]), {"title", "body"})
         self.assertEqual(set(payload["candidates"][0]), {"id", "title", "body"})
         self.assertEqual(len(payload["notice"]["body"]), notices.MODEL_TEXT_LIMIT)
-        self.assertEqual(len(payload["candidates"][0]["body"]), notices.MODEL_TEXT_LIMIT)
+        self.assertEqual(
+            len(payload["candidates"][0]["body"]), notices.MODEL_TEXT_LIMIT
+        )
 
     def test_a_merge_window_of_three_days_in_both_directions(self):
         # Far from real notices, which would otherwise be candidates too
@@ -636,7 +670,9 @@ class ModelDecisions(DatabaseTest):
         for days, compared in ((3, True), (-3, True), (4, False), (-4, False)):
             with self.subTest(days=days):
                 title = f"Window notice {days}"
-                stored = item(title=title, external_id=title, published=when, body=self.BODY)
+                stored = item(
+                    title=title, external_id=title, published=when, body=self.BODY
+                )
                 save_notice(self.cur, self.a, stored)
                 self.ask_model.reset_mock()
                 other = item(
@@ -653,19 +689,27 @@ class ModelDecisions(DatabaseTest):
     def test_an_official_copy_of_the_same_text_lifts_the_notice_to_official(self):
         same = item(trust="unverified", body=self.BODY)
         save_notice(self.cur, self.b, same)
-        official = {**item(external_id="2", body=self.BODY), "content_hash": same["content_hash"]}
+        official = {
+            **item(external_id="2", body=self.BODY),
+            "content_hash": same["content_hash"],
+        }
         self.assertEqual(save_notice(self.cur, self.a, official), "merged")
         self.assertEqual(
-            self.scalar("select trust from public.notices where title = %s", TITLE), "official"
+            self.scalar("select trust from public.notices where title = %s", TITLE),
+            "official",
         )
 
     def test_an_unverified_copy_never_lowers_an_official_notice(self):
         same = item(body=self.BODY)
         save_notice(self.cur, self.a, same)
-        copy = {**item(trust="unverified", external_id="2", body=self.BODY), "content_hash": same["content_hash"]}
+        copy = {
+            **item(trust="unverified", external_id="2", body=self.BODY),
+            "content_hash": same["content_hash"],
+        }
         save_notice(self.cur, self.b, copy)
         self.assertEqual(
-            self.scalar("select trust from public.notices where title = %s", TITLE), "official"
+            self.scalar("select trust from public.notices where title = %s", TITLE),
+            "official",
         )
 
     def test_a_bare_short_post_is_never_sent_for_matching(self):
@@ -797,7 +841,11 @@ class Reclassify(DatabaseTest):
             "batch": None,
         }
         notices.reclassify(self.conn)
-        calls = [call.args[1] for call in self.ask_model.call_args_list if call.args[0] == "/notice"]
+        calls = [
+            call.args[1]
+            for call in self.ask_model.call_args_list
+            if call.args[0] == "/notice"
+        ]
         self.assertTrue(any(call.get("category") == "exam" for call in calls))
 
     def test_it_stops_when_the_service_is_down(self):

@@ -95,8 +95,10 @@ def ask_model(path: str, payload: dict):
 
 def model_reading(n):
     payload = {"title": n["title"], "body": n["body"]}
-    # The website files routines under Exam Schedule, which beats any guess
-    if "/exam_schedule/" in (n.get("original_url") or ""):
+    # The site's own filing beats any guess: exam schedules and class routines both
+    # belong under the exam category (there is no separate routine category)
+    url = n.get("original_url") or ""
+    if "/exam_schedule/" in url or "/class_routine/" in url:
         payload["category"] = "exam"
     return ask_model("/notice", payload)
 
@@ -332,7 +334,9 @@ def reclassify(conn) -> Counter:
     for notice_id, title, body, url in rows:
         found = model_reading({"title": title, "body": body, "original_url": url})
         if found is None:
-            raise SystemExit("The model service is not answering, so nothing more changed")
+            raise SystemExit(
+                "The model service is not answering, so nothing more changed"
+            )
         conn.execute(
             "update public.notices set category = %s, department = %s, batch = %s "
             "where id = %s",

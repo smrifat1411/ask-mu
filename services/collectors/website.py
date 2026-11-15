@@ -46,8 +46,12 @@ MAX_PAGE_BYTES = 5_000_000
 MAX_LIST_PAGES = 10
 
 LINK_RE = re.compile(r'href="(https://metrouni\.edu\.bd/sites/announcement/[^"]+)"')
-# The listing also holds class routines, which are not notices
-NOTICE_URL_RE = re.compile(r"/sites/announcement/.*/(notice_board|exam_schedule)/")
+# Notices, exam schedules and class routines; class routines are public and are the one
+# topic chat could not answer, so they are collected too (Batch 20). Other announcement
+# kinds (event invitations, press) are left out.
+NOTICE_URL_RE = re.compile(
+    r"/sites/announcement/.*/(notice_board|exam_schedule|class_routine)/"
+)
 TITLE_RE = re.compile(r'<h2 class="display-6[^"]*">(.*?)</h2>', re.S)
 CARD_RE = re.compile(
     r'info-card-label">([^<]+)</span>\s*<span class="info-card-value">([^<]*)</span>'
@@ -130,7 +134,7 @@ def collect(conn, source_id, get=fetch, delay=DELAY_SECONDS) -> Counter:
         )
         new = unseen(conn, source_id, urls)
         # Newest first, so a page of known notices means the rest are known too.
-        # A page of only class routines says nothing, so the search goes on.
+        # A page of only other announcement kinds says nothing, so the search goes on.
         if urls and not new:
             break
 
