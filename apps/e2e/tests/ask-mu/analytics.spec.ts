@@ -6,7 +6,7 @@ import { toCsv } from '../../../web/app/[locale]/(app)/home/admin/_lib/csv';
 import { AccountsPageObject } from './accounts.po';
 
 // Local Supabase only: the well-known development keys
-const SUPABASE = 'http://127.0.0.1:54321';
+const SUPABASE = process.env.E2E_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const service = createClient(
   SUPABASE,
   'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',

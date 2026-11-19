@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import {
@@ -10,6 +11,7 @@ import {
   Globe,
   Hourglass,
   Pause,
+  Plus,
   RefreshCw,
   Send,
   TriangleAlert,
@@ -29,6 +31,7 @@ import {
   BADGE_QUIET,
   BADGE_SUCCESS,
   BADGE_UNVERIFIED,
+  BUTTON_PRIMARY,
   CARD,
   EYEBROW,
   HINT,
@@ -39,12 +42,16 @@ import {
   ROW_SUB,
   ROW_TITLE,
   RowsSkeleton,
+  SMALL,
   Waiting,
   WarnBanner,
 } from '../../../_components/ui';
 import {
+  MonitorRules,
   RefreshWhilePending,
+  RestoreButton,
   SourceActions,
+  type SourceSetup,
   TestAlertButton,
 } from '../_components/source-controls';
 
@@ -81,12 +88,6 @@ async function SourcesPage() {
     </AppPage>
   );
 }
-
-// What each collector does; a source not named here shows its name alone
-const WHAT: Record<string, 'website' | 'pages'> = {
-  'MU Website Notices': 'website',
-  'MU Page Check': 'pages',
-};
 
 async function Sources() {
   const client = getSupabaseServerClient();
@@ -127,12 +128,15 @@ async function Sources() {
       : time(value);
   };
 
-  const collected = health.data.filter((source) => source.every_minutes);
-  const forwarded = health.data.filter((source) => source.forwarded);
-  // A source with no schedule of its own, such as a connected Telegram channel
-  const others = health.data.filter(
-    (source) => !source.every_minutes && !source.forwarded,
+  // Every source a collector reads: the page check, listings and connected channels
+  const collected = health.data.filter(
+    (source) =>
+      !source.archived_at &&
+      !source.forwarded &&
+      (source.every_minutes || source.kind === 'telegram'),
   );
+  const archived = health.data.filter((source) => source.archived_at);
+  const forwarded = health.data.filter((source) => source.forwarded);
   const alert = alerts.data;
   const pending =
     collected.some((source) => source.fetch_state) ||
@@ -142,11 +146,39 @@ async function Sources() {
     <>
       <RefreshWhilePending pending={pending} />
 
-      <h2 className={EYEBROW}>{t('admin.collected')}</h2>
+      <div className={'flex items-center justify-between gap-3'}>
+        <h2 className={EYEBROW}>{t('admin.collected')}</h2>
+
+        <Link
+          className={cn(BUTTON_PRIMARY, SMALL)}
+          data-test={'add-source'}
+          href={pathsConfig.app.adminSourcesNew}
+        >
+          <Plus {...ICON} className={'size-5'} />
+          {t('admin.addSource')}
+        </Link>
+      </div>
 
       <div className={'grid items-start gap-3 lg:grid-cols-2'}>
         {collected.map((source) => {
-          const what = WHAT[source.name];
+          const role: SourceSetup['role'] = source.page_check
+            ? 'pages'
+            : source.kind === 'telegram'
+              ? 'telegram'
+              : 'listing';
+          const kinds = (source.kinds ?? []) as SourceSetup['kinds'];
+          const what =
+            role === 'pages'
+              ? t('admin.sourceWhat.pages')
+              : role === 'telegram'
+                ? t('admin.postsFrom', { channel: source.channel ?? '' })
+                : kinds.length === 3
+                  ? t('admin.sourceWhat.website')
+                  : kinds
+                      .map((kind) => t(`admin.kindNames.${kind}`))
+                      .join(', ');
+          // A channel that has never been read: the bot is not set up or not in it yet
+          const waiting = role === 'telegram' && !source.last_success_at;
           const every = source.every_minutes ?? 0;
           const state = source.fetch_state as 'asked' | 'running' | null;
           const failing =
@@ -158,6 +190,11 @@ async function Sources() {
             <span className={BADGE_QUIET}>
               <Pause {...ICON} className={'size-3.5'} />
               {t('admin.paused')}
+            </span>
+          ) : waiting ? (
+            <span className={BADGE_QUIET}>
+              <Hourglass {...ICON} className={'size-3.5'} />
+              {t('admin.waitingBot')}
             </span>
           ) : state ? (
             <span className={BADGE_PENDING}>
@@ -182,17 +219,36 @@ async function Sources() {
 
           const facts: [string, string][] = [
             [t('admin.lastSuccess'), time(source.last_success_at)],
-            [
-              t('admin.nextRun'),
-              source.next_run_at ? nextRun(source.next_run_at) : '—',
-            ],
+            ...(role === 'telegram'
+              ? []
+              : [
+                  [
+                    t('admin.nextRun'),
+                    source.next_run_at ? nextRun(source.next_run_at) : '—',
+                  ] as [string, string],
+                ]),
             [
               t('admin.items'),
-              t(what === 'pages' ? 'admin.pageCount' : 'admin.noticeCount', {
+              t(role === 'pages' ? 'admin.pageCount' : 'admin.noticeCount', {
                 count: source.item_count,
               }),
             ],
           ];
+
+          const setup: SourceSetup = {
+            id: source.id,
+            name: source.name,
+            role,
+            trust: source.trust as SourceSetup['trust'],
+            department: source.department,
+            kinds,
+            every: source.every_minutes,
+            delay: source.delay_seconds,
+            pages: source.pages_per_run,
+            active: source.is_active,
+            items: Number(source.item_count),
+            address: role === 'telegram' ? source.channel : source.url,
+          };
 
           if (source.last_failure_at && !failing) {
             facts.push([t('admin.lastFailure'), time(source.last_failure_at)]);
@@ -207,8 +263,10 @@ async function Sources() {
             >
               <div className={'flex items-start gap-3'}>
                 <span aria-hidden className={INITIALS}>
-                  {what === 'pages' ? (
+                  {role === 'pages' ? (
                     <FileSearch {...ICON} className={'size-5'} />
+                  ) : role === 'telegram' ? (
+                    <Send {...ICON} className={'size-5'} />
                   ) : (
                     <Globe {...ICON} className={'size-5'} />
                   )}
@@ -219,10 +277,15 @@ async function Sources() {
 
                   <p className={ROW_SUB}>
                     {[
-                      what ? t(`admin.sourceWhat.${what}`) : null,
-                      source.is_active
-                        ? t('admin.every', { n: every })
-                        : t('admin.paused'),
+                      what,
+                      !source.is_active
+                        ? t('admin.paused')
+                        : role === 'telegram'
+                          ? t('admin.readsAsTheyCome')
+                          : t('admin.every', { n: every }),
+                      source.trust === 'unverified'
+                        ? t('admin.trustUnverified')
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -269,6 +332,10 @@ async function Sources() {
                 </WarnBanner>
               ) : null}
 
+              {waiting && source.is_active ? (
+                <p className={HINT}>{t('admin.waitingBotLine')}</p>
+              ) : null}
+
               {source.is_active ? null : (
                 <p className={HINT}>
                   {source.paused_by && source.paused_at
@@ -282,10 +349,7 @@ async function Sources() {
               )}
 
               <SourceActions
-                active={source.is_active}
-                every={every}
-                id={source.id}
-                name={source.name}
+                setup={setup}
                 state={state}
                 wait={source.fetch_wait_seconds}
               />
@@ -293,6 +357,45 @@ async function Sources() {
           );
         })}
       </div>
+
+      {archived.length ? (
+        <details className={'group'} data-test={'archived-sources'}>
+          <summary className={cn(EYEBROW, 'cursor-pointer')}>
+            {t('admin.archived')} ({archived.length})
+          </summary>
+
+          <ul className={cn(LIST, 'mt-2')}>
+            {archived.map((source) => (
+              <li className={ROW} data-test={'archived-row'} key={source.id}>
+                <span aria-hidden className={INITIALS}>
+                  {source.kind === 'telegram' ? (
+                    <Send {...ICON} className={'size-5'} />
+                  ) : (
+                    <Globe {...ICON} className={'size-5'} />
+                  )}
+                </span>
+
+                <div className={'min-w-0 flex-1'}>
+                  <h3 className={ROW_TITLE}>{source.name}</h3>
+                  <p className={ROW_SUB}>
+                    {source.archived_by
+                      ? t('admin.archivedLine', {
+                          name: source.archived_by,
+                          date: time(source.archived_at),
+                        })
+                      : t('admin.archivedLineNoName', {
+                          date: time(source.archived_at),
+                        })}{' '}
+                    · {t('admin.noticeCount', { count: source.item_count })}
+                  </p>
+                </div>
+
+                <RestoreButton id={source.id} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       <h2 className={EYEBROW}>{t('admin.alerts')}</h2>
 
@@ -308,7 +411,9 @@ async function Sources() {
 
           <div className={'min-w-0 flex-1'}>
             <h3 className={ROW_TITLE}>{t('admin.alertsTitle')}</h3>
-            <p className={ROW_SUB}>{t('admin.alertsSub')}</p>
+            <p className={ROW_SUB}>
+              {t('admin.alertsSub', { n: alert?.monitor_every_minutes ?? 5 })}
+            </p>
           </div>
 
           {alert?.ready ? (
@@ -326,7 +431,9 @@ async function Sources() {
 
         {alert?.ready ? (
           <>
-            <p className={HINT}>{t('admin.alertsOnText')}</p>
+            <p className={HINT}>
+              {t('admin.alertsOnText', { n: alert.alert_after_failures })}
+            </p>
 
             <dl
               className={
@@ -358,40 +465,18 @@ async function Sources() {
           ready={Boolean(alert?.ready)}
           state={alert?.test_state === 'asked' ? 'asked' : null}
           wait={alert?.test_wait_seconds ?? 0}
-        />
+        >
+          {alert ? (
+            <MonitorRules
+              rules={{
+                every: alert.monitor_every_minutes,
+                after: alert.alert_after_failures,
+                backup: alert.backup_late_hours,
+              }}
+            />
+          ) : null}
+        </TestAlertButton>
       </section>
-
-      {others.length ? (
-        <>
-          <h2 className={EYEBROW}>{t('admin.otherSources')}</h2>
-
-          <ul className={LIST}>
-            {others.map((source) => (
-              <li className={ROW} data-test={'source-row'} key={source.id}>
-                <span aria-hidden className={INITIALS}>
-                  <Send {...ICON} className={'size-5'} />
-                </span>
-
-                <div className={'min-w-0 flex-1'}>
-                  <h3 className={ROW_TITLE}>{source.name}</h3>
-                  <p className={ROW_SUB}>
-                    {t('admin.noticeCount', { count: source.item_count })} ·{' '}
-                    {t('admin.lastSuccess')} {time(source.last_success_at)}
-                  </p>
-                </div>
-
-                {!source.is_active ? (
-                  <span className={BADGE_QUIET}>{t('admin.inactive')}</span>
-                ) : source.behind ? (
-                  <span className={BADGE_UNVERIFIED}>{t('admin.behind')}</span>
-                ) : (
-                  <span className={BADGE_SUCCESS}>{t('admin.healthy')}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
 
       <h2 className={EYEBROW}>{t('admin.forwarded')}</h2>
 

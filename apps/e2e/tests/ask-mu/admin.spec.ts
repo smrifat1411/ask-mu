@@ -6,7 +6,7 @@ import { AccountsPageObject } from './accounts.po';
 
 // Local Supabase only: the well-known development secret key
 const admin = createClient(
-  'http://127.0.0.1:54321',
+  process.env.E2E_SUPABASE_URL ?? 'http://127.0.0.1:54321',
   'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
 );
 
@@ -488,6 +488,188 @@ test.describe('Review queue and admin pages', () => {
         is_active: true,
         fetch_requested_at: null,
       });
+    }
+  });
+
+  test('admin adds a listing after a test, changes it, archives and restores it', async ({
+    browser,
+  }) => {
+    const NAME = `${TAG} Listing`;
+    const ADDRESS = `https://metrouni.edu.bd/sites/${TAG}/announcement`;
+
+    try {
+      const boss = await signInAs(browser, {
+        role: 'admin',
+        status: 'approved',
+      });
+
+      await boss.page.goto('/home/admin/sources');
+      await boss.page.getByTestId('add-source').click();
+      await boss.page.waitForURL('**/home/admin/sources/new');
+
+      await boss.page.getByTestId('source-name').fill(NAME);
+      await boss.page.getByTestId('source-address').fill(ADDRESS);
+      await expect(boss.page.getByTestId('source-add')).toBeDisabled();
+      await boss.page.getByTestId('source-test').click();
+      await expect(boss.page.getByTestId('source-testing')).toBeVisible();
+
+      // A stand-in for the collector: it read the page and found three notices
+      const { error } = await admin
+        .from('source_tests')
+        .update({
+          started_at: new Date().toISOString(),
+          finished_at: new Date().toISOString(),
+          state: 'ok',
+          result: {
+            found: 3,
+            kinds: { notice_board: 2, exam_schedule: 0, class_routine: 1 },
+            rows: [[`${TAG} first notice`, '2026-11-10', 'notice_board']],
+            seconds: 1.2,
+          },
+        })
+        .eq('address', ADDRESS);
+
+      expect(error).toBeNull();
+
+      const result = boss.page.getByTestId('source-test-result');
+
+      await expect(result).toHaveAttribute('data-state', 'ok', {
+        timeout: 10_000,
+      });
+      await expect(result).toContainText('Found 3 notices');
+      await expect(boss.page.getByText(`${TAG} first notice`)).toBeVisible();
+
+      // Another address is untested, so Save waits for a new test
+      await boss.page.getByTestId('source-address').fill(`${ADDRESS}x`);
+      await expect(boss.page.getByTestId('source-test-stale')).toBeVisible();
+      await expect(boss.page.getByTestId('source-add')).toBeDisabled();
+      await boss.page.getByTestId('source-address').fill(ADDRESS);
+      await boss.page.getByTestId('source-add').click();
+
+      await boss.page.waitForURL('**/home/admin/sources');
+
+      const card = boss.page
+        .getByTestId('source-card')
+        .filter({ hasText: NAME });
+
+      await expect(card).toBeVisible();
+      await card.getByTestId('source-settings').click();
+
+      const sheet = boss.page.getByTestId('source-settings-sheet');
+
+      await sheet.locator('label').filter({ hasText: /^3 s$/ }).click();
+      await sheet.locator('label').filter({ hasText: /^5$/ }).click();
+      await sheet.getByTestId('source-save').click();
+      await expect(sheet).toBeHidden();
+
+      await expect
+        .poll(async () => {
+          const { data } = await admin
+            .from('sources')
+            .select('delay_seconds, pages_per_run')
+            .eq('name', NAME)
+            .single();
+
+          return data;
+        })
+        .toEqual({ delay_seconds: 3, pages_per_run: 5 });
+
+      await card.getByTestId('source-settings').click();
+      await sheet.getByTestId('source-archive').click();
+      await boss.page.getByTestId('source-archive-confirm').click();
+      await expect(card).toBeHidden();
+
+      const archived = boss.page.getByTestId('archived-sources');
+
+      await archived.locator('summary').click();
+      await archived
+        .getByTestId('archived-row')
+        .filter({ hasText: NAME })
+        .getByTestId('source-restore')
+        .click();
+
+      // Back, paused, so it does not fetch until an admin says so
+      await expect(card).toHaveAttribute('data-state', 'paused');
+    } finally {
+      await admin.from('sources').delete().eq('name', NAME);
+    }
+  });
+
+  test('admin adds a channel before the bot is set up, and sets the alert rules', async ({
+    browser,
+  }) => {
+    const NAME = `${TAG} Channel`;
+    const HANDLE = `@e2e_${Date.now()}`;
+
+    try {
+      const boss = await signInAs(browser, {
+        role: 'admin',
+        status: 'approved',
+      });
+
+      await boss.page.goto('/home/admin/sources/new');
+      await boss.page.getByTestId('source-kind-telegram').click();
+      await boss.page.getByTestId('source-name').fill(NAME);
+      await boss.page.getByTestId('source-address').fill(HANDLE);
+      await boss.page.getByTestId('source-test').click();
+
+      // A stand-in for the monitor, which has no bot token here
+      await expect
+        .poll(async () => {
+          const { data } = await admin
+            .from('source_tests')
+            .update({
+              started_at: new Date().toISOString(),
+              finished_at: new Date().toISOString(),
+              state: 'unchecked',
+            })
+            .eq('address', HANDLE)
+            .select('id');
+
+          return data?.length;
+        })
+        .toBe(1);
+
+      await expect(boss.page.getByTestId('source-test-result')).toHaveAttribute(
+        'data-state',
+        'unchecked',
+        { timeout: 10_000 },
+      );
+      await boss.page.getByTestId('source-add').click();
+      await boss.page.waitForURL('**/home/admin/sources');
+
+      const card = boss.page
+        .getByTestId('source-card')
+        .filter({ hasText: NAME });
+
+      await expect(card).toContainText('Waiting for the bot');
+      await expect(card.getByTestId('fetch-now')).toHaveCount(0);
+
+      await boss.page.getByTestId('monitor-rules').click();
+
+      const rules = boss.page.getByTestId('monitor-rules-sheet');
+
+      await rules
+        .locator('label')
+        .filter({ hasText: /^1 min$/ })
+        .click();
+      await rules.getByTestId('monitor-save').click();
+      await expect(boss.page.getByTestId('alerts-card')).toContainText(
+        'every minute',
+      );
+
+      // Back to the default: the rule is app-wide
+      await boss.page.getByTestId('monitor-rules').click();
+      await rules
+        .locator('label')
+        .filter({ hasText: /^5 min$/ })
+        .click();
+      await rules.getByTestId('monitor-save').click();
+      await expect(boss.page.getByTestId('alerts-card')).toContainText(
+        'every 5 minutes',
+      );
+    } finally {
+      await admin.from('sources').delete().eq('name', NAME);
     }
   });
 

@@ -66,28 +66,37 @@ export type Database = {
       }
       app_settings: {
         Row: {
+          alert_after_failures: number
           alerts_ready: boolean
           auto_approve_by: string | null
           auto_approve_since: string | null
+          backup_late_hours: number
           id: boolean
+          monitor_every_minutes: number
           test_alert_error: string | null
           test_alert_requested_at: string | null
           test_alert_sent_at: string | null
         }
         Insert: {
+          alert_after_failures?: number
           alerts_ready?: boolean
           auto_approve_by?: string | null
           auto_approve_since?: string | null
+          backup_late_hours?: number
           id?: boolean
+          monitor_every_minutes?: number
           test_alert_error?: string | null
           test_alert_requested_at?: string | null
           test_alert_sent_at?: string | null
         }
         Update: {
+          alert_after_failures?: number
           alerts_ready?: boolean
           auto_approve_by?: string | null
           auto_approve_since?: string | null
+          backup_late_hours?: number
           id?: boolean
+          monitor_every_minutes?: number
           test_alert_error?: string | null
           test_alert_requested_at?: string | null
           test_alert_sent_at?: string | null
@@ -596,10 +605,55 @@ export type Database = {
         }
         Relationships: []
       }
+      source_tests: {
+        Row: {
+          address: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          requested_at: string
+          requested_by: string
+          result: Json | null
+          started_at: string | null
+          state: string | null
+          used_at: string | null
+        }
+        Insert: {
+          address: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          requested_at?: string
+          requested_by: string
+          result?: Json | null
+          started_at?: string | null
+          state?: string | null
+          used_at?: string | null
+        }
+        Update: {
+          address?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["ask_mu_source_kind"]
+          requested_at?: string
+          requested_by?: string
+          result?: Json | null
+          started_at?: string | null
+          state?: string | null
+          used_at?: string | null
+        }
+        Relationships: []
+      }
       sources: {
         Row: {
+          archived_at: string | null
+          archived_by: string | null
           config: Json
           created_at: string | null
+          delay_seconds: number
           every_minutes: number | null
           fetch_requested_at: string | null
           id: string
@@ -609,13 +663,17 @@ export type Database = {
           last_failure_at: string | null
           last_success_at: string | null
           name: string
+          pages_per_run: number
           run_started_at: string | null
           updated_at: string | null
           url: string | null
         }
         Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
           config?: Json
           created_at?: string | null
+          delay_seconds?: number
           every_minutes?: number | null
           fetch_requested_at?: string | null
           id?: string
@@ -625,13 +683,17 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           name: string
+          pages_per_run?: number
           run_started_at?: string | null
           updated_at?: string | null
           url?: string | null
         }
         Update: {
+          archived_at?: string | null
+          archived_by?: string | null
           config?: Json
           created_at?: string | null
+          delay_seconds?: number
           every_minutes?: number | null
           fetch_requested_at?: string | null
           id?: string
@@ -641,6 +703,7 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           name?: string
+          pages_per_run?: number
           run_started_at?: string | null
           updated_at?: string | null
           url?: string | null
@@ -742,6 +805,17 @@ export type Database = {
         }
         Returns: string
       }
+      ask_mu_add_source: {
+        Args: {
+          p_department: Database["public"]["Enums"]["ask_mu_department"]
+          p_every_minutes: number
+          p_kinds: string[]
+          p_name: string
+          p_test: string
+          p_trust: string
+        }
+        Returns: string
+      }
       ask_mu_admin_update_profile: {
         Args: {
           p_account_id: string
@@ -769,6 +843,9 @@ export type Database = {
       ask_mu_alert_state: {
         Args: never
         Returns: {
+          alert_after_failures: number
+          backup_late_hours: number
+          monitor_every_minutes: number
           ready: boolean
           test_error: string
           test_sent_at: string
@@ -777,6 +854,7 @@ export type Database = {
         }[]
       }
       ask_mu_analytics: { Args: { p_days: number }; Returns: Json }
+      ask_mu_archive_source: { Args: { p_source: string }; Returns: undefined }
       ask_mu_audit_actors: {
         Args: never
         Returns: {
@@ -1001,7 +1079,15 @@ export type Database = {
         }
         Returns: undefined
       }
-      ask_mu_monitor_tick: { Args: { p_ready: boolean }; Returns: boolean }
+      ask_mu_monitor_tick: {
+        Args: { p_ready: boolean }
+        Returns: {
+          alert_after: number
+          backup_hours: number
+          every_minutes: number
+          test_waiting: boolean
+        }[]
+      }
       ask_mu_my_role: {
         Args: never
         Returns: Database["public"]["Enums"]["ask_mu_role"]
@@ -1035,7 +1121,12 @@ export type Database = {
       ask_mu_reject_notice: { Args: { p_id: string }; Returns: string }
       ask_mu_remove_knowledge: { Args: { p_source: string }; Returns: string }
       ask_mu_request_fetch: { Args: { p_source: string }; Returns: undefined }
+      ask_mu_request_source_test: {
+        Args: { p_address: string; p_kind: string }
+        Returns: string
+      }
       ask_mu_request_test_alert: { Args: never; Returns: undefined }
+      ask_mu_restore_source: { Args: { p_source: string }; Returns: undefined }
       ask_mu_review_content: { Args: { p_key: string }; Returns: undefined }
       ask_mu_review_profile: {
         Args: { p_account_id: string; p_approve: boolean }
@@ -1088,18 +1179,27 @@ export type Database = {
         }[]
       }
       ask_mu_set_auto_approve: { Args: { p_on: boolean }; Returns: undefined }
-      ask_mu_set_report_status: {
-        Args: { p_id: string; p_status: string }
+      ask_mu_set_monitor: {
+        Args: {
+          p_alert_after: number
+          p_backup_hours: number
+          p_every_minutes: number
+        }
         Returns: undefined
       }
-      ask_mu_set_source: {
-        Args: { p_active: boolean; p_every_minutes: number; p_source: string }
+      ask_mu_set_report_status: {
+        Args: { p_id: string; p_status: string }
         Returns: undefined
       }
       ask_mu_source_health: {
         Args: never
         Returns: {
+          archived_at: string
+          archived_by: string
           behind: boolean
+          channel: string
+          delay_seconds: number
+          department: Database["public"]["Enums"]["ask_mu_department"]
           every_minutes: number
           fetch_state: string
           fetch_wait_seconds: number
@@ -1108,18 +1208,32 @@ export type Database = {
           is_active: boolean
           item_count: number
           kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          kinds: string[]
           last_error: string
           last_failure_at: string
           last_success_at: string
           name: string
           next_run_at: string
+          page_check: boolean
+          pages_per_run: number
           paused_at: string
           paused_by: string
+          trust: string
+          url: string
         }[]
       }
       ask_mu_source_is_behind: {
         Args: { p_source: Database["public"]["Tables"]["sources"]["Row"] }
         Returns: boolean
+      }
+      ask_mu_source_test: {
+        Args: { p_test: string }
+        Returns: {
+          error: string
+          result: Json
+          state: string
+          waiting: boolean
+        }[]
       }
       ask_mu_sources_behind: {
         Args: never
@@ -1183,6 +1297,20 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      ask_mu_update_source: {
+        Args: {
+          p_active: boolean
+          p_delay_seconds: number
+          p_department: Database["public"]["Enums"]["ask_mu_department"]
+          p_every_minutes: number
+          p_kinds: string[]
+          p_name: string
+          p_pages_per_run: number
+          p_source: string
+          p_trust: string
+        }
+        Returns: undefined
       }
       ask_mu_verify_notice: { Args: { p_id: string }; Returns: undefined }
     }

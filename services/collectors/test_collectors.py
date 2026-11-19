@@ -68,6 +68,60 @@ class FakeSite:
         return page
 
 
+def card(url, title, date="Nov 02, 2026"):
+    return (
+        '<article class="announcement-item"><div class="announcement-date">'
+        f"<svg></svg> {date} </div>"
+        f'<h2 class="announcement-title"> <a href="{url}"> {title} </a> </h2></article>'
+    )
+
+
+class ListingTest(unittest.TestCase):
+    """Batch 24: Test before Save reads the first listing page once."""
+
+    def setUp(self):
+        self.enterContext(mock.patch("website.time.sleep"))
+
+    def test_it_reports_what_a_run_would_collect(self):
+        site = FakeSite(
+            {
+                f"{LIST}?page=1": card(f"{SITE}/notice_board/a", "Holiday on Friday")
+                + card(f"{SITE}/class_routine/b", "CSE Routine", "Oct 11, 2026")
+                + card(f"{SITE}/event/c", "An invitation"),
+            }
+        )
+        state, result, error = website.test_listing(LIST, site)
+        self.assertEqual((state, error), ("ok", None))
+        self.assertEqual(result["found"], 2)
+        self.assertEqual(
+            result["kinds"], {"notice_board": 1, "exam_schedule": 0, "class_routine": 1}
+        )
+        self.assertEqual(result["rows"][1], ["CSE Routine", "2026-10-11", "class_routine"])
+        self.assertEqual(
+            site.requests,
+            ["https://metrouni.edu.bd/robots.txt", f"{LIST}?page=1"],
+            "robots.txt and one listing page, nothing else",
+        )
+
+    def test_another_layout_is_refused_before_any_request(self):
+        site = FakeSite({})
+        for address in ("https://example.org/notices", "https://metrouni.edu.bd/about"):
+            self.assertEqual(website.test_listing(address, site)[2], "ask_mu_test_layout")
+        self.assertEqual(site.requests, [])
+
+    def test_robots_txt_is_obeyed(self):
+        site = FakeSite({"https://metrouni.edu.bd/robots.txt": "User-agent: *\nDisallow: /sites/"})
+        self.assertEqual(website.test_listing(LIST, site)[2], "ask_mu_test_robots")
+        self.assertNotIn(f"{LIST}?page=1", site.requests)
+
+    def test_a_missing_page_and_a_page_with_no_notices_fail(self):
+        missing = urllib.error.HTTPError(LIST, 404, "Not Found", {}, None)
+        state, result, error = website.test_listing(LIST, FakeSite({f"{LIST}?page=1": missing}))
+        self.assertEqual((state, result, error), ("failed", {"status": 404}, "ask_mu_test_status"))
+        empty = FakeSite({f"{LIST}?page=1": "<html>New design</html>"})
+        self.assertEqual(website.test_listing(LIST, empty)[2], "ask_mu_test_no_links")
+
+
 class TextRules(unittest.TestCase):
     def test_hash_scheme_matches_the_stored_notices(self):
         expected = hashlib.sha256(b"Title|2026-11-05|Body text").hexdigest()
@@ -279,14 +333,19 @@ class Website(DatabaseTest):
         pages.update({u: detail(t) for u, t in zip(urls, titles)})
         return FakeSite({**pages, **(extra or {})})
 
-    def run_site(self, site):
-        return website.run_once(self.conn, site, delay=0)
+    def source(self, **config):
+        # The seeded listing, as the loop claims it (Batch 24: every listing is a row)
+        found = next(s for s in website.listings(self.conn) if s["url"] == LIST)
+        return {**found, "config": {**found["config"], **config}}
+
+    def run_site(self, site, **config):
+        return website.run_once(self.conn, self.source(**config), site, delay=0)
 
     def health(self):
         return self.conn.execute(
             "select last_success_at, last_failure_at, last_error from public.sources "
-            "where kind = 'website' and name = %s",
-            (website.SOURCE_NAME,),
+            "where kind = 'website' and url = %s",
+            (LIST,),
         ).fetchone()
 
     def test_a_second_run_stores_nothing_and_fetches_only_the_list(self):
@@ -327,7 +386,9 @@ class Website(DatabaseTest):
         self.assertEqual(self.notice_count("EEE Routine"), 0)
 
         site.requests.clear()
-        self.assertTrue(website.run_once(self.conn, site, delay=0, backfill=True))
+        self.assertTrue(
+            website.run_once(self.conn, self.source(), site, delay=0, backfill=True)
+        )
         self.assertEqual(self.notice_count("EEE Routine"), 1)
         self.assertEqual(
             site.requests,
@@ -378,6 +439,30 @@ class Website(DatabaseTest):
         self.assertEqual(self.notice_count(), 1)
         self.assertEqual(self.notice_count(TITLE + " part two"), 1)
 
+    def test_a_listing_keeps_only_the_kinds_an_admin_ticked(self):
+        routine = f"{SITE}/class_routine/collector-test"
+        site = self.site(TITLE, extra={routine: detail("CSE Routine Summer 2026")})
+        site.pages[f"{LIST}?page=1"] += link(routine)
+        self.assertTrue(self.run_site(site, kinds=["notice_board"]))
+        self.assertNotIn(routine, site.requests)
+        self.assertEqual(self.notice_count(), 1)
+
+    def test_a_listing_gives_its_label_and_department(self):
+        # The model is down here, so the department comes from the source alone
+        self.assertTrue(
+            self.run_site(self.site(TITLE), trust="unverified", department="cse")
+        )
+        row = self.conn.execute(
+            "select trust::text, department::text from public.notices where title = %s",
+            (TITLE,),
+        ).fetchone()
+        self.assertEqual(row, ("unverified", "cse"))
+
+    def test_a_listing_waits_its_own_delay(self):
+        with mock.patch("website.time.sleep") as sleep:
+            website.run_once(self.conn, {**self.source(), "delay": 5}, self.site(TITLE))
+        self.assertEqual({call.args[0] for call in sleep.call_args_list}, {5})
+
     def test_the_site_being_down_is_recorded_without_touching_notices(self):
         total = self.scalar("select count(*) from public.notices")
         down = FakeSite({f"{LIST}?page=1": urllib.error.URLError("no route to host")})
@@ -387,19 +472,18 @@ class Website(DatabaseTest):
 
 
 class RunWhenDue(DatabaseTest):
-    """Batch 23: a collector runs when its interval has passed or an admin asked."""
+    """Batch 23: a collector runs when its interval has passed or an admin asked.
+    Batch 24: it runs every source of its kind that is due, and none archived."""
 
     def set_source(self, **values):
         # As postgres: the collector itself cannot write these
         self.conn.execute("reset role")
         sets = ", ".join(f"{column} = {value}" for column, value in values.items())
-        self.conn.execute(
-            f"update public.sources set {sets} where name = %s", (website.SOURCE_NAME,)
-        )
+        self.conn.execute(f"update public.sources set {sets} where url = %s", (LIST,))
         self.conn.execute("set local role ask_mu_collector")
 
     def due(self):
-        return notices.claim_run(self.conn, website.SOURCE_NAME)
+        return notices.claim_run(self.conn, notices.LISTINGS)
 
     def test_it_waits_for_its_interval(self):
         self.set_source(run_started_at="now() - interval '10 minutes'")
@@ -420,6 +504,20 @@ class RunWhenDue(DatabaseTest):
         self.set_source(is_active="false", run_started_at="null", fetch_requested_at="now()")
         self.assertFalse(self.due())
 
+    def test_an_archived_source_never_runs(self):
+        self.set_source(archived_at="now()", run_started_at="null", fetch_requested_at="now()")
+        self.assertFalse(self.due())
+
+    def test_each_listing_runs_with_its_own_settings(self):
+        self.set_source(run_started_at="null")
+        source = self.due()
+        self.assertEqual(
+            (source["url"], source["delay"], source["pages"], source["config"]["trust"]),
+            (LIST, 2, 10, "official"),
+        )
+        self.assertIsNone(self.due(), "the page check is not a listing")
+        self.assertIsNotNone(notices.claim_run(self.conn, notices.PAGE_CHECK))
+
     def test_the_loop_runs_only_when_due(self):
         self.set_source(run_started_at="now() - interval '1 hour'")
         run_once = mock.Mock()
@@ -428,8 +526,9 @@ class RunWhenDue(DatabaseTest):
             mock.patch("notices.time.sleep", side_effect=[None, StopIteration]),
             self.assertRaises(StopIteration),
         ):
-            notices.run_when_due(website.SOURCE_NAME, run_once)
-        run_once.assert_called_once_with(self.conn)
+            notices.run_when_due(notices.LISTINGS, run_once)
+        run_once.assert_called_once()
+        self.assertEqual(run_once.call_args.args[1]["url"], LIST)
 
 
 class Bot(DatabaseTest):
@@ -449,6 +548,24 @@ class Bot(DatabaseTest):
             "select trust::text from public.notices where title = %s", TITLE
         )
         self.assertEqual(trust, "official")
+
+    def test_a_channel_added_by_username_is_found_by_it(self):
+        # Added on the Sources page before the bot could look up its chat ID
+        self.conn.execute("set local role postgres")
+        self.add_source("Collector test C", {"username": "mu_channel", "department": "cse"})
+        self.conn.execute("set local role ask_mu_collector")
+        self.assertEqual(telegram.handle_update(self.conn, self.update(chat=-777)), "new")
+        department = self.scalar(
+            "select department::text from public.notices where title = %s", TITLE
+        )
+        self.assertEqual(department, "cse")
+
+    def test_an_archived_channel_is_ignored(self):
+        self.conn.execute("set local role postgres")
+        self.conn.execute(
+            "update public.sources set archived_at = now() where id = %s", (self.a,)
+        )
+        self.assertIsNone(telegram.handle_update(self.conn, self.update()))
 
     def test_a_channel_nobody_connected_is_ignored(self):
         self.assertIsNone(telegram.handle_update(self.conn, self.update(chat=-999)))

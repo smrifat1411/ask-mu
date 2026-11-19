@@ -2,9 +2,9 @@
 
     TELEGRAM_BOT_TOKEN=... uv run telegram.py
 
-To connect a channel, make the bot its admin, then run add-telegram-channel.sql. Posts
-from any other chat are ignored: anyone can add a bot to their own channel, and that
-must not put their posts in the hub.
+To connect a channel, make the bot its admin, then add it on the admin Sources page (by
+@username or chat ID, Batch 24). Posts from any other chat are ignored: anyone can add a
+bot to their own channel, and that must not put their posts in the hub.
 
 The offset is not saved. Telegram forgets an update once a later offset is asked for,
 so after a restart it sends the unconfirmed ones again, and saving is safe to repeat.
@@ -96,6 +96,7 @@ def parse_post(post, source):
         "published_at": published,
         "category": categorize(title),
         "trust": source["config"].get("trust", "unverified"),
+        "department": source["config"].get("department"),
         # An album arrives as one update per photo, but it is one notice
         "external_id": f"album:{album}" if album else str(post["message_id"]),
         "original_url": url,
@@ -107,16 +108,19 @@ def parse_post(post, source):
 def channel_ids(conn):
     rows = conn.execute(
         "select id from public.sources "
-        "where kind = 'telegram' and is_active and config ? 'chat_id'"
+        "where kind = 'telegram' and is_active and archived_at is null "
+        "and (config ? 'chat_id' or config ? 'username')"
     ).fetchall()
     return [row[0] for row in rows]
 
 
-def find_source(conn, chat_id):
+def find_source(conn, chat_id, username=None):
+    # A channel added by @username before the bot could look it up has no chat ID yet
     row = conn.execute(
         "select id, name, config from public.sources "
-        "where kind = 'telegram' and is_active and config ->> 'chat_id' = %s",
-        (str(chat_id),),
+        "where kind = 'telegram' and is_active and archived_at is null "
+        "and (config ->> 'chat_id' = %s or lower(config ->> 'username') = lower(%s))",
+        (str(chat_id), username or ""),
     ).fetchone()
     return {"id": row[0], "name": row[1], "config": row[2]} if row else None
 
@@ -126,7 +130,7 @@ def handle_update(conn, update):
     if post is None:
         return None
     chat = post["chat"]
-    source = find_source(conn, chat["id"])
+    source = find_source(conn, chat["id"], chat.get("username"))
     if source is None:
         print(
             f"ignored a post from chat {chat['id']} ({chat.get('title')}): not connected"

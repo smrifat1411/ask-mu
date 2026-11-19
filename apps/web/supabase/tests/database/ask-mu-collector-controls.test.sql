@@ -31,7 +31,7 @@ select ok(not has_function_privilege('authenticated', 'public.ask_mu_monitor_tic
 -- ---- Fetch now: admin only, once a minute, audited -----------------------------------
 select tests.authenticate_as('cstaff');
 select throws_ok($$ select public.ask_mu_request_fetch((select web from ids)) $$, 'ask_mu_not_allowed', 'office staff cannot fetch');
-select throws_ok($$ select public.ask_mu_set_source((select web from ids), 5, true) $$, 'ask_mu_not_allowed', 'office staff cannot change a source');
+select throws_ok($$ select public.ask_mu_update_source((select web from ids), 'MU Website Notices', 'official', null, array['notice_board', 'exam_schedule', 'class_routine'], 5, 2, 10, true) $$, 'ask_mu_not_allowed', 'office staff cannot change a source');
 select throws_ok($$ select public.ask_mu_request_test_alert() $$, 'ask_mu_not_allowed', 'office staff cannot send a test alert');
 select is((select count(*)::int from public.ask_mu_alert_state()), 0, 'office staff cannot read the alert state');
 
@@ -68,12 +68,12 @@ select is((select array_agg(name) from public.ask_mu_source_health() where every
   array['MU Website Notices', 'MU Page Check'], 'the most frequent collector comes first');
 
 -- ---- How often and paused --------------------------------------------------------------
-select throws_ok($$ select public.ask_mu_set_source((select web from ids), 10, true) $$, 'ask_mu_invalid_input', '10 minutes is not a choice');
-select throws_ok($$ select public.ask_mu_set_source((select pages from ids), 60, true) $$, 'ask_mu_invalid_input', 'the page check keeps its day');
-select throws_ok($$ select public.ask_mu_set_source((select web from ids), 15, null) $$, 'ask_mu_invalid_input', 'on or off, nothing else');
-select lives_ok($$ select public.ask_mu_set_source((select web from ids), 15, true) $$, 'saving what is already set is harmless');
-select lives_ok($$ select public.ask_mu_set_source((select web from ids), 5, false) $$, 'an admin sets 5 minutes and pauses');
-select lives_ok($$ select public.ask_mu_set_source((select pages from ids), 1440, false) $$, 'the page check can be paused');
+select throws_ok($$ select public.ask_mu_update_source((select web from ids), 'MU Website Notices', 'official', null, array['notice_board', 'exam_schedule', 'class_routine'], 10, 2, 10, true) $$, 'ask_mu_invalid_input', '10 minutes is not a choice');
+select throws_ok($$ select public.ask_mu_update_source((select pages from ids), 'MU Page Check', null, null, null, 60, 2, 10, true) $$, 'ask_mu_invalid_input', 'the page check keeps its day');
+select throws_ok($$ select public.ask_mu_update_source((select web from ids), 'MU Website Notices', 'official', null, array['notice_board', 'exam_schedule', 'class_routine'], 15, 2, 10, null) $$, 'ask_mu_invalid_input', 'on or off, nothing else');
+select lives_ok($$ select public.ask_mu_update_source((select web from ids), 'MU Website Notices', 'official', null, array['notice_board', 'exam_schedule', 'class_routine'], 15, 2, 10, true) $$, 'saving what is already set is harmless');
+select lives_ok($$ select public.ask_mu_update_source((select web from ids), 'MU Website Notices', 'official', null, array['notice_board', 'exam_schedule', 'class_routine'], 5, 2, 10, false) $$, 'an admin sets 5 minutes and pauses');
+select lives_ok($$ select public.ask_mu_update_source((select pages from ids), 'MU Page Check', null, null, null, 1440, 2, 10, false) $$, 'the page check can be paused');
 select throws_ok($$ select public.ask_mu_request_fetch((select web from ids)) $$, 'ask_mu_invalid_input', 'a paused source does not fetch');
 select is(
   (select row(every_minutes, is_active, behind, next_run_at is null, paused_by is not null, paused_at is not null)::text
@@ -100,7 +100,7 @@ select tests.authenticate_as('cadmin');
 select throws_ok($$ select public.ask_mu_request_test_alert() $$, 'ask_mu_invalid_input', 'no test while alerts are not set up');
 
 set local role ask_mu_collector;
-select is(public.ask_mu_monitor_tick(true), false, 'the monitor reports it can send; no test waits');
+select is((select test_waiting from public.ask_mu_monitor_tick(true)), false, 'the monitor reports it can send; no test waits');
 reset role;
 
 select tests.authenticate_as('cadmin');
@@ -109,9 +109,9 @@ select throws_ok($$ select public.ask_mu_request_test_alert() $$, 'ask_mu_too_so
 select is((select row(ready, test_state)::text from public.ask_mu_alert_state()), '(t,asked)', 'the page shows the test waiting');
 
 set local role ask_mu_collector;
-select is(public.ask_mu_monitor_tick(true), true, 'the monitor sees the test waiting');
+select is((select test_waiting from public.ask_mu_monitor_tick(true)), true, 'the monitor sees the test waiting');
 select lives_ok($$ select public.ask_mu_test_alert_done(null) $$, 'the monitor reports it sent');
-select is(public.ask_mu_monitor_tick(true), false, 'a sent test is not sent again');
+select is((select test_waiting from public.ask_mu_monitor_tick(true)), false, 'a sent test is not sent again');
 reset role;
 
 select tests.authenticate_as('cadmin');

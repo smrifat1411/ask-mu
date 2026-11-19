@@ -22,10 +22,9 @@ from pathlib import Path
 import psycopg
 
 from check_content import load_pages, page_text
-from notices import connect, mark_failure, mark_success, run_when_due
+from notices import PAGE_CHECK, connect, mark_failure, mark_success, run_when_due
 from website import DELAY_SECONDS, fetch
 
-SOURCE_NAME = "MU Page Check"
 # The shortest real page has 52 characters. Less than this is an error page or a redesign,
 # and either one would otherwise look like every page changing at once.
 MIN_TEXT = 40
@@ -96,12 +95,10 @@ def check_pages(conn, get=fetch, delay=DELAY_SECONDS):
 
 
 def source_id(conn):
-    row = conn.execute(
-        "select id from public.sources where kind = 'website' and name = %s",
-        (SOURCE_NAME,),
-    ).fetchone()
+    # Found by its flag, since an admin may rename it (Batch 24)
+    row = conn.execute(f"select id from public.sources where {PAGE_CHECK}").fetchone()
     if row is None:
-        raise SystemExit(f"source {SOURCE_NAME!r} is missing, apply the migrations")
+        raise SystemExit("the page check source is missing, apply the migrations")
     return row[0]
 
 
@@ -153,7 +150,7 @@ def main():
         return
 
     if args.loop:
-        run_when_due(SOURCE_NAME, run_once)
+        run_when_due(PAGE_CHECK, lambda conn, source: run_once(conn))
 
     ok = False
     try:

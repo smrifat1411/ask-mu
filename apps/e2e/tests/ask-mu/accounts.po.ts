@@ -6,7 +6,7 @@ import { AuthPageObject } from '../authentication/auth.po';
 
 // Local Supabase only: the well-known development secret key
 const admin = createClient(
-  'http://127.0.0.1:54321',
+  process.env.E2E_SUPABASE_URL ?? 'http://127.0.0.1:54321',
   'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
 );
 

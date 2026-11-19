@@ -17,14 +17,17 @@ import { askModel } from '~/lib/server/model-service';
 
 import { expandShortForms } from '../../../../chat/_lib/short-forms';
 import {
+  AddSourceSchema,
   AutoApproveSchema,
   CreateUserSchema,
   IdSchema,
+  MonitorSchema,
   QuestionSourceSchema,
   ReportStatusSchema,
   SetPasswordSchema,
-  SourceSettingsSchema,
+  SourceTestSchema,
   TeachSchema,
+  UpdateSourceSchema,
   UpdateUserSchema,
 } from '../admin.schema';
 
@@ -107,14 +110,125 @@ export const requestFetchAction = authActionClient
     revalidatePath(pathsConfig.app.adminSources);
   });
 
-export const setSourceAction = authActionClient
-  .inputSchema(SourceSettingsSchema)
+// The functions take null (no label, any department, no interval); the generated types
+// do not say so, since Postgres function arguments carry no NOT NULL
+const nullable = <T>(value: T | null) => value as T;
+
+export const updateSourceAction = authActionClient
+  .inputSchema(UpdateSourceSchema)
   .action(async ({ parsedInput: data }) => {
-    const { error } = await getSupabaseServerClient().rpc('ask_mu_set_source', {
-      p_source: data.id,
-      p_every_minutes: data.every,
-      p_active: data.active,
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_update_source',
+      {
+        p_source: data.id,
+        p_name: data.name,
+        p_trust: nullable(data.trust),
+        p_department: nullable(data.department),
+        p_kinds: data.kinds,
+        p_every_minutes: nullable(data.every),
+        p_delay_seconds: data.delay,
+        p_pages_per_run: data.pages,
+        p_active: data.active,
+      },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+// Sources from configuration (Batch 24): a test first, read by a collector, then Save
+export const requestSourceTestAction = authActionClient
+  .inputSchema(SourceTestSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { data: id, error } = await getSupabaseServerClient().rpc(
+      'ask_mu_request_source_test',
+      { p_kind: data.kind, p_address: data.address },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    return { id };
+  });
+
+export const sourceTestAction = authActionClient
+  .inputSchema(IdSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { data: test, error } = await getSupabaseServerClient()
+      .rpc('ask_mu_source_test', { p_test: data.id })
+      .maybeSingle();
+
+    if (error || !test) {
+      throw toActionError(error ?? { message: 'ask_mu_invalid_input' });
+    }
+
+    return test;
+  });
+
+export const addSourceAction = authActionClient
+  .inputSchema(AddSourceSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc('ask_mu_add_source', {
+      p_test: data.test,
+      p_name: data.name,
+      p_trust: data.trust,
+      p_department: nullable(data.department),
+      p_kinds: data.kinds,
+      p_every_minutes: nullable(data.every),
     });
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+export const archiveSourceAction = authActionClient
+  .inputSchema(IdSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_archive_source',
+      { p_source: data.id },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+export const restoreSourceAction = authActionClient
+  .inputSchema(IdSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_restore_source',
+      { p_source: data.id },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+export const setMonitorAction = authActionClient
+  .inputSchema(MonitorSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_set_monitor',
+      {
+        p_every_minutes: data.every,
+        p_alert_after: data.after,
+        p_backup_hours: data.backup,
+      },
+    );
 
     if (error) {
       throw toActionError(error);

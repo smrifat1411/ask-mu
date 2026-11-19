@@ -18,6 +18,7 @@ const pathsConfig = {
     review: '/home/review',
     adminUsers: '/home/admin/users',
     adminSources: '/home/admin/sources',
+    adminSourcesNew: '/home/admin/sources/new',
     adminQuestions: '/home/admin/questions',
     adminAudit: '/home/admin/audit',
     adminAppSettings: '/home/admin/app-settings',

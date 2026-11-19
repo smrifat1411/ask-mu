@@ -41,7 +41,7 @@ uv run website.py --from-dir DIR               # restore saved pages after a dat
 TELEGRAM_BOT_TOKEN=... uv run telegram.py      # the Telegram bot
 ```
 
-To connect a Telegram channel, make the bot an admin of it, then run `apps/web/supabase/scripts/add-telegram-channel.sql`. The usage is at the top of that file. Posts from a channel that is not connected are ignored.
+Sources are rows an admin adds on the Sources page (Batch 24): a metrouni.edu.bd announcement listing, or a Telegram channel by @username or chat ID (make the bot an admin of the channel first). Each is tested before it is saved. Posts from a channel that is not connected are ignored.
 
 Locally the collectors use the `postgres` login. In production, give `ask_mu_collector` a login and point `DATABASE_URL` at it. That role can reach notices and nothing else.
 

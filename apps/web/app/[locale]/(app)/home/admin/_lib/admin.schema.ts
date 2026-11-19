@@ -64,11 +64,50 @@ export const IdSchema = z.object({ id: z.uuid() });
 
 // The choices on Sources; the database refuses others, and a daily source keeps its day
 export const SOURCE_EVERY = [5, 15, 30, 60] as const;
+export const SOURCE_DELAY = [2, 3, 5, 10] as const;
+export const SOURCE_PAGES = [1, 3, 5, 10] as const;
+export const NOTICE_KINDS = [
+  'notice_board',
+  'exam_schedule',
+  'class_routine',
+] as const;
+export const TRUSTS = ['official', 'unverified'] as const;
+export const DEPARTMENTS = Constants.public.Enums.ask_mu_department;
 
-export const SourceSettingsSchema = z.object({
+// The alert rules' choices; the database keeps the floors
+export const MONITOR_EVERY = [1, 5, 10, 15] as const;
+export const ALERT_AFTER = [1, 2, 3, 5] as const;
+export const BACKUP_LATE = [26, 30, 36, 48] as const;
+
+export const SourceTestSchema = z.object({
+  kind: z.enum(['website', 'telegram']),
+  address: z.string().trim().min(1).max(300),
+});
+
+const SourceDetails = {
+  name: z.string().trim().min(3).max(60),
+  trust: z.enum(TRUSTS),
+  department: z.enum(DEPARTMENTS).nullable(),
+  kinds: z.array(z.enum(NOTICE_KINDS)).max(NOTICE_KINDS.length),
+  every: z.number().int().positive().nullable(),
+};
+
+export const AddSourceSchema = z.object({ test: z.uuid(), ...SourceDetails });
+
+export const UpdateSourceSchema = z.object({
   id: z.uuid(),
-  every: z.number().int().positive(),
+  ...SourceDetails,
+  // The page check has no label; the database keeps its own
+  trust: z.enum(TRUSTS).nullable(),
+  delay: z.number().int().positive(),
+  pages: z.number().int().positive(),
   active: z.boolean(),
+});
+
+export const MonitorSchema = z.object({
+  every: z.number().int().positive(),
+  after: z.number().int().positive(),
+  backup: z.number().int().positive(),
 });
 
 export const AUDIT_AREAS = [

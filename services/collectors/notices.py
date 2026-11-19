@@ -114,7 +114,9 @@ def read_notice(n):
     return {
         **n,
         "category": found["category"],
-        "department": found["department"],
+        # The model names a department when the notice does; a source an admin set for
+        # one department (a CSE channel) gives its own when the model finds none
+        "department": found["department"] or n.get("department"),
         "batch": found["batch"],
     }
 
@@ -364,34 +366,45 @@ def mark_failure(conn, source_ids, error) -> None:
     )
 
 
-# Batch 23: how often lives in the database, so an admin changes it without a deploy
+# Batch 23: how often lives in the database, so an admin changes it without a deploy.
+# Batch 24: so does every source; a collector runs each of its kind that is due.
 TICK_SECONDS = 15
+LISTINGS = "kind = 'website' and not config ? 'page_check'"
+PAGE_CHECK = "config ? 'page_check'"
 
 
-def claim_run(conn, name) -> bool:
-    """Start a run if one is due: the source's interval has passed since its last run, or
-    an admin asked for one (Fetch now). Marking it started shows Fetching on the admin page
-    and keeps the next tick from starting it again. A paused source is never due."""
-    return (
-        conn.execute(
-            "update public.sources set run_started_at = now() "
-            "where name = %s and is_active and every_minutes is not null "
-            "and (run_started_at is null or fetch_requested_at > run_started_at "
-            "or run_started_at <= now() - make_interval(mins => every_minutes)) "
-            "returning id",
-            (name,),
-        ).fetchone()
-        is not None
-    )
+def claim_run(conn, which):
+    """Start one run if a source of this kind is due: its interval has passed since its last
+    run, or an admin asked for one (Fetch now). Marking it started shows Fetching on the
+    admin page and keeps the next tick from starting it again. A paused or archived source
+    is never due. Returns the source, or None."""
+    row = conn.execute(
+        "update public.sources set run_started_at = now() where id = ("
+        f"select id from public.sources where {which} "
+        "and is_active and archived_at is null and every_minutes is not null "
+        "and (run_started_at is null or fetch_requested_at > run_started_at "
+        "or run_started_at <= now() - make_interval(mins => every_minutes)) "
+        "order by run_started_at nulls first limit 1 for update skip locked) "
+        "returning id, name, url, config, delay_seconds, pages_per_run"
+    ).fetchone()
+    if row is None:
+        return None
+    keys = ("id", "name", "url", "config", "delay", "pages")
+    return dict(zip(keys, row))
 
 
-def run_when_due(name, run_once, tick=TICK_SECONDS):
-    """A collector's loop, until stopped: look every tick, run when due."""
+def run_when_due(which, run_once, tick=TICK_SECONDS, also=None):
+    """A collector's loop, until stopped: every tick, run each due source (and `also`,
+    such as tests an admin asked for)."""
+    # A source that is not due logs nothing, so a restart would otherwise look silent
+    print(f"loop started, looking every {tick} s", flush=True)
     while True:
         try:
             with connect() as conn:
-                if claim_run(conn, name):
-                    run_once(conn)
+                if also:
+                    also(conn)
+                while (source := claim_run(conn, which)) is not None:
+                    run_once(conn, source)
         except psycopg.Error as error:
-            print(f"{name} failed: {error}", file=sys.stderr)
+            print(f"collector failed: {error}", file=sys.stderr)
         time.sleep(tick)

@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -81,10 +82,12 @@ class TelegramTest(unittest.TestCase):
 class TickTest(unittest.TestCase):
     """Batch 23: every 15 s the monitor reports and sends a test alert an admin asked for."""
 
-    def tick(self, waiting, sent=None, token="123:abc"):
+    def tick(self, waiting, sent=None, token="123:abc", rules=(5, 2, 26)):
         conn = mock.MagicMock()
         conn.__enter__.return_value = conn
-        conn.execute.return_value.fetchone.return_value = (waiting,)
+        # The tick's row, then no channel test waiting
+        conn.execute.return_value.fetchone.side_effect = [(waiting, *rules), None]
+        self.addCleanup(monitor.RULES.update, dict(monitor.RULES))
         with (
             mock.patch.object(monitor, "DATABASE_URL", "postgresql://test"),
             mock.patch.object(monitor, "TELEGRAM_BOT_TOKEN", token),
@@ -97,15 +100,22 @@ class TickTest(unittest.TestCase):
 
     def test_it_says_whether_alerts_can_go_out(self):
         conn, _ = self.tick(False, token="")
-        self.assertEqual(conn.execute.call_args.args, ("select public.ask_mu_monitor_tick(%s)", (False,)))
+        self.assertEqual(
+            conn.execute.call_args_list[0].args,
+            ("select * from public.ask_mu_monitor_tick(%s)", (False,)),
+        )
 
     def test_a_waiting_test_is_sent_and_its_result_reported(self):
         conn, alert = self.tick(True, sent="HTTPError: HTTP Error 400: Bad Request")
         alert.assert_called_once()
-        self.assertEqual(
-            conn.execute.call_args.args,
-            ("select public.ask_mu_test_alert_done(%s)", ("HTTPError: HTTP Error 400: Bad Request",)),
+        self.assertIn(
+            mock.call("select public.ask_mu_test_alert_done(%s)", ("HTTPError: HTTP Error 400: Bad Request",)),
+            conn.execute.call_args_list,
         )
+
+    def test_the_alert_rules_come_from_the_sources_page(self):
+        self.tick(False, rules=(1, 3, 30))
+        self.assertEqual(monitor.RULES, {"every": 60, "after": 3, "backup": 30 * 3600})
 
     def test_nothing_waiting_sends_nothing(self):
         _, alert = self.tick(False)
@@ -119,6 +129,46 @@ class TickTest(unittest.TestCase):
         ):
             monitor.tick()
         self.assertIn("Tick failed: OperationalError", str(printed.call_args_list))
+
+
+class ChannelTest(unittest.TestCase):
+    """Batch 24: before an admin saves a channel, the monitor asks Telegram about it."""
+
+    def ask(self, answers, token="123:abc"):
+        def get(url):
+            answer = answers[url.split("/")[-1].split("?")[0]]
+            if isinstance(answer, Exception):
+                raise answer
+            return {"result": answer}
+
+        with mock.patch.object(monitor, "TELEGRAM_BOT_TOKEN", token):
+            return monitor.test_channel("@mu_channel", get)
+
+    def test_without_a_bot_it_says_unchecked(self):
+        self.assertEqual(self.ask({}, token=""), ("unchecked", None, None))
+
+    def test_a_channel_the_bot_administers_passes_with_its_chat_id(self):
+        answers = {
+            "getChat": {"id": -100123, "type": "channel", "username": "mu_channel", "title": "MU"},
+            "getMe": {"id": 7},
+            "getChatMember": {"status": "administrator"},
+        }
+        self.assertEqual(
+            self.ask(answers),
+            ("ok", {"chat_id": "-100123", "username": "mu_channel", "title": "MU"}, None),
+        )
+
+    def test_the_bot_must_be_an_admin_and_see_a_channel(self):
+        answers = {
+            "getChat": {"id": -100123, "type": "channel", "title": "MU"},
+            "getMe": {"id": 7},
+            "getChatMember": {"status": "member"},
+        }
+        self.assertEqual(self.ask(answers)[2], "ask_mu_test_telegram_not_admin")
+        answers["getChat"] = {"id": 5, "type": "group"}
+        self.assertEqual(self.ask(answers)[2], "ask_mu_test_telegram_not_channel")
+        answers["getChat"] = urllib.error.HTTPError("x", 400, "Bad Request", {}, None)
+        self.assertEqual(self.ask(answers)[2], "ask_mu_test_telegram_unseen")
 
 
 class BackupTest(unittest.TestCase):
