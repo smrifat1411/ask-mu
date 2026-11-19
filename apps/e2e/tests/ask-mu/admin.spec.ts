@@ -458,7 +458,10 @@ test.describe('Review queue and admin pages', () => {
 
       const sheet = boss.page.getByTestId('source-settings-sheet');
 
-      await sheet.locator('label').filter({ hasText: /^5 min$/ }).click();
+      await sheet
+        .locator('label')
+        .filter({ hasText: /^5 min$/ })
+        .click();
       await sheet.getByTestId('source-active').click();
       await sheet.getByTestId('source-save').click();
 
