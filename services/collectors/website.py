@@ -1,7 +1,7 @@
 """Website collector (FR-NTC-01): reads new notices from the university website.
 
     uv run website.py                 one run
-    uv run website.py --every 900     every 15 minutes, until stopped
+    uv run website.py --loop          when due, until stopped (how often: the admin's Sources page)
     uv run website.py --from-dir DIR  load pages saved earlier, with no network
     uv run website.py --backfill      one run through every listing page
 
@@ -36,6 +36,7 @@ from notices import (
     mark_failure,
     mark_success,
     reclassify,
+    run_when_due,
     save_notice,
     strip_tags,
 )
@@ -208,7 +209,9 @@ def load_saved_pages(conn, folder: Path) -> Counter:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--every", type=int, help="repeat every this many seconds")
+    parser.add_argument(
+        "--loop", action="store_true", help="run when due or asked, until stopped"
+    )
     parser.add_argument("--from-dir", type=Path, help="load saved pages instead")
     parser.add_argument(
         "--reclassify", action="store_true", help="read saved notices with the model"
@@ -228,16 +231,16 @@ def main():
             print(dict(load_saved_pages(conn, args.from_dir)))
         return
 
-    while True:
-        ok = False
-        try:
-            with connect() as conn:
-                ok = run_once(conn, backfill=args.backfill)
-        except psycopg.Error as error:
-            print(f"website failed: {error}", file=sys.stderr)
-        if not args.every:
-            sys.exit(0 if ok else 1)
-        time.sleep(args.every)
+    if args.loop:
+        run_when_due(SOURCE_NAME, run_once)
+
+    ok = False
+    try:
+        with connect() as conn:
+            ok = run_once(conn, backfill=args.backfill)
+    except psycopg.Error as error:
+        print(f"website failed: {error}", file=sys.stderr)
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

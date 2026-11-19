@@ -62,6 +62,15 @@ export const TeachSchema = QuestionSourceSchema.extend({
 
 export const IdSchema = z.object({ id: z.uuid() });
 
+// The choices on Sources; the database refuses others, and a daily source keeps its day
+export const SOURCE_EVERY = [5, 15, 30, 60] as const;
+
+export const SourceSettingsSchema = z.object({
+  id: z.uuid(),
+  every: z.number().int().positive(),
+  active: z.boolean(),
+});
+
 export const AUDIT_AREAS = [
   'answers',
   'notices',
@@ -69,6 +78,7 @@ export const AUDIT_AREAS = [
   'questions',
   'knowledge',
   'settings',
+  'sources',
 ] as const;
 
 const DAY = z

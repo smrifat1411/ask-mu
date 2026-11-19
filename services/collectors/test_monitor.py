@@ -78,6 +78,49 @@ class TelegramTest(unittest.TestCase):
         self.assertIn("Alert not sent: OSError: network down", str(printed.call_args_list))
 
 
+class TickTest(unittest.TestCase):
+    """Batch 23: every 15 s the monitor reports and sends a test alert an admin asked for."""
+
+    def tick(self, waiting, sent=None, token="123:abc"):
+        conn = mock.MagicMock()
+        conn.__enter__.return_value = conn
+        conn.execute.return_value.fetchone.return_value = (waiting,)
+        with (
+            mock.patch.object(monitor, "DATABASE_URL", "postgresql://test"),
+            mock.patch.object(monitor, "TELEGRAM_BOT_TOKEN", token),
+            mock.patch.object(monitor, "ALERT_CHAT_ID", "42"),
+            mock.patch.object(monitor.psycopg, "connect", return_value=conn),
+            mock.patch.object(monitor, "alert", return_value=sent) as alert,
+        ):
+            monitor.tick()
+        return conn, alert
+
+    def test_it_says_whether_alerts_can_go_out(self):
+        conn, _ = self.tick(False, token="")
+        self.assertEqual(conn.execute.call_args.args, ("select public.ask_mu_monitor_tick(%s)", (False,)))
+
+    def test_a_waiting_test_is_sent_and_its_result_reported(self):
+        conn, alert = self.tick(True, sent="HTTPError: HTTP Error 400: Bad Request")
+        alert.assert_called_once()
+        self.assertEqual(
+            conn.execute.call_args.args,
+            ("select public.ask_mu_test_alert_done(%s)", ("HTTPError: HTTP Error 400: Bad Request",)),
+        )
+
+    def test_nothing_waiting_sends_nothing(self):
+        _, alert = self.tick(False)
+        alert.assert_not_called()
+
+    def test_the_database_being_down_does_not_stop_the_monitor(self):
+        with (
+            mock.patch.object(monitor, "DATABASE_URL", "postgresql://test"),
+            mock.patch.object(monitor.psycopg, "connect", side_effect=monitor.psycopg.OperationalError("down")),
+            mock.patch("builtins.print") as printed,
+        ):
+            monitor.tick()
+        self.assertIn("Tick failed: OperationalError", str(printed.call_args_list))
+
+
 class BackupTest(unittest.TestCase):
     def test_backup_age(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(

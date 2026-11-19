@@ -21,7 +21,7 @@ import {
 import { setAutoApproveAction } from '../_lib/server/server-actions';
 
 // A native checkbox drawn as a switch, so keyboard and screen readers get a real control
-const SWITCH =
+export const SWITCH =
   "bg-line-strong checked:bg-brand before:shadow-elev-1 focus-visible:outline-ring relative h-8 w-[52px] shrink-0 cursor-pointer appearance-none rounded-full transition-colors before:absolute before:top-[3px] before:left-[3px] before:size-[26px] before:rounded-full before:bg-white before:transition-transform before:content-[''] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 motion-reduce:transition-none motion-reduce:before:transition-none";
 
 export const KEEPS = ['audit', 'card', 'waiting', 'review'] as const;

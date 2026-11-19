@@ -5,6 +5,7 @@ CI runs without a database, so there (CI set, DATABASE_URL not) they skip; on th
 laptop they always run and fail loudly if the database is down.
 """
 
+import contextlib
 import hashlib
 import http.client
 import io
@@ -383,6 +384,52 @@ class Website(DatabaseTest):
         self.assertFalse(self.run_site(down))
         self.assertEqual(self.scalar("select count(*) from public.notices"), total)
         self.assertIn("no route", self.health()[2])
+
+
+class RunWhenDue(DatabaseTest):
+    """Batch 23: a collector runs when its interval has passed or an admin asked."""
+
+    def set_source(self, **values):
+        # As postgres: the collector itself cannot write these
+        self.conn.execute("reset role")
+        sets = ", ".join(f"{column} = {value}" for column, value in values.items())
+        self.conn.execute(
+            f"update public.sources set {sets} where name = %s", (website.SOURCE_NAME,)
+        )
+        self.conn.execute("set local role ask_mu_collector")
+
+    def due(self):
+        return notices.claim_run(self.conn, website.SOURCE_NAME)
+
+    def test_it_waits_for_its_interval(self):
+        self.set_source(run_started_at="now() - interval '10 minutes'")
+        self.assertFalse(self.due())
+        self.set_source(run_started_at="now() - interval '15 minutes'")
+        self.assertTrue(self.due())
+        self.assertFalse(self.due(), "a started run is not started again")
+
+    def test_fetch_now_runs_before_the_interval_once(self):
+        self.set_source(
+            run_started_at="now() - interval '1 minute'",
+            fetch_requested_at="now() - interval '30 seconds'",
+        )
+        self.assertTrue(self.due())
+        self.assertFalse(self.due(), "one request, one run")
+
+    def test_a_paused_source_never_runs(self):
+        self.set_source(is_active="false", run_started_at="null", fetch_requested_at="now()")
+        self.assertFalse(self.due())
+
+    def test_the_loop_runs_only_when_due(self):
+        self.set_source(run_started_at="now() - interval '1 hour'")
+        run_once = mock.Mock()
+        with (
+            mock.patch("notices.connect", return_value=contextlib.nullcontext(self.conn)),
+            mock.patch("notices.time.sleep", side_effect=[None, StopIteration]),
+            self.assertRaises(StopIteration),
+        ):
+            notices.run_when_due(website.SOURCE_NAME, run_once)
+        run_once.assert_called_once_with(self.conn)
 
 
 class Bot(DatabaseTest):

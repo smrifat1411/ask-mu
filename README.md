@@ -36,7 +36,7 @@ Needs [uv](https://docs.astral.sh/uv/). Run from `services/collectors`.
 
 ```bash
 uv run website.py                              # one run
-uv run website.py --every 900                  # every 15 minutes, until stopped
+uv run website.py --loop                       # when due or asked (admin, Sources), until stopped
 uv run website.py --from-dir DIR               # restore saved pages after a database reset
 TELEGRAM_BOT_TOKEN=... uv run telegram.py      # the Telegram bot
 ```

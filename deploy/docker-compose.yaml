@@ -136,12 +136,13 @@ services:
 
   website:
     <<: *collector
-    command: ['python', 'website.py', '--every', '900']
+    # How often is set on the admin's Sources page (every 15 minutes at first)
+    command: ['python', 'website.py', '--loop']
 
   pages:
     <<: *collector
     # Also deletes chat logs older than a year (NFR-PRV-03)
-    command: ['python', 'pages.py', '--every', '86400']
+    command: ['python', 'pages.py', '--loop']
 
   telegram:
     <<: *collector
@@ -157,6 +158,8 @@ services:
     depends_on: []
     command: ['python', 'monitor.py']
     environment:
+      # Only to report whether alerts can go out and to send a test alert (Batch 23)
+      DATABASE_URL: postgresql://ask_mu_collector:${COLLECTOR_DB_PASSWORD}@db:5432/postgres
       SITE_URL: https://${DOMAIN}
       PUBLIC_KEY: ${SUPABASE_PUBLISHABLE_KEY}
       MODEL_URL: http://models:8100

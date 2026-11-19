@@ -22,10 +22,10 @@ Internet ──443──> Coolify's Traefik (certificate) ──> caddy ──/a
 | `models` | The model service. No login, so never published | yes |
 | `db`, `auth`, `rest`, `storage`, `api-gw` | Supabase: Postgres, sign-in, the data API, file storage, the key-checking gateway | yes |
 | `studio`, `meta` | The database dashboard, on its own domain behind the gateway's login | yes |
-| `website` | Website notices, every 15 minutes | yes |
+| `website` | Website notices, every 15 minutes (the admin changes it on Sources) | yes |
 | `pages` | Daily check of the pages behind the knowledge base; also deletes chat logs older than a year | yes |
 | `telegram` | The Telegram bot; starts only with `--profile telegram` | yes |
-| `monitor` | Checks everything every 5 minutes and sends alerts | yes |
+| `monitor` | Checks everything every 5 minutes and sends alerts; every 15 s it tells the database whether alerts are set up and sends a test alert an admin asked for | yes |
 | `backup` | Daily backup at 03:00 Dhaka time | yes |
 | `migrate` | Applies database migrations, then exits. Its image also carries the operator SQL scripts in `/sql` | runs on every deploy |
 | `seed` | With `RUN_SEEDS=true`, adds the seed data every environment gets (the first admin, see Seeded accounts), then exits. Never touches an account that exists; nothing waits for it | runs on every deploy |
@@ -95,7 +95,7 @@ The monitor checks four things every 5 minutes, and sends a Telegram message whe
 |---|---|
 | site | `https://<DOMAIN>/api/healthcheck` does not answer, the certificate is bad, or the app cannot read the database |
 | model service | `/health` on the model service does not answer |
-| sources | A collector has had no success in its window (website 1 hour, page check 26 hours) |
+| sources | A collector has had no success in its window (1 hour or two of its intervals, page check 26 hours). A paused source never counts |
 | backups | No backup file is younger than 26 hours |
 
 Set it up once:
@@ -103,7 +103,7 @@ Set it up once:
 1. Make a bot with @BotFather (or reuse the Telegram collector's bot) and put its token in `TELEGRAM_BOT_TOKEN`.
 2. Send the bot any message from the admin's Telegram account, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `"chat":{"id": ...}` into `ALERT_CHAT_ID`.
 3. A server that is off cannot send anything. Make a free check at healthchecks.io (period 5 minutes, grace 10 minutes), put its ping URL in `HEARTBEAT_URL`, and set it to alert the same admin.
-4. Save the three in Coolify's Environment Variables and redeploy; watch `docker compose logs -f monitor`.
+4. Save the three in Coolify's Environment Variables and redeploy; watch `docker compose logs -f monitor`. Within 15 seconds the admin's Sources page says Set up; press **Send a test alert** there to check the whole path.
 
 ### When an alert arrives
 
@@ -111,7 +111,7 @@ Set it up once:
 |---|---|---|
 | site failing | `docker compose ps`, `docker compose logs --tail 100 web caddy` | Redeploy in Coolify (restarts what stopped). A certificate error: Coolify's proxy logs, and check DNS still points here |
 | model service failing | `docker compose logs --tail 100 models` | `docker compose restart models`. Out of memory shows as exit code 137: see Memory |
-| sources | `/home/admin/sources` in the app shows the last error | The website changed or is down: wait, or fix the collector. `docker compose logs --tail 100 website` |
+| sources | `/home/admin/sources` in the app shows the last error | The website changed or is down: wait, or fix the collector, then press **Fetch now** there. `docker compose logs --tail 100 website` |
 | backups | `docker compose logs --tail 50 backup` | Disk full is the usual cause: `df -h`. Then `docker compose exec backup sh /scripts/backup.sh now` |
 | heartbeat (from healthchecks.io) | Can you reach the server at all? | Reboot it from the provider's panel. Coolify and every service come back by themselves |
 

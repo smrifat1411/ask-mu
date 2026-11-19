@@ -202,19 +202,28 @@ An Unverified notice shows: "Nobody with authority has checked this notice yet. 
 
 ## Sources page
 
-`/home/admin/sources`, admin only. It lists where notices and answers come from.
+`/home/admin/sources`, admin only. It lists where notices and answers come from, and lets you run, slow down or pause the two collectors.
+
+**Collected automatically**: one card each for MU Website Notices (every 15 minutes at first) and MU Page Check (once a day).
 
 | Badge | Meaning |
 |---|---|
 | Up to date | The source ran successfully within its window |
-| Behind | No successful run within its window: 1 hour for most sources, 26 hours for MU Page Check |
-| Forwarded by people | A channel people forward notices from. It is never behind |
-| Off | The source is switched off |
+| Behind | No successful run within its window: 1 hour, or two of its intervals if that is longer; 26 hours for MU Page Check |
+| Asked | You pressed Fetch now; the collector starts within 15 seconds |
+| Fetching | The collector is running. The page follows it by itself |
+| Paused | Someone turned off Run automatically. It is never Behind |
 
-- **Items**: notices from this source. For MU Page Check, the number of pages it checked.
-- **Last success** and **Last failure**: times in Dhaka time, or "Never". A red line shows the last error.
+- **Last success**, **Next run**, **Items** (notices; for MU Page Check, pages checked), and **Last failure** when one happened. While a source is failing, a yellow box shows the error.
+- **Fetch now** runs the collector at once. One request per source a minute: after one, the button counts down ("Ask again in 42 s"). It is off while the source is paused.
+- **Settings**: how often (5, 15, 30 or 60 minutes; never less than 5, so Ask MU stays polite to the university's site) and **Run automatically** (off pauses it: no runs, no Fetch now; what it collected stays). MU Page Check stays once a day: it reads every answer's page.
+- Every Fetch now, change and test alert is in the Audit log, area **Sources**.
 
-While a source is Behind, the Notices page shows everyone a line such as "MU Website Notices may be late." Tell the person who runs the server.
+**Alerts**: says whether Telegram alerts are set up. The bot token and chat ID live only in the server's environment (RUNBOOK, "Alerts"), never on this page. Once they are set, **Send a test alert** sends one through the monitor within 15 seconds, and the card shows whether it was sent.
+
+**Forwarded by people**: channels people forward notices from. No collector runs for them, so they have no buttons and are never behind.
+
+While a source is Behind, the Notices page shows everyone a line such as "MU Website Notices may be late." Press Fetch now; if it fails again, the yellow box says why. Tell the person who runs the server.
 
 ## Questions page
 

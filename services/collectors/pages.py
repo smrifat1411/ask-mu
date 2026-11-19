@@ -1,7 +1,7 @@
 """Daily page check (FR-KNW-04, T4.5): flags content whose source page changed.
 
     uv run pages.py                 one run
-    uv run pages.py --every 86400   every day, until stopped
+    uv run pages.py --loop          when due, until stopped (once a day, or Fetch now)
     uv run pages.py --from-dir DIR  first hashes from pages saved earlier, with no network
 
 Public pages only, one request every 2 seconds. The first check of a row stores its hash
@@ -22,7 +22,7 @@ from pathlib import Path
 import psycopg
 
 from check_content import load_pages, page_text
-from notices import connect, mark_failure, mark_success
+from notices import connect, mark_failure, mark_success, run_when_due
 from website import DELAY_SECONDS, fetch
 
 SOURCE_NAME = "MU Page Check"
@@ -141,7 +141,9 @@ def load_saved_pages(conn, folder: Path) -> Counter:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--every", type=int, help="repeat every this many seconds")
+    parser.add_argument(
+        "--loop", action="store_true", help="run when due or asked, until stopped"
+    )
     parser.add_argument("--from-dir", type=Path, help="hash saved pages instead")
     args = parser.parse_args()
 
@@ -150,16 +152,16 @@ def main():
             print(dict(load_saved_pages(conn, args.from_dir)))
         return
 
-    while True:
-        ok = False
-        try:
-            with connect() as conn:
-                ok = run_once(conn)
-        except psycopg.Error as error:
-            print(f"pages failed: {error}", file=sys.stderr)
-        if not args.every:
-            sys.exit(0 if ok else 1)
-        time.sleep(args.every)
+    if args.loop:
+        run_when_due(SOURCE_NAME, run_once)
+
+    ok = False
+    try:
+        with connect() as conn:
+            ok = run_once(conn)
+    except psycopg.Error as error:
+        print(f"pages failed: {error}", file=sys.stderr)
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

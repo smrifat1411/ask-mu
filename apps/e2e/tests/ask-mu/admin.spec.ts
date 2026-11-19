@@ -208,8 +208,11 @@ test.describe('Review queue and admin pages', () => {
     await boss.page.goto('/home/admin/sources');
     await expect(
       boss.page
-        .getByTestId('source-row')
+        .getByTestId('source-card')
         .filter({ hasText: 'MU Website Notices' }),
+    ).toBeVisible();
+    await expect(
+      boss.page.getByTestId('source-row').filter({ hasText: 'WhatsApp' }),
     ).toBeVisible();
 
     await boss.page.goto('/home/admin/questions');
@@ -390,6 +393,98 @@ test.describe('Review queue and admin pages', () => {
         await boss.page.getByTestId('auto-approve-switch').click();
         await expect(box).toHaveAttribute('data-state', 'off');
       }
+    }
+  });
+
+  test('admin fetches a source now, sets how often and pauses it', async ({
+    browser,
+  }) => {
+    const NAME = 'MU Website Notices';
+    const setWebsite = async (values: Record<string, unknown>) => {
+      const { error } = await admin
+        .from('sources')
+        .update(values)
+        .eq('name', NAME);
+
+      expect(error).toBeNull();
+    };
+
+    const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+
+    await setWebsite({
+      every_minutes: 15,
+      is_active: true,
+      fetch_requested_at: null,
+      run_started_at: minuteAgo,
+      last_success_at: minuteAgo,
+    });
+
+    try {
+      const boss = await signInAs(browser, {
+        role: 'admin',
+        status: 'approved',
+      });
+
+      await boss.page.goto('/home/admin/sources');
+
+      const card = boss.page
+        .getByTestId('source-card')
+        .filter({ hasText: NAME });
+
+      await expect(card).toHaveAttribute('data-state', 'idle');
+      await card.getByTestId('fetch-now').click();
+      await expect(card).toHaveAttribute('data-state', 'asked');
+      await expect(card.getByTestId('fetch-now')).toBeDisabled();
+
+      // The collector picks the request up: the page follows it on its own
+      await setWebsite({ run_started_at: new Date().toISOString() });
+      await expect(card).toHaveAttribute('data-state', 'running', {
+        timeout: 15_000,
+      });
+      await setWebsite({
+        last_success_at: new Date(Date.now() + 1000).toISOString(),
+      });
+      await expect(card).toHaveAttribute('data-state', 'idle', {
+        timeout: 15_000,
+      });
+      await expect(
+        boss.page.getByText(`${NAME}: the run has finished`),
+      ).toBeVisible();
+      // One request a minute: the button waits out the rest of it
+      await expect(card.getByTestId('fetch-now')).toContainText('Ask again in');
+      await expect(card.getByTestId('fetch-now')).toBeDisabled();
+
+      await card.getByTestId('source-settings').click();
+
+      const sheet = boss.page.getByTestId('source-settings-sheet');
+
+      await sheet.locator('label').filter({ hasText: /^5 min$/ }).click();
+      await sheet.getByTestId('source-active').click();
+      await sheet.getByTestId('source-save').click();
+
+      await expect(card).toHaveAttribute('data-state', 'paused');
+      await expect(card).toContainText('Paused by');
+      await expect(card.getByTestId('fetch-now')).toBeDisabled();
+
+      const { data } = await admin
+        .from('sources')
+        .select('every_minutes, is_active')
+        .eq('name', NAME)
+        .single();
+
+      expect(data).toEqual({ every_minutes: 5, is_active: false });
+
+      // Alerts are not set up locally, so the test alert cannot be sent
+      const alerts = boss.page.getByTestId('alerts-card');
+
+      await expect(alerts).toHaveAttribute('data-state', 'off');
+      await expect(alerts.getByTestId('test-alert')).toBeDisabled();
+    } finally {
+      await setWebsite({
+        every_minutes: 15,
+        is_active: true,
+        fetch_requested_at: null,
+      });
     }
   });
 

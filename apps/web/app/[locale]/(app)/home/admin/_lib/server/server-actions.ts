@@ -23,6 +23,7 @@ import {
   QuestionSourceSchema,
   ReportStatusSchema,
   SetPasswordSchema,
+  SourceSettingsSchema,
   TeachSchema,
   UpdateUserSchema,
 } from '../admin.schema';
@@ -89,6 +90,50 @@ export const setAutoApproveAction = authActionClient
 
     revalidatePath(pathsConfig.app.adminAppSettings);
   });
+
+// Collector controls (Batch 23): each is a request the collector or monitor picks up
+export const requestFetchAction = authActionClient
+  .inputSchema(IdSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc(
+      'ask_mu_request_fetch',
+      { p_source: data.id },
+    );
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+export const setSourceAction = authActionClient
+  .inputSchema(SourceSettingsSchema)
+  .action(async ({ parsedInput: data }) => {
+    const { error } = await getSupabaseServerClient().rpc('ask_mu_set_source', {
+      p_source: data.id,
+      p_every_minutes: data.every,
+      p_active: data.active,
+    });
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.adminSources);
+  });
+
+export const requestTestAlertAction = authActionClient.action(async () => {
+  const { error } = await getSupabaseServerClient().rpc(
+    'ask_mu_request_test_alert',
+  );
+
+  if (error) {
+    throw toActionError(error);
+  }
+
+  revalidatePath(pathsConfig.app.adminSources);
+});
 
 export const updateUserAction = authActionClient
   .inputSchema(UpdateUserSchema)

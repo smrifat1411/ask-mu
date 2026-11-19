@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import time
 import unicodedata
 import urllib.request
 from collections import Counter
@@ -361,3 +362,36 @@ def mark_failure(conn, source_ids, error) -> None:
         "where id = any(%s)",
         (str(error)[:500], source_ids),
     )
+
+
+# Batch 23: how often lives in the database, so an admin changes it without a deploy
+TICK_SECONDS = 15
+
+
+def claim_run(conn, name) -> bool:
+    """Start a run if one is due: the source's interval has passed since its last run, or
+    an admin asked for one (Fetch now). Marking it started shows Fetching on the admin page
+    and keeps the next tick from starting it again. A paused source is never due."""
+    return (
+        conn.execute(
+            "update public.sources set run_started_at = now() "
+            "where name = %s and is_active and every_minutes is not null "
+            "and (run_started_at is null or fetch_requested_at > run_started_at "
+            "or run_started_at <= now() - make_interval(mins => every_minutes)) "
+            "returning id",
+            (name,),
+        ).fetchone()
+        is not None
+    )
+
+
+def run_when_due(name, run_once, tick=TICK_SECONDS):
+    """A collector's loop, until stopped: look every tick, run when due."""
+    while True:
+        try:
+            with connect() as conn:
+                if claim_run(conn, name):
+                    run_once(conn)
+        except psycopg.Error as error:
+            print(f"{name} failed: {error}", file=sys.stderr)
+        time.sleep(tick)
