@@ -5,7 +5,9 @@ has no login of its own, and only the Next.js app should reach it.
 Usage: uv run serve.py
 """
 
+import asyncio
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -33,6 +35,8 @@ MAX_CANDIDATES = 200
 MAX_PASSAGE = 4000
 MAX_PDF = 10 * 1024 * 1024  # the knowledge_files bucket's limit
 MAX_HTML = 2 * 1024 * 1024
+WARM_EVERY_SECONDS = 60
+SLOW_WARM_SECONDS = 1
 HERE = Path(__file__).parent
 
 
@@ -98,6 +102,28 @@ class Page(BaseModel):
     telegram: bool = False
 
 
+def warm(models):
+    """Run what a chat question runs, and say when it was slow."""
+    started = time.monotonic()
+    models.understand("warm up")
+    models.embed("warm up", "query")
+    took = time.monotonic() - started
+    if took > SLOW_WARM_SECONDS:
+        print(f"warm up took {took:.1f} s", flush=True)
+
+
+async def keep_warm(models):
+    # After hours with no question, the first one on the VPS missed both 2 s tries
+    # (4 of 4, 2026-11-16 to 19) while the memory stayed resident; asking every minute
+    # keeps it fast
+    while True:
+        await asyncio.sleep(WARM_EVERY_SECONDS)
+        try:
+            await asyncio.to_thread(warm, models)
+        except Exception as error:  # a failed warm up must not end the loop
+            print(f"warm up failed: {type(error).__name__}", flush=True)
+
+
 @asynccontextmanager
 async def lifespan(app):
     # Load before accepting traffic, and warm up so the first user does not pay for it.
@@ -106,7 +132,9 @@ async def lifespan(app):
     app.state.models.understand("warm up")
     if app.state.models.banglish:
         app.state.models.to_banglish("বাংলা")
+    warming = asyncio.create_task(keep_warm(app.state.models))
     yield
+    warming.cancel()
 
 
 app = FastAPI(title="Ask MU models", lifespan=lifespan)

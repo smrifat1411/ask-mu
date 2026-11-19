@@ -8,6 +8,7 @@ import dataclasses
 import json
 import random
 import tempfile
+import time
 import unicodedata
 import unittest
 from pathlib import Path
@@ -492,6 +493,27 @@ class ServiceTests(unittest.TestCase):
         for body in ({"text": ""}, {"text": "   "}, {"text": 5}, {"message": "hi"}, {}):
             with self.subTest(body=body):
                 self.assertEqual(self.post(body).status_code, 422)
+
+    def test_the_service_keeps_its_models_warm(self):
+        models = mock.Mock()
+        calls = []
+
+        def understand(text):
+            calls.append(text)
+            if len(calls) == 2:
+                raise RuntimeError("once")
+
+        models.understand.side_effect = understand
+        with (
+            mock.patch.object(serve, "load", return_value=models),
+            mock.patch.object(serve, "WARM_EVERY_SECONDS", 0.01),
+            mock.patch.object(serve.app.state, "models", None),  # the class's client's
+            TestClient(serve.app),
+        ):
+            time.sleep(0.2)
+        # The start's warm up, then the loop goes on past a failed one
+        self.assertGreaterEqual(models.understand.call_count, 4)
+        models.embed.assert_called_with("warm up", "query")
 
     def test_a_missing_model_stops_the_start(self):
         with mock.patch.object(serve, "load", side_effect=FileNotFoundError("run.json")):
