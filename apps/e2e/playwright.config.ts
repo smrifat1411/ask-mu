@@ -32,7 +32,8 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
+    // NOTE: port 3000 is another project's on this machine; Ask MU runs on 3100
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3100',
 
     // take a screenshot when a test fails
     screenshot: 'only-on-failure',
@@ -82,7 +83,7 @@ export default defineConfig({
     ? {
         cwd: '../../',
         command: process.env.PLAYWRIGHT_SERVER_COMMAND,
-        url: 'http://localhost:3000',
+        url: 'http://localhost:3100',
         reuseExistingServer: !process.env.CI,
         stdout: 'pipe',
         stderr: 'pipe',
