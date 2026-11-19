@@ -51,8 +51,10 @@ def page_hash(text: str) -> str:
 
 def source_urls(conn):
     rows = conn.execute(
+        # A rejected row never answers, so its page may be gone (a teacher who left)
         "select distinct source_url from public.content "
-        "where source_url is not null and key not like 'upload-%' order by source_url"
+        "where source_url is not null and rejected_at is null "
+        "and key not like 'upload-%' order by source_url"
     ).fetchall()
     return [row[0] for row in rows]
 

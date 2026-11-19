@@ -156,6 +156,16 @@ class FirstRun(PageTest):
         self.run_site(site)
         self.assertNotIn("https://t.me/x/1", site.requests)
 
+    def test_a_rejected_row_is_not_checked(self):
+        # 2026-11-19: 7 teachers who left answered 404 and failed every run
+        self.as_postgres(
+            "update public.content set rejected_at = now() "
+            "where key = 'page-test-aid' returning 1"
+        )
+        site = self.site()
+        self.assertTrue(self.run_site(site))
+        self.assertNotIn(OTHER, site.requests)
+
     def test_requests_are_two_seconds_apart(self):
         with mock.patch("pages.time.sleep") as sleep:
             pages.run_once(self.conn, self.site())
