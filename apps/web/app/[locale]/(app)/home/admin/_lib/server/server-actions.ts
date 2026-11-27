@@ -145,7 +145,12 @@ export const requestSourceTestAction = authActionClient
   .action(async ({ parsedInput: data }) => {
     const { data: id, error } = await getSupabaseServerClient().rpc(
       'ask_mu_request_source_test',
-      { p_kind: data.kind, p_address: data.address },
+      {
+        p_kind: data.kind,
+        p_address: data.address,
+        p_reader: data.reader,
+        p_selectors: data.selectors,
+      },
     );
 
     if (error) {

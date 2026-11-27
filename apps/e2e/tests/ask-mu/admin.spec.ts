@@ -595,6 +595,160 @@ test.describe('Review queue and admin pages', () => {
     }
   });
 
+  test('admin adds another site by selectors and a feed, both Unverified', async ({
+    browser,
+  }) => {
+    const LISTING = `${TAG} Other listing`;
+    const FEED = `${TAG} Other feed`;
+    const ADDRESS = `https://news.example.org/${TAG}`;
+    const FEED_ADDRESS = `https://news.example.org/${TAG}.xml`;
+
+    // A stand-in for the collector: it answers the newest unanswered test of an address
+    const answer = async (address: string, result: object) => {
+      const { error } = await admin
+        .from('source_tests')
+        .update({
+          started_at: new Date().toISOString(),
+          finished_at: new Date().toISOString(),
+          state: 'ok',
+          result,
+        })
+        .eq('address', address)
+        .is('state', null);
+
+      expect(error).toBeNull();
+    };
+
+    try {
+      const boss = await signInAs(browser, {
+        role: 'admin',
+        status: 'approved',
+      });
+
+      await boss.page.goto('/home/admin/sources/new');
+      await boss.page.getByTestId('source-name').fill(LISTING);
+      await boss.page.getByTestId('source-address').fill(ADDRESS);
+
+      // Another site: its own selectors, and Official is not offered
+      await expect(boss.page.getByTestId('source-selectors')).toBeVisible();
+      await expect(
+        boss.page.getByRole('radio', { name: 'Official' }),
+      ).toBeDisabled();
+      await expect(
+        boss.page.getByText('Official is only for metrouni.edu.bd'),
+      ).toBeVisible();
+
+      // The database refuses a test without the link and title selectors, at once
+      await boss.page.getByTestId('source-test').click();
+      await expect(boss.page.getByTestId('source-test-result')).toContainText(
+        'Write the link and title selectors first',
+      );
+
+      await boss.page.getByTestId('source-selector-link').fill('ul.e2e a');
+      await boss.page.getByTestId('source-selector-title').fill('h1');
+      await expect(boss.page.getByTestId('source-test-stale')).toBeVisible();
+      await expect(boss.page.getByTestId('source-test')).toBeEnabled({
+        timeout: 10_000,
+      });
+      // The database takes one test request from an admin every 5 seconds
+      await boss.page.waitForTimeout(5_000);
+      await boss.page.getByTestId('source-test').click();
+      await expect(boss.page.getByTestId('source-testing')).toBeVisible();
+
+      await answer(ADDRESS, {
+        found: 2,
+        rows: [
+          [`${TAG} other first`, '2026-11-18', null],
+          [`${TAG} other second`, null, null],
+        ],
+        excerpt: 'Starts on Sunday.',
+        seconds: 4.1,
+      });
+
+      const result = boss.page.getByTestId('source-test-result');
+
+      await expect(result).toHaveAttribute('data-state', 'ok', {
+        timeout: 10_000,
+      });
+      await expect(result).toContainText('Found 2 notices on the first page.');
+      await expect(boss.page.getByTestId('source-test-rows')).toContainText(
+        'Starts on Sunday.',
+      );
+
+      // Other selectors are untested, so Save waits for a new test
+      await boss.page.getByTestId('source-selector-title').fill('h2');
+      await expect(boss.page.getByTestId('source-add')).toBeDisabled();
+      await boss.page.getByTestId('source-selector-title').fill('h1');
+      await boss.page.getByTestId('source-add').click();
+      await boss.page.waitForURL('**/home/admin/sources');
+
+      const card = boss.page
+        .getByTestId('source-card')
+        .filter({ hasText: LISTING });
+
+      await expect(card).toContainText('news.example.org, read with selectors');
+
+      const { data: listing } = await admin
+        .from('sources')
+        .select('url, config')
+        .eq('name', LISTING)
+        .single();
+
+      expect(listing).toEqual({
+        url: ADDRESS,
+        config: {
+          reader: 'selectors',
+          selectors: { link: 'ul.e2e a', title: 'h1' },
+          trust: 'unverified',
+        },
+      });
+
+      // Settings show the selectors; kinds and pages per run belong to the university layout
+      await card.getByTestId('source-settings').click();
+
+      const sheet = boss.page.getByTestId('source-settings-sheet');
+
+      await expect(sheet).toContainText('ul.e2e a');
+      await expect(sheet).not.toContainText('Listing pages per run');
+      await expect(sheet).not.toContainText('Collect these kinds');
+      await expect(sheet.getByRole('radio', { name: 'Official' })).toBeDisabled();
+      await boss.page.keyboard.press('Escape');
+
+      // A feed: nothing to set up
+      await boss.page.goto('/home/admin/sources/new');
+      await boss.page.getByTestId('source-kind-feed').click();
+      await boss.page.getByTestId('source-name').fill(FEED);
+      await boss.page.getByTestId('source-address').fill(FEED_ADDRESS);
+      await expect(boss.page.getByTestId('source-selectors')).toBeHidden();
+      await expect(boss.page.getByTestId('source-test')).toBeEnabled({
+        timeout: 10_000,
+      });
+      await boss.page.getByTestId('source-test').click();
+      await expect(boss.page.getByTestId('source-testing')).toBeVisible();
+      await answer(FEED_ADDRESS, {
+        found: 4,
+        rows: [[`${TAG} feed item`, '2026-11-19', null]],
+        seconds: 2.3,
+      });
+      await expect(boss.page.getByTestId('source-test-result')).toContainText(
+        'Found 4 items in the feed.',
+        { timeout: 10_000 },
+      );
+      await boss.page.getByTestId('source-add').click();
+      await boss.page.waitForURL('**/home/admin/sources');
+
+      const { data: feed } = await admin
+        .from('sources')
+        .select('config')
+        .eq('name', FEED)
+        .single();
+
+      expect(feed?.config).toEqual({ reader: 'feed', trust: 'unverified' });
+    } finally {
+      await admin.from('sources').delete().in('name', [LISTING, FEED]);
+    }
+  });
+
   test('admin adds a channel before the bot is set up, and sets the alert rules', async ({
     browser,
   }) => {

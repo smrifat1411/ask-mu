@@ -3,7 +3,7 @@ name = "ask-mu-collectors"
 version = "0.1.0"
 description = "Jobs that bring notices into Ask MU"
 requires-python = ">=3.12,<3.15"
-dependencies = ["psycopg[binary]>=3.2"]
+dependencies = ["beautifulsoup4>=4.15.0", "psycopg[binary]>=3.2"]
 
 [tool.uv]
 package = false

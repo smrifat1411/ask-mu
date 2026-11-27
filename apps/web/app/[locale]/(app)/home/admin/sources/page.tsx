@@ -172,11 +172,16 @@ async function Sources() {
               ? t('admin.sourceWhat.pages')
               : role === 'telegram'
                 ? t('admin.postsFrom', { channel: source.channel ?? '' })
-                : kinds.length === 3
-                  ? t('admin.sourceWhat.website')
-                  : kinds
-                      .map((kind) => t(`admin.kindNames.${kind}`))
-                      .join(', ');
+                : source.reader === 'feed' || source.reader === 'selectors'
+                  ? t('admin.sourceWhat.other', {
+                      host: new URL(source.url ?? '').hostname,
+                      reader: t(`admin.readerShort.${source.reader}`),
+                    })
+                  : kinds.length === 3
+                    ? t('admin.sourceWhat.website')
+                    : kinds
+                        .map((kind) => t(`admin.kindNames.${kind}`))
+                        .join(', ');
           // A channel that has never been read: the bot is not set up or not in it yet
           const waiting = role === 'telegram' && !source.last_success_at;
           const every = source.every_minutes ?? 0;
@@ -248,6 +253,8 @@ async function Sources() {
             active: source.is_active,
             items: Number(source.item_count),
             address: role === 'telegram' ? source.channel : source.url,
+            reader: source.reader as SourceSetup['reader'],
+            selectors: source.selectors as SourceSetup['selectors'],
           };
 
           if (source.last_failure_at && !failing) {

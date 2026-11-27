@@ -79,9 +79,19 @@ export const MONITOR_EVERY = [1, 5, 10, 15] as const;
 export const ALERT_AFTER = [1, 2, 3, 5] as const;
 export const BACKUP_LATE = [26, 30, 36, 48] as const;
 
+// Where each part sits on another site's pages (Batch 24b); link and title are needed, the
+// database checks that too
+export const SELECTOR_PARTS = ['link', 'title', 'date', 'body'] as const;
+const selector = z.string().trim().max(200).optional();
+
 export const SourceTestSchema = z.object({
   kind: z.enum(['website', 'telegram']),
   address: z.string().trim().min(1).max(300),
+  // A website's address is a listing (built-in reader or selectors) or a feed
+  reader: z.enum(['listing', 'feed']).optional(),
+  selectors: z
+    .object({ link: selector, title: selector, date: selector, body: selector })
+    .optional(),
 });
 
 const SourceDetails = {

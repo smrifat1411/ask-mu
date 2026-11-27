@@ -612,9 +612,11 @@ export type Database = {
           finished_at: string | null
           id: string
           kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          reader: string | null
           requested_at: string
           requested_by: string
           result: Json | null
+          selectors: Json | null
           started_at: string | null
           state: string | null
           used_at: string | null
@@ -625,9 +627,11 @@ export type Database = {
           finished_at?: string | null
           id?: string
           kind: Database["public"]["Enums"]["ask_mu_source_kind"]
+          reader?: string | null
           requested_at?: string
           requested_by: string
           result?: Json | null
+          selectors?: Json | null
           started_at?: string | null
           state?: string | null
           used_at?: string | null
@@ -638,9 +642,11 @@ export type Database = {
           finished_at?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["ask_mu_source_kind"]
+          reader?: string | null
           requested_at?: string
           requested_by?: string
           result?: Json | null
+          selectors?: Json | null
           started_at?: string | null
           state?: string | null
           used_at?: string | null
@@ -1122,7 +1128,12 @@ export type Database = {
       ask_mu_remove_knowledge: { Args: { p_source: string }; Returns: string }
       ask_mu_request_fetch: { Args: { p_source: string }; Returns: undefined }
       ask_mu_request_source_test: {
-        Args: { p_address: string; p_kind: string }
+        Args: {
+          p_address: string
+          p_kind: string
+          p_reader?: string
+          p_selectors?: Json
+        }
         Returns: string
       }
       ask_mu_request_test_alert: { Args: never; Returns: undefined }
@@ -1218,6 +1229,8 @@ export type Database = {
           pages_per_run: number
           paused_at: string
           paused_by: string
+          reader: string
+          selectors: Json
           trust: string
           url: string
         }[]
@@ -1312,7 +1325,9 @@ export type Database = {
         }
         Returns: undefined
       }
+      ask_mu_valid_selectors: { Args: { p: Json }; Returns: boolean }
       ask_mu_verify_notice: { Args: { p_id: string }; Returns: undefined }
+      ask_mu_web_address: { Args: { p: string }; Returns: boolean }
     }
     Enums: {
       ask_mu_content_kind:
