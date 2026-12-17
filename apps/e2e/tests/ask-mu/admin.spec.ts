@@ -711,7 +711,9 @@ test.describe('Review queue and admin pages', () => {
       await expect(sheet).toContainText('ul.e2e a');
       await expect(sheet).not.toContainText('Listing pages per run');
       await expect(sheet).not.toContainText('Collect these kinds');
-      await expect(sheet.getByRole('radio', { name: 'Official' })).toBeDisabled();
+      await expect(
+        sheet.getByRole('radio', { name: 'Official' }),
+      ).toBeDisabled();
       await boss.page.keyboard.press('Escape');
 
       // A feed: nothing to set up
