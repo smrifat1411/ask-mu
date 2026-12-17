@@ -10,6 +10,7 @@ import hashlib
 import http.client
 import io
 import os
+import socket
 import unicodedata
 import unittest
 import urllib.error
@@ -27,6 +28,7 @@ T0 = datetime(2026, 11, 5, 6, 0, tzinfo=timezone.utc)
 TITLE = "Collector test: class suspension on the fifth"
 SITE = "https://metrouni.edu.bd/sites/announcement/university/announcement"
 LIST = website.LIST_URL
+ROBOTS = "https://metrouni.edu.bd/robots.txt"
 
 
 def item(title=TITLE, external_id="post-1", trust="official", published=T0, body=None):
@@ -90,13 +92,15 @@ class ListingTest(unittest.TestCase):
                 + card(f"{SITE}/event/c", "An invitation"),
             }
         )
-        state, result, error = website.test_listing(LIST, site)
+        state, result, error = website.run_test(LIST, get=site)
         self.assertEqual((state, error), ("ok", None))
         self.assertEqual(result["found"], 2)
         self.assertEqual(
             result["kinds"], {"notice_board": 1, "exam_schedule": 0, "class_routine": 1}
         )
-        self.assertEqual(result["rows"][1], ["CSE Routine", "2026-10-11", "class_routine"])
+        self.assertEqual(
+            result["rows"][1], ["CSE Routine", "2026-10-11", "class_routine"]
+        )
         self.assertEqual(
             site.requests,
             ["https://metrouni.edu.bd/robots.txt", f"{LIST}?page=1"],
@@ -106,20 +110,279 @@ class ListingTest(unittest.TestCase):
     def test_another_layout_is_refused_before_any_request(self):
         site = FakeSite({})
         for address in ("https://example.org/notices", "https://metrouni.edu.bd/about"):
-            self.assertEqual(website.test_listing(address, site)[2], "ask_mu_test_layout")
+            self.assertEqual(
+                website.run_test(address, get=site)[2], "ask_mu_test_layout"
+            )
         self.assertEqual(site.requests, [])
 
     def test_robots_txt_is_obeyed(self):
-        site = FakeSite({"https://metrouni.edu.bd/robots.txt": "User-agent: *\nDisallow: /sites/"})
-        self.assertEqual(website.test_listing(LIST, site)[2], "ask_mu_test_robots")
+        site = FakeSite(
+            {"https://metrouni.edu.bd/robots.txt": "User-agent: *\nDisallow: /sites/"}
+        )
+        self.assertEqual(website.run_test(LIST, get=site)[2], "ask_mu_test_robots")
         self.assertNotIn(f"{LIST}?page=1", site.requests)
 
     def test_a_missing_page_and_a_page_with_no_notices_fail(self):
         missing = urllib.error.HTTPError(LIST, 404, "Not Found", {}, None)
-        state, result, error = website.test_listing(LIST, FakeSite({f"{LIST}?page=1": missing}))
-        self.assertEqual((state, result, error), ("failed", {"status": 404}, "ask_mu_test_status"))
+        state, result, error = website.run_test(
+            LIST, get=FakeSite({f"{LIST}?page=1": missing})
+        )
+        self.assertEqual(
+            (state, result, error), ("failed", {"status": 404}, "ask_mu_test_status")
+        )
         empty = FakeSite({f"{LIST}?page=1": "<html>New design</html>"})
-        self.assertEqual(website.test_listing(LIST, empty)[2], "ask_mu_test_no_links")
+        self.assertEqual(website.run_test(LIST, get=empty)[2], "ask_mu_test_no_links")
+
+
+OTHER = "https://news.example.org/notices"
+FEED = "https://news.example.org/feed"
+OTHER_ROBOTS = "https://news.example.org/robots.txt"
+
+RSS = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>News</title>
+<item><title>Collector test: exam &lt;b&gt;routine&lt;/b&gt; out</title>
+<link>https://news.example.org/n/1</link><pubDate>Thu, 19 Nov 2026 10:00:00 +0600</pubDate>
+<description>&lt;p&gt;See the &lt;b&gt;file&lt;/b&gt;.&lt;/p&gt;</description></item>
+<item><title>A script link</title><link>javascript:alert(1)</link></item>
+<item><title>Collector test: a relative link</title><link>/n/2</link></item>
+</channel></rss>"""
+
+ATOM = """<feed xmlns="http://www.w3.org/2005/Atom"><title>X</title>
+<entry><title type="html">Holiday &amp;amp; closure</title>
+<link rel="edit" href="https://news.example.org/edit/3"/><link href="https://news.example.org/n/3"/>
+<updated>2026-11-18T09:30:00Z</updated><summary>Closed on Friday.</summary></entry></feed>"""
+
+RDF = """<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel rdf:about="https://news.example.org/"><title>X</title><link>https://news.example.org/</link></channel>
+<item rdf:about="https://news.example.org/n/4"><title>Result published</title>
+<link>https://news.example.org/n/4</link><dc:date>2026-11-17</dc:date></item></rdf:RDF>"""
+
+LISTING = """<ul class="news">
+<li><a href="/n/1">First notice</a></li>
+<li><a href="https://news.example.org/n/2#top">Second</a></li>
+<li><a href="https://elsewhere.example/n/3">Off site</a></li>
+<li><a href="http://news.example.org/n/4">Plain http</a></li>
+</ul>"""
+SELECTORS = {
+    "link": "ul.news li",
+    "title": "article h1",
+    "date": "time",
+    "body": ".text",
+}
+
+
+def article(title, day="2026-11-18"):
+    return (
+        f'<article><h1> {title} </h1><time datetime="{day}">18 Nov</time>'
+        '<div class="text"><p>Starts on Sunday.</p></div></article>'
+    )
+
+
+def resolves_to(*ips):
+    return [
+        (
+            socket.AF_INET6 if ":" in ip else socket.AF_INET,
+            socket.SOCK_STREAM,
+            6,
+            "",
+            (ip, 443),
+        )
+        for ip in ips
+    ]
+
+
+class AddressGuard(unittest.TestCase):
+    """Batch 24b: any address an admin types is read only if it is a public site."""
+
+    def test_private_and_internal_addresses_are_refused(self):
+        for ip in (
+            "127.0.0.1",
+            "10.0.0.5",
+            "172.18.0.3",
+            "192.168.1.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fc00::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+        ):
+            with (
+                self.subTest(ip),
+                mock.patch("socket.getaddrinfo", return_value=resolves_to(ip)),
+            ):
+                with self.assertRaises(website.Refused) as caught:
+                    website.public_ip("x.example")
+                self.assertEqual(caught.exception.code, "ask_mu_test_private")
+
+    def test_one_private_address_among_public_ones_is_refused(self):
+        with mock.patch(
+            "socket.getaddrinfo", return_value=resolves_to("93.184.215.14", "10.0.0.1")
+        ):
+            self.assertRaises(website.Refused, website.public_ip, "x.example")
+
+    def test_a_public_address_is_the_one_connected_to(self):
+        with mock.patch(
+            "socket.getaddrinfo", return_value=resolves_to("93.184.215.14")
+        ):
+            self.assertEqual(website.public_ip("x.example"), "93.184.215.14")
+        connection = website.PinnedConnection("x.example", "93.184.215.14")
+        with (
+            mock.patch("socket.create_connection") as connect,
+            mock.patch.object(website.TLS, "wrap_socket") as wrap,
+        ):
+            connection.connect()
+        connect.assert_called_once_with(("93.184.215.14", 443), 30)
+        self.assertEqual(wrap.call_args.kwargs, {"server_hostname": "x.example"})
+
+    def test_only_plain_https_is_read_and_nothing_is_looked_up_first(self):
+        with mock.patch("socket.getaddrinfo") as lookup:
+            for url, code in (
+                ("http://example.org/", "ask_mu_test_https"),
+                ("file:///etc/passwd", "ask_mu_test_https"),
+                ("https://example.org:5432/", "ask_mu_test_address"),
+                ("https://user@example.org/", "ask_mu_test_address"),
+            ):
+                with self.subTest(url), self.assertRaises(website.Refused) as caught:
+                    website.fetch(url)
+                self.assertEqual(caught.exception.code, code)
+        lookup.assert_not_called()
+
+    def test_a_redirect_is_checked_like_the_first_request(self):
+        def lookup(host, *args, **kwargs):
+            return resolves_to("93.184.215.14" if host == "example.org" else "10.0.0.7")
+
+        for location, code in (
+            ("https://internal.example/admin", "ask_mu_test_private"),
+            ("http://example.org/plain", "ask_mu_test_https"),
+        ):
+            moved = mock.Mock(status=302, getheader=mock.Mock(return_value=location))
+            opened = []
+
+            def connection(host, ip):
+                opened.append((host, ip))
+                return mock.Mock(getresponse=mock.Mock(return_value=moved))
+
+            with (
+                self.subTest(location),
+                mock.patch("socket.getaddrinfo", side_effect=lookup),
+                mock.patch("website.PinnedConnection", side_effect=connection),
+                self.assertRaises(website.Refused) as caught,
+            ):
+                website.fetch("https://example.org/notices")
+            self.assertEqual(caught.exception.code, code)
+            self.assertEqual(opened, [("example.org", "93.184.215.14")])
+
+
+class OtherSiteReaders(unittest.TestCase):
+    """Batch 24b: an RSS or Atom feed, and another site's listing read with CSS selectors."""
+
+    def setUp(self):
+        self.enterContext(mock.patch("website.time.sleep"))
+
+    def test_rss_atom_and_rdf_feeds_give_their_items(self):
+        rss = website.feed_items(RSS, FEED)
+        self.assertEqual(
+            [(link, title) for link, title, _, _ in rss],
+            [
+                ("https://news.example.org/n/1", "Collector test: exam routine out"),
+                ("https://news.example.org/n/2", "Collector test: a relative link"),
+            ],
+            "a javascript: link is dropped, a relative one resolved",
+        )
+        self.assertEqual(rss[0][2], datetime(2026, 11, 19, 4, 0, tzinfo=timezone.utc))
+        self.assertEqual(rss[0][3], "See the file .")
+        (atom,) = website.feed_items(ATOM, FEED)
+        self.assertEqual(
+            atom[:2], ("https://news.example.org/n/3", "Holiday & closure")
+        )
+        self.assertEqual((atom[2].day, atom[3]), (18, "Closed on Friday."))
+        (rdf,) = website.feed_items(RDF, FEED)
+        self.assertEqual(
+            (rdf[0], rdf[1], rdf[2].day),
+            ("https://news.example.org/n/4", "Result published", 17),
+        )
+
+    def test_entity_tricks_in_a_feed_are_refused(self):
+        laughs = (
+            '<?xml version="1.0"?><!DOCTYPE l [<!ENTITY a "lol">'
+            + "".join(
+                f'<!ENTITY a{i} "' + (f"&a{i - 1};" if i > 1 else "&a;") * 10 + '">'
+                for i in range(1, 10)
+            )
+            + "]><rss><channel><item><title>&a9;</title></item></channel></rss>"
+        )
+        local_file = (
+            '<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
+            "<rss><channel><item><title>&x;</title></item></channel></rss>"
+        )
+        for text in (laughs, local_file):
+            self.assertRaises(website.NotFeed, website.feed_items, text, FEED)
+
+    def test_a_feed_test_previews_its_items(self):
+        site = FakeSite({FEED: RSS})
+        state, result, error = website.run_test(FEED, "feed", get=site)
+        self.assertEqual((state, error, result["found"]), ("ok", None, 2))
+        self.assertEqual(
+            result["rows"][0], ["Collector test: exam routine out", "2026-11-19", None]
+        )
+        self.assertEqual(site.requests, [OTHER_ROBOTS, FEED])
+        page = FakeSite({FEED: "<html><body>Not a feed</body></html>"})
+        self.assertEqual(
+            website.run_test(FEED, "feed", get=page)[2], "ask_mu_test_not_feed"
+        )
+
+    def test_links_come_from_the_selector_on_the_same_site_only(self):
+        self.assertEqual(
+            website.selected_links(LISTING, OTHER, "ul.news li"),
+            {
+                "https://news.example.org/n/1": "First notice",
+                "https://news.example.org/n/2": "Second",
+            },
+        )
+
+    def test_a_selector_test_reads_the_listing_and_the_first_notice_once(self):
+        site = FakeSite(
+            {
+                OTHER: LISTING,
+                "https://news.example.org/n/1": article("Mid-term exam schedule"),
+            }
+        )
+        state, result, error = website.run_test(OTHER, "selectors", SELECTORS, site)
+        self.assertEqual((state, error, result["found"]), ("ok", None, 2))
+        self.assertEqual(
+            result["rows"],
+            [["Mid-term exam schedule", "2026-11-18", None], ["Second", None, None]],
+        )
+        self.assertEqual(result["excerpt"], "Starts on Sunday.")
+        self.assertEqual(
+            site.requests, [OTHER_ROBOTS, OTHER, "https://news.example.org/n/1"]
+        )
+
+    def test_selector_tests_say_what_is_wrong(self):
+        site = FakeSite(
+            {OTHER: LISTING, "https://news.example.org/n/1": "<p>No heading</p>"}
+        )
+        for selectors, code in (
+            ({**SELECTORS, "link": "ul.missing a"}, "ask_mu_test_no_items"),
+            ({**SELECTORS, "link": "ul["}, "ask_mu_test_selectors"),
+            (SELECTORS, "ask_mu_test_no_title"),
+            ({}, "ask_mu_test_need_selectors"),
+        ):
+            with self.subTest(code):
+                self.assertEqual(
+                    website.run_test(OTHER, "selectors", selectors, site)[2], code
+                )
+
+    def test_a_refused_address_is_named_on_the_test(self):
+        refused = FakeSite(
+            {OTHER_ROBOTS: website.Refused("ask_mu_test_private", "10.0.0.1")}
+        )
+        self.assertEqual(
+            website.run_test(OTHER, "feed", get=refused)[2], "ask_mu_test_private"
+        )
 
 
 class TextRules(unittest.TestCase):
@@ -354,7 +617,7 @@ class Website(DatabaseTest):
         site.requests.clear()
         self.assertTrue(self.run_site(site))
         self.assertEqual(self.notice_count(), 1)
-        self.assertEqual(site.requests, [f"{LIST}?page=1"])
+        self.assertEqual(site.requests, [ROBOTS, f"{LIST}?page=1"])
 
     def test_class_routines_are_collected_as_notices(self):
         routine = f"{SITE}/class_routine/collector-test"
@@ -382,7 +645,7 @@ class Website(DatabaseTest):
 
         site.requests.clear()
         self.assertTrue(self.run_site(site))
-        self.assertEqual(site.requests, [f"{LIST}?page=1"])
+        self.assertEqual(site.requests, [ROBOTS, f"{LIST}?page=1"])
         self.assertEqual(self.notice_count("EEE Routine"), 0)
 
         site.requests.clear()
@@ -392,7 +655,7 @@ class Website(DatabaseTest):
         self.assertEqual(self.notice_count("EEE Routine"), 1)
         self.assertEqual(
             site.requests,
-            [f"{LIST}?page=1", f"{LIST}?page=2", routine, f"{LIST}?page=3"],
+            [ROBOTS, f"{LIST}?page=1", f"{LIST}?page=2", routine, f"{LIST}?page=3"],
         )
 
     def test_other_announcement_kinds_do_not_stop_the_search(self):
@@ -471,6 +734,117 @@ class Website(DatabaseTest):
         self.assertIn("no route", self.health()[2])
 
 
+class OtherSites(DatabaseTest):
+    """Batch 24b: runs of a feed, and of another site's listing read with selectors."""
+
+    def add_site(self, name, url, **config):
+        # As postgres: only an admin's Save adds a source
+        self.conn.execute("reset role")
+        row = self.conn.execute(
+            "insert into public.sources (kind, name, url, config, every_minutes) "
+            "values ('website', %s, %s, %s, 15) "
+            "returning id, name, url, config, delay_seconds, pages_per_run",
+            (name, url, psycopg.types.json.Jsonb({"trust": "unverified", **config})),
+        ).fetchone()
+        self.conn.execute("set local role ask_mu_collector")
+        return dict(zip(("id", "name", "url", "config", "delay", "pages"), row))
+
+    def collected(self):
+        return self.conn.execute(
+            "select title, trust::text, department::text, original_url, "
+            "published_at::date::text from public.notices "
+            "where title like 'Collector test:%' order by title"
+        ).fetchall()
+
+    def test_a_feed_run_saves_its_new_items_unverified(self):
+        source = self.add_site(
+            "Collector test feed", FEED, reader="feed", department="cse"
+        )
+        site = FakeSite({FEED: RSS})
+        self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(
+            self.collected(),
+            [
+                (
+                    "Collector test: a relative link",
+                    "unverified",
+                    "cse",
+                    "https://news.example.org/n/2",
+                    None,
+                ),
+                (
+                    "Collector test: exam routine out",
+                    "unverified",
+                    "cse",
+                    "https://news.example.org/n/1",
+                    "2026-11-19",
+                ),
+            ],
+        )
+        site.requests.clear()
+        self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(
+            site.requests, [OTHER_ROBOTS, FEED], "robots.txt and the feed, nothing else"
+        )
+        self.assertEqual(len(self.collected()), 2)
+
+    def site(self):
+        return FakeSite(
+            {
+                OTHER: LISTING,
+                "https://news.example.org/n/1": article(
+                    "Collector test: mid-term schedule"
+                ),
+                "https://news.example.org/n/2": article(
+                    "Collector test: library hours", "2026-11-17"
+                ),
+            }
+        )
+
+    def test_a_selector_run_reads_each_new_notice_page_once(self):
+        source = self.add_site(
+            "Collector test listing", OTHER, reader="selectors", selectors=SELECTORS
+        )
+        site = self.site()
+        self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(
+            [(title, day) for title, *_, day in self.collected()],
+            [
+                ("Collector test: library hours", "2026-11-17"),
+                ("Collector test: mid-term schedule", "2026-11-18"),
+            ],
+        )
+        site.requests.clear()
+        self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(site.requests, [OTHER_ROBOTS, OTHER])
+
+    def test_a_run_saves_at_most_the_cap_and_the_next_one_goes_on(self):
+        source = self.add_site(
+            "Collector test listing", OTHER, reader="selectors", selectors=SELECTORS
+        )
+        site = self.site()
+        with mock.patch("website.MAX_NEW_ITEMS", 1):
+            self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+            self.assertEqual(len(self.collected()), 1)
+            self.assertTrue(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(len(self.collected()), 2)
+
+    def test_robots_txt_turning_against_ask_mu_fails_the_run(self):
+        source = self.add_site(
+            "Collector test listing", OTHER, reader="selectors", selectors=SELECTORS
+        )
+        site = self.site()
+        site.pages[OTHER_ROBOTS] = "User-agent: *\nDisallow: /"
+        self.assertFalse(website.run_once(self.conn, source, site, delay=0))
+        self.assertEqual(site.requests, [OTHER_ROBOTS])
+        self.assertIn(
+            "robots.txt",
+            self.scalar(
+                "select last_error from public.sources where id = %s", source["id"]
+            ),
+        )
+
+
 class RunWhenDue(DatabaseTest):
     """Batch 23: a collector runs when its interval has passed or an admin asked.
     Batch 24: it runs every source of its kind that is due, and none archived."""
@@ -501,18 +875,27 @@ class RunWhenDue(DatabaseTest):
         self.assertFalse(self.due(), "one request, one run")
 
     def test_a_paused_source_never_runs(self):
-        self.set_source(is_active="false", run_started_at="null", fetch_requested_at="now()")
+        self.set_source(
+            is_active="false", run_started_at="null", fetch_requested_at="now()"
+        )
         self.assertFalse(self.due())
 
     def test_an_archived_source_never_runs(self):
-        self.set_source(archived_at="now()", run_started_at="null", fetch_requested_at="now()")
+        self.set_source(
+            archived_at="now()", run_started_at="null", fetch_requested_at="now()"
+        )
         self.assertFalse(self.due())
 
     def test_each_listing_runs_with_its_own_settings(self):
         self.set_source(run_started_at="null")
         source = self.due()
         self.assertEqual(
-            (source["url"], source["delay"], source["pages"], source["config"]["trust"]),
+            (
+                source["url"],
+                source["delay"],
+                source["pages"],
+                source["config"]["trust"],
+            ),
             (LIST, 2, 10, "official"),
         )
         self.assertIsNone(self.due(), "the page check is not a listing")
@@ -522,7 +905,9 @@ class RunWhenDue(DatabaseTest):
         self.set_source(run_started_at="now() - interval '1 hour'")
         run_once = mock.Mock()
         with (
-            mock.patch("notices.connect", return_value=contextlib.nullcontext(self.conn)),
+            mock.patch(
+                "notices.connect", return_value=contextlib.nullcontext(self.conn)
+            ),
             mock.patch("notices.time.sleep", side_effect=[None, StopIteration]),
             self.assertRaises(StopIteration),
         ):
@@ -552,9 +937,13 @@ class Bot(DatabaseTest):
     def test_a_channel_added_by_username_is_found_by_it(self):
         # Added on the Sources page before the bot could look up its chat ID
         self.conn.execute("set local role postgres")
-        self.add_source("Collector test C", {"username": "mu_channel", "department": "cse"})
+        self.add_source(
+            "Collector test C", {"username": "mu_channel", "department": "cse"}
+        )
         self.conn.execute("set local role ask_mu_collector")
-        self.assertEqual(telegram.handle_update(self.conn, self.update(chat=-777)), "new")
+        self.assertEqual(
+            telegram.handle_update(self.conn, self.update(chat=-777)), "new"
+        )
         department = self.scalar(
             "select department::text from public.notices where title = %s", TITLE
         )

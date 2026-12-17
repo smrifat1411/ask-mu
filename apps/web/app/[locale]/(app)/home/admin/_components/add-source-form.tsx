@@ -4,7 +4,14 @@ import { useEffect, useId, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { Check, Globe, RefreshCw, Send, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  Globe,
+  RefreshCw,
+  Rss,
+  Send,
+  TriangleAlert,
+} from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAction } from 'next-safe-action/hooks';
 
@@ -30,6 +37,7 @@ import {
 import {
   DEPARTMENTS,
   NOTICE_KINDS,
+  SELECTOR_PARTS,
   SOURCE_EVERY,
   TRUSTS,
 } from '../_lib/admin.schema';
@@ -40,13 +48,15 @@ import {
 } from '../_lib/server/server-actions';
 import { Choice } from './source-controls';
 
-type Kind = 'website' | 'telegram';
+type Kind = 'website' | 'feed' | 'telegram';
 type NoticeKind = (typeof NOTICE_KINDS)[number];
+type Selectors = Record<(typeof SELECTOR_PARTS)[number], string>;
 
 type Found = {
   found?: number;
   kinds?: Record<NoticeKind, number>;
-  rows?: [string, string | null, NoticeKind][];
+  rows?: [string, string | null, NoticeKind | null][];
+  excerpt?: string | null;
   seconds?: number;
   title?: string;
   name?: string;
@@ -62,12 +72,33 @@ type Test = {
   error: string | null;
 };
 
-const keyOf = (kind: Kind, address: string) =>
-  JSON.stringify([kind, address.trim().replace(/\/+$/, '')]);
+// The university's listing layout has a reader built in; any other site's listing is read
+// with selectors. Only the university's own site may be Official (the database agrees).
+const MU_LISTING =
+  /^https:\/\/metrouni\.edu\.bd\/sites\/[a-z0-9_-]+\/announcement\/*$/i;
+const MU_SITE = /^https:\/\/metrouni\.edu\.bd\//i;
+
+const NO_SELECTORS: Selectors = { link: '', title: '', date: '', body: '' };
+
+type Request = {
+  kind: 'website' | 'telegram';
+  address: string;
+  reader?: 'listing' | 'feed';
+  selectors?: Partial<Selectors>;
+};
+
+// What a test read; a change to any of it means testing again
+const keyOf = (request: Request) =>
+  JSON.stringify([
+    request.kind,
+    request.reader ?? null,
+    request.address.trim().replace(/\/+$/, ''),
+    request.selectors ?? null,
+  ]);
 
 /**
  * Add a source: the kind, the address, a test the collector runs (or the monitor, for a
- * channel), then Save. Save stays off until a test of this exact address has passed; the
+ * channel), then Save. Save stays off until a test of these exact fields has passed; the
  * database checks the same thing, so the form is only a convenience.
  */
 export function AddSourceForm() {
@@ -77,10 +108,12 @@ export function AddSourceForm() {
   const nameId = useId();
   const addressId = useId();
   const deptId = useId();
+  const selectorId = useId();
 
   const [kind, setKind] = useState<Kind>('website');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  const [selectors, setSelectors] = useState<Selectors>(NO_SELECTORS);
   const [kinds, setKinds] = useState<NoticeKind[]>([...NOTICE_KINDS]);
   const [trust, setTrust] = useState<(typeof TRUSTS)[number]>('official');
   const [department, setDepartment] = useState<
@@ -89,6 +122,26 @@ export function AddSourceForm() {
   const [every, setEvery] = useState<number>(15);
   const [test, setTest] = useState<Test | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+
+  const clean = address.trim();
+  const reader =
+    kind === 'telegram'
+      ? null
+      : kind === 'feed'
+        ? 'feed'
+        : MU_LISTING.test(clean)
+          ? 'mu'
+          : 'selectors';
+  const officialOk = kind === 'telegram' || MU_SITE.test(clean);
+  const label = officialOk ? trust : 'unverified';
+
+  const request: Request = {
+    kind: kind === 'telegram' ? 'telegram' : 'website',
+    address,
+    reader:
+      kind === 'feed' ? 'feed' : kind === 'website' ? 'listing' : undefined,
+    selectors: reader === 'selectors' ? selectors : undefined,
+  };
 
   const fail = ({ error }: { error: { serverError?: string } }) =>
     toast.error(t(`errors.${error.serverError ?? 'ask_mu_unknown'}`));
@@ -115,7 +168,7 @@ export function AddSourceForm() {
       if (data?.id) {
         setTest({
           id: data.id,
-          key: keyOf(input.kind, input.address),
+          key: keyOf(input),
           waiting: true,
           state: null,
           result: null,
@@ -157,7 +210,7 @@ export function AddSourceForm() {
     return () => clearInterval(timer);
   }, [testId, check]);
 
-  const stale = Boolean(test && test.key !== keyOf(kind, address));
+  const stale = Boolean(test && test.key !== keyOf(request));
   const ready =
     Boolean(test) &&
     !stale &&
@@ -168,14 +221,15 @@ export function AddSourceForm() {
   const choose = (next: Kind) => {
     setKind(next);
     setAddress('');
+    setSelectors(NO_SELECTORS);
     setTest(null);
-    setTrust(next === 'telegram' ? 'unverified' : 'official');
+    setTrust(next === 'website' ? 'official' : 'unverified');
   };
 
   const submit = () => {
-    const clean = name.trim();
+    const trimmed = name.trim();
 
-    if (clean.length < 3 || clean.length > 60) {
+    if (trimmed.length < 3 || trimmed.length > 60) {
       setNameError(t('errors.sourceName'));
 
       return;
@@ -184,17 +238,18 @@ export function AddSourceForm() {
     if (test) {
       save.execute({
         test: test.id,
-        name: clean,
-        trust,
+        name: trimmed,
+        trust: label,
         department,
-        kinds: kind === 'website' ? kinds : [],
-        every: kind === 'website' ? every : null,
+        kinds: reader === 'mu' ? kinds : [],
+        every: kind === 'telegram' ? null : every,
       });
     }
   };
 
   const result = test?.result;
   const kept = kinds.reduce((sum, k) => sum + (result?.kinds?.[k] ?? 0), 0);
+  const found = result?.found ?? 0;
 
   const outcome = !test ? (
     <p className={HINT}>{t('admin.testFirst')}</p>
@@ -245,7 +300,11 @@ export function AddSourceForm() {
           ) : (
             <>
               <b className={'font-semibold'}>
-                {t('admin.testFound', { n: result?.found ?? 0, k: kept })}
+                {reader === 'mu'
+                  ? t('admin.testFound', { n: found, k: kept })
+                  : reader === 'feed'
+                    ? t('admin.testFoundFeed', { n: found })
+                    : t('admin.testFoundAll', { n: found })}
               </b>
               <br />
               {t('admin.testHow', { s: result?.seconds ?? 0 })}
@@ -263,11 +322,11 @@ export function AddSourceForm() {
       {test.state === 'ok' && result?.rows?.length ? (
         <>
           <h3 className={EYEBROW}>{t('admin.testFirstItems')}</h3>
-          <ul className={LIST}>
+          <ul className={LIST} data-test={'source-test-rows'}>
             {result.rows
-              .filter(([, , k]) => kinds.includes(k))
-              .map(([title, date, k]) => (
-                <li className={ROW} key={`${title}${date}`}>
+              .filter(([, , k]) => !k || kinds.includes(k))
+              .map(([title, date, k], index) => (
+                <li className={ROW} key={`${title}${date}${index}`}>
                   <div className={'min-w-0 flex-1'}>
                     <p className={ROW_TITLE}>{title}</p>
                     <p className={ROW_SUB}>
@@ -277,7 +336,8 @@ export function AddSourceForm() {
                               dateStyle: 'medium',
                             })
                           : null,
-                        t(`admin.kindNames.${k}`),
+                        k ? t(`admin.kindNames.${k}`) : null,
+                        index === 0 ? result.excerpt : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -302,9 +362,10 @@ export function AddSourceForm() {
           {(
             [
               ['website', Globe, 'admin.kindWebsite', 'admin.kindWebsiteSub'],
+              ['feed', Rss, 'admin.kindFeed', 'admin.kindFeedSub'],
               ['telegram', Send, 'admin.kindTelegram', 'admin.kindTelegramSub'],
             ] as const
-          ).map(([value, Icon, label, sub]) => (
+          ).map(([value, Icon, kindLabel, sub]) => (
             <label
               className={
                 'border-line-strong bg-surface-raised has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:focus-visible]:outline-ring flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2 has-[:checked]:shadow-[inset_0_0_0_1px_var(--brand)] has-[:focus-visible]:outline-2'
@@ -321,13 +382,11 @@ export function AddSourceForm() {
               />
               <Icon {...ICON} className={'size-5 shrink-0'} />
               <span className={'flex flex-col'}>
-                <span className={'text-sm font-semibold'}>{t(label)}</span>
+                <span className={'text-sm font-semibold'}>{t(kindLabel)}</span>
                 <span className={HINT}>{t(sub)}</span>
               </span>
             </label>
           ))}
-
-          <p className={HINT}>{t('admin.kindLater')}</p>
         </fieldset>
 
         <Field
@@ -360,7 +419,11 @@ export function AddSourceForm() {
           )}
           id={addressId}
           label={t(
-            kind === 'telegram' ? 'admin.channel' : 'admin.listingAddress',
+            kind === 'telegram'
+              ? 'admin.channel'
+              : kind === 'feed'
+                ? 'admin.feedAddress'
+                : 'admin.listingAddress',
           )}
         >
           <input
@@ -374,7 +437,9 @@ export function AddSourceForm() {
             placeholder={
               kind === 'telegram'
                 ? '@channel_name'
-                : 'https://metrouni.edu.bd/sites/university/announcement'
+                : kind === 'feed'
+                  ? 'https://example.org/feed'
+                  : 'https://metrouni.edu.bd/sites/university/announcement'
             }
             spellCheck={false}
             type={kind === 'telegram' ? 'text' : 'url'}
@@ -382,7 +447,7 @@ export function AddSourceForm() {
           />
         </Field>
 
-        {kind === 'website' ? (
+        {reader === 'mu' ? (
           <>
             <p className={cn(HINT, 'text-success flex items-center gap-2')}>
               <Check {...ICON} className={'size-4 shrink-0'} />
@@ -415,6 +480,44 @@ export function AddSourceForm() {
               })}
             </fieldset>
           </>
+        ) : reader === 'selectors' && clean ? (
+          <fieldset
+            className={'m-0 flex flex-col gap-3 border-0 p-0'}
+            data-test={'source-selectors'}
+          >
+            <legend className={cn(EYEBROW, 'mb-2')}>
+              {t('admin.readerSelectors')}
+            </legend>
+            <p className={HINT}>{t('admin.readerSelectorsHint')}</p>
+            {SELECTOR_PARTS.map((part) => (
+              <Field
+                id={`${selectorId}-${part}`}
+                key={part}
+                label={t(`admin.selectorNames.${part}`)}
+              >
+                <input
+                  autoComplete={'off'}
+                  className={cn(INPUT, 'font-mono')}
+                  data-test={`source-selector-${part}`}
+                  id={`${selectorId}-${part}`}
+                  maxLength={200}
+                  onChange={(event) =>
+                    setSelectors({ ...selectors, [part]: event.target.value })
+                  }
+                  placeholder={
+                    {
+                      link: 'ul.news a',
+                      title: 'h1',
+                      date: 'time',
+                      body: 'article',
+                    }[part]
+                  }
+                  spellCheck={false}
+                  value={selectors[part]}
+                />
+              </Field>
+            ))}
+          </fieldset>
         ) : null}
 
         <fieldset className={'m-0 flex flex-col gap-2 border-0 p-0'}>
@@ -422,6 +525,7 @@ export function AddSourceForm() {
             {t('admin.trustLabel')}
           </legend>
           <Choice
+            disabled={officialOk ? [] : ['official']}
             label={t('admin.trustLabel')}
             name={'source-trust'}
             onChange={setTrust}
@@ -433,13 +537,15 @@ export function AddSourceForm() {
                   : 'admin.trustUnverified',
               ),
             ])}
-            value={trust}
+            value={label}
           />
           <p className={HINT}>
             {t(
               kind === 'telegram'
                 ? 'admin.trustChannelHint'
-                : 'admin.trustSiteHint',
+                : officialOk
+                  ? 'admin.trustSiteHint'
+                  : 'admin.trustOtherHint',
             )}
           </p>
         </fieldset>
@@ -468,7 +574,7 @@ export function AddSourceForm() {
           </select>
         </Field>
 
-        {kind === 'website' ? (
+        {kind === 'telegram' ? null : (
           <fieldset className={'m-0 flex flex-col gap-2 border-0 p-0'}>
             <legend className={cn(EYEBROW, 'mb-2')}>
               {t('admin.howOften')}
@@ -484,15 +590,15 @@ export function AddSourceForm() {
               value={every}
             />
           </fieldset>
-        ) : null}
+        )}
       </div>
 
       <div className={'flex flex-col gap-3 lg:sticky lg:top-4'}>
         <button
           className={BUTTON_SECONDARY}
           data-test={'source-test'}
-          disabled={!address.trim() || ask.isPending || Boolean(test?.waiting)}
-          onClick={() => ask.execute({ kind, address })}
+          disabled={!clean || ask.isPending || Boolean(test?.waiting)}
+          onClick={() => ask.execute(request)}
           type={'button'}
         >
           <RefreshCw {...ICON} className={'size-5'} />

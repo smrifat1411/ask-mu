@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
@@ -36,6 +36,7 @@ import {
   NOTICE_KINDS,
   SOURCE_DELAY,
   SOURCE_EVERY,
+  SELECTOR_PARTS,
   SOURCE_PAGES,
   TRUSTS,
 } from '../_lib/admin.schema';
@@ -123,6 +124,9 @@ export type SourceSetup = {
   active: boolean;
   items: number;
   address: string | null;
+  // Batch 24b: the university layout ('mu'), another site's selectors, or a feed
+  reader: 'mu' | 'selectors' | 'feed' | null;
+  selectors: Partial<Record<(typeof SELECTOR_PARTS)[number], string>> | null;
 };
 
 /** A row of round choices, as on the prototype; native radios, so keys and screen readers work */
@@ -273,6 +277,11 @@ function SourceSettings({
   const [archiving, setArchiving] = useState(false);
   const pageCheck = setup.role === 'pages';
   const listing = setup.role === 'listing';
+  // The notice kinds and the pages per run belong to the university layout's reader
+  const mu = listing && setup.reader === 'mu';
+  // Only the university's own site may be Official; the database refuses the rest
+  const officialOk =
+    !listing || /^https:\/\/metrouni\.edu\.bd\//.test(setup.address ?? '');
 
   const onError = ({ error }: { error: { serverError?: string } }) => {
     const code = error.serverError ?? 'ask_mu_unknown';
@@ -344,7 +353,7 @@ function SourceSettings({
       name,
       trust: draft.trust,
       department: draft.department,
-      kinds: listing ? draft.kinds : [],
+      kinds: mu ? draft.kinds : [],
       every: draft.every,
       delay: draft.delay,
       pages: draft.pages,
@@ -388,15 +397,36 @@ function SourceSettings({
             <dd className={'m-0 text-right font-semibold wrap-anywhere'}>
               {setup.address}
             </dd>
+            {SELECTOR_PARTS.map((part) =>
+              setup.selectors?.[part] ? (
+                <Fragment key={part}>
+                  <dt className={'text-ink-muted'}>
+                    {t(`admin.selectorNames.${part}`)}
+                  </dt>
+                  <dd className={'m-0 text-right font-mono wrap-anywhere'}>
+                    {setup.selectors[part]}
+                  </dd>
+                </Fragment>
+              ) : null,
+            )}
           </dl>
 
-          {listing ? <p className={HINT}>{t('admin.addressFixed')}</p> : null}
+          {listing ? (
+            <p className={HINT}>
+              {t(
+                setup.reader === 'selectors'
+                  ? 'admin.addressSelectorsFixed'
+                  : 'admin.addressFixed',
+              )}
+            </p>
+          ) : null}
 
           <fieldset className={'m-0 flex flex-col gap-2 border-0 p-0'}>
             <legend className={cn(EYEBROW, 'mb-2')}>
               {t('admin.trustLabel')}
             </legend>
             <Choice
+              disabled={officialOk ? [] : ['official']}
               label={t('admin.trustLabel')}
               name={`${setup.id}-trust`}
               onChange={(trust) => setDraft({ ...draft, trust })}
@@ -411,7 +441,13 @@ function SourceSettings({
               value={draft.trust}
             />
             <p className={HINT}>
-              {t(listing ? 'admin.trustSiteHint' : 'admin.trustChannelHint')}
+              {t(
+                !listing
+                  ? 'admin.trustChannelHint'
+                  : officialOk
+                    ? 'admin.trustSiteHint'
+                    : 'admin.trustOtherHint',
+              )}
             </p>
           </fieldset>
 
@@ -441,7 +477,7 @@ function SourceSettings({
             </select>
           </Field>
 
-          {listing ? (
+          {mu ? (
             <fieldset className={'m-0 flex flex-col gap-2 border-0 p-0'}>
               <legend className={cn(EYEBROW, 'mb-2')}>
                 {t('admin.kindsLabel')}
@@ -519,15 +555,19 @@ function SourceSettings({
             value={draft.delay}
           />
           <p className={HINT}>{t('admin.waitHint')}</p>
-          <span className={ROW_SUB}>{t('admin.pagesPerRun')}</span>
-          <Choice
-            label={t('admin.pagesPerRun')}
-            name={`${setup.id}-pages`}
-            onChange={(pages) => setDraft({ ...draft, pages })}
-            options={SOURCE_PAGES.map((value) => [value, String(value)])}
-            value={draft.pages}
-          />
-          <p className={HINT}>{t('admin.pagesHint')}</p>
+          {mu ? (
+            <>
+              <span className={ROW_SUB}>{t('admin.pagesPerRun')}</span>
+              <Choice
+                label={t('admin.pagesPerRun')}
+                name={`${setup.id}-pages`}
+                onChange={(pages) => setDraft({ ...draft, pages })}
+                options={SOURCE_PAGES.map((value) => [value, String(value)])}
+                value={draft.pages}
+              />
+              <p className={HINT}>{t('admin.pagesHint')}</p>
+            </>
+          ) : null}
         </fieldset>
       ) : null}
 
