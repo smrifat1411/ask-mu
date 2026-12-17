@@ -723,6 +723,7 @@ test.describe('Review queue and admin pages', () => {
       await expect(boss.page.getByTestId('source-test')).toBeEnabled({
         timeout: 10_000,
       });
+      await boss.page.waitForTimeout(5_000);
       await boss.page.getByTestId('source-test').click();
       await expect(boss.page.getByTestId('source-testing')).toBeVisible();
       await answer(FEED_ADDRESS, {
